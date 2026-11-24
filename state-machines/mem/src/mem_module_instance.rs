@@ -95,11 +95,12 @@ impl<F: PrimeField64> MemModuleInstance<F> {
     /// Bytes of each buffer its collectors reserve: one collector per chunk, with a buffer of
     /// packed accesses and one of values ([`MemModuleCollector::reserved_buffers`]).
     fn buffer_sizes(&self) -> Vec<usize> {
+        let is_dual = self.module.is_dual();
         let keep_read_values = !self.module.derives_read_values();
         self.check_point
             .chunks
             .values()
-            .flat_map(|cp| MemModuleCollector::reserved_buffers(cp, keep_read_values))
+            .flat_map(|cp| MemModuleCollector::reserved_buffers(cp, is_dual, keep_read_values))
             .collect()
     }
 }
