@@ -129,9 +129,9 @@ uint64_t zkvm_zisklib_verify_kzg_proof_bls12_381(const uint8_t *z, const uint8_t
 /* ---- bigint / MODEXP (EIP-198) ----------------------------------------- */
 
 /* base^exp mod modulus, arbitrary precision. Each operand is a little-endian
- * u64 limb array of the given length; writes result limbs to `result` and
- * returns the number of limbs written (single-U256 moduli and edge cases return
- * 4; larger moduli return ceil(modulus_len/4)*4).
+ * u64 limb array of the given length; writes the result to `result` and
+ * returns the count of its significant limbs (a multiple of 4); the rest of the
+ * max(4, ceil(modulus_len/4)*4) limbs are zeroed.
  * Requires 1 <= base_len, exp_len, modulus_len <= 132 (1056 bytes): a zero-length
  * modulus aborts the emulator, and a zero-length base or an operand over 132
  * limbs ends the program. `base` must have no leading zero limbs (zero is one

@@ -807,8 +807,9 @@ pub fn bls12_381_verify_kzg_proof(
 zkvmcall! {
     /// EIP-198 modular exponentiation `base^exp mod modulus` over little-endian u64
     /// limb arrays, a zkvmcall to `zisklib_modexp_u64_c`. Handles arbitrary-precision
-    /// operands (radix-2^256 with hint-verified division). Writes the result limbs to
-    /// `result` (little-endian) and returns the number of u64 limbs written.
+    /// operands (radix-2^256 with hint-verified division). Writes the result to `result`
+    /// (little-endian) and returns the count of its significant limbs (a multiple of 4);
+    /// the rest of the `modulus_len.next_multiple_of(4).max(4)` limbs are zeroed.
     ///
     /// # Safety
     /// `base`/`exp`/`modulus` point to their respective `*_len` readable u64s, with
@@ -838,9 +839,9 @@ zkvmcall! {
 pub const MODEXP_MAX_LIMBS: usize = 132;
 
 /// Ergonomic API over [`zkvm_zisklib_modexp_u64_c`]: computes `base^exp mod modulus`
-/// where all operands are little-endian u64 limb slices. Writes the result limbs
-/// to `result` and returns the number of limbs written (edge cases and single-U256
-/// moduli return 4; larger moduli return `ceil(modulus_len/4) * 4`).
+/// where all operands are little-endian u64 limb slices. Writes the result to
+/// `result` and returns the count of its significant limbs (a multiple of 4); the
+/// rest of the `modulus.len().next_multiple_of(4).max(4)` limbs are zeroed.
 ///
 /// Each operand must be non-empty and at most [`MODEXP_MAX_LIMBS`] limbs. `base` must have
 /// no leading zero limbs (zero is one limb) or the program may end; `exp` and `modulus` may.
@@ -848,7 +849,7 @@ pub const MODEXP_MAX_LIMBS: usize = 132;
 /// # Panics
 /// - If `result` is too small for the maximum the callee can write
 ///   (`modulus.len().next_multiple_of(4).max(4)` limbs). Without this check a short
-///   `result` would be written past its end by the edge-case paths, which return four
+///   `result` would be written past its end by the edge-case paths, which write four
 ///   limbs whatever `modulus` is.
 /// - If any operand is empty. The routine assumes at least one limb each (the same
 ///   precondition the ziskos reference `modexp` documents and debug-asserts); an

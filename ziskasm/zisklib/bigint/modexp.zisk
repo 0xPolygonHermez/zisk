@@ -386,8 +386,40 @@ bi_mel_done:
 	ret
 
 ; u64 zisklib_modexp_u64_c(base, blen, exp, elen, mod, mlen, result) -> r10 = result_len (u64)
-;   base/mod lengths in u64; padded to U256. result written LE u64; returns count.
+;   base/mod lengths in u64; padded to U256. result written LE u64; returns the count of its
+;   significant words (a multiple of 4), and zeroes the rest of max(4, ceil(mlen/4)*4).
 zisklib_modexp_u64_c:
+	push r1
+	add(r15, 3) -> r5
+	srl(r5, 2) -> r5
+	sll(r5, 2) -> r5
+	ltu(3, r5), j(bi_dp_w)
+	copyb(0, 4) -> r5
+bi_dp_w:
+	copyb(0, BI_DP_W) -> r6
+	copyb(r6, r5) -> 8[a + 0]
+	copyb(0, BI_DP_OUT) -> r6
+	copyb(r6, r16) -> 8[a + 0]
+	call bi_dp_body
+	; The body writes only the result's significant words (r10): zero the rest of the width.
+	copyb(0, BI_DP_W) -> r6
+	copyb(r6, 8[a + 0]) -> r6
+	ltu(r10, r6), j(bi_dp_zt)
+	pop r1
+	ret
+bi_dp_zt:
+	sub(r6, r10) -> r7
+	sll(r7, 3) -> r7
+	sll(r10, 3) -> r5
+	copyb(0, BI_DP_OUT) -> r8
+	copyb(r8, 8[a + 0]) -> r8
+	add(r8, r5) -> r8
+	dma_xmemset(r8, r7) -> r5, j(0, 4)
+	pop r1
+	ret
+
+; the dispatcher body: writes the result's significant words and returns their count
+bi_dp_body:
 	push r1
 	; Length guards: base(r11)/exp(r13)/mod(r15) u64 lengths must each fit the
 	; 132-u64 static scratch (BI_BASEPAD / BI_MODPAD / BI_BITS / BI_RECEXP); halt
