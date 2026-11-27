@@ -12,7 +12,6 @@
 use crossbeam::atomic::AtomicCell;
 use proofman_common::ProofCtx;
 use proofman_fields::PrimeField64;
-use rayon::prelude::*;
 use std::{
     collections::HashMap,
     sync::{
@@ -35,7 +34,7 @@ use crate::{state::ChunkCollector, ExecutionState, StaticDataBusCollect, StaticS
 /// [`crate::ChunkCollectorStore::inner`].
 type CollectorSlots = Arc<RwLock<HashMap<usize, Vec<Option<ChunkCollector>>>>>;
 
-/// Borrowed context handed to each rayon worker. Bundles the 14
+/// Borrowed context handed to each rayon worker. Bundles the 15
 /// references the chunk-processing loop needs so signatures stay
 /// readable. Constructed once per `collect()` call.
 struct WorkerCtx<'a, F: PrimeField64> {
@@ -43,9 +42,9 @@ struct WorkerCtx<'a, F: PrimeField64> {
     next_chunk: &'a AtomicUsize,
     ordered_chunks: &'a [usize],
     chunks_to_execute: &'a [Vec<usize>],
-    data_buses: &'a [Mutex<Option<StaticDataBusCollect<PayloadType, F>>>],
 
     // ── Inputs ──
+    secn_instances: &'a HashMap<usize, &'a dyn Instance<F>>,
     zisk_rom: &'a ZiskRom,
     min_traces: &'a [Arc<EmuTrace>],
     pctx: &'a ProofCtx<F>,
@@ -60,8 +59,10 @@ struct WorkerCtx<'a, F: PrimeField64> {
     global_ids_map: &'a HashMap<usize, usize>,
     global_id_chunks: &'a HashMap<usize, Vec<usize>>,
 
-    // ── Error sink ──
+    // ── Error sinks ──
     errors: &'a Mutex<Vec<String>>,
+    /// The error of the first chunk whose data bus could not be built, which fails the collect.
+    build_error: &'a Mutex<Option<ExecutorError>>,
 }
 
 /// Push a pre-formatted error message into the shared error sink.
@@ -248,33 +249,6 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
         let global_ids_map: HashMap<usize, usize> =
             global_ids.iter().enumerate().map(|(idx, &id)| (id, idx)).collect();
 
-        let zisk_rom = state.get_rom()?;
-
-        // Build one data bus per chunk in parallel. Empty chunks
-        // (no instances need them) get `None` directly without
-        // running the per-chunk bundle scan.
-        let data_buses: Vec<Option<_>> = chunks_to_execute
-            .par_iter()
-            .enumerate()
-            .map(|(chunk_id, global_idxs)| {
-                if global_idxs.is_empty() {
-                    Ok(None)
-                } else {
-                    crate::StaticDataBusCollect::for_chunk(
-                        pctx,
-                        &secn_instances,
-                        ChunkId(chunk_id),
-                        global_idxs,
-                        zisk_rom.as_ref(),
-                    )
-                    .map(Some)
-                }
-            })
-            .collect::<ExecutorResult<_>>()?;
-
-        // Wrap each so chunk-player threads can write to them concurrently.
-        let data_buses: Vec<_> = data_buses.into_iter().map(Mutex::new).collect();
-
         let n_chunks_left: Vec<AtomicUsize> = global_ids
             .iter()
             .map(|global_id| {
@@ -310,12 +284,13 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
         let next_chunk = AtomicUsize::new(0);
         let zisk_rom = state.get_rom()?;
         let errors: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        let build_error: Mutex<Option<ExecutorError>> = Mutex::new(None);
 
         let ctx = WorkerCtx {
             next_chunk: &next_chunk,
             ordered_chunks: &ordered_chunks,
             chunks_to_execute: &chunks_to_execute,
-            data_buses: &data_buses,
+            secn_instances: &secn_instances,
             zisk_rom: &zisk_rom,
             min_traces,
             pctx,
@@ -326,6 +301,7 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
             global_ids_map: &global_ids_map,
             global_id_chunks: &global_id_chunks,
             errors: &errors,
+            build_error: &build_error,
         };
 
         rayon::in_place_scope(|scope| {
@@ -336,6 +312,10 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
         });
 
         state.stats.add_collect_phase_wall_ms(phase_start.elapsed().as_millis() as u64);
+
+        if let Some(e) = build_error.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner()) {
+            return Err(e);
+        }
 
         // Collect any errors from parallel execution.
         // Use unwrap_or_else to handle poisoned mutex (e.g., if a worker thread panicked).
@@ -359,9 +339,13 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
     }
 
     /// Rayon-spawned worker loop. Steals chunk IDs off the shared
-    /// counter; takes each chunk's data bus exactly once (subsequent
-    /// stealers see `None` and skip); processes via
+    /// counter; builds each chunk's data bus and processes it via
     /// [`Self::process_one_chunk`].
+    ///
+    /// A chunk's bus is built when the chunk is replayed, not ahead with the others: its collectors
+    /// reserve their inputs then, out of what the instances computed meanwhile have freed. Built
+    /// ahead, every collector of the call would hold its reservation from the start, and the
+    /// allocator would keep what the computed instances free until it decays.
     fn worker_loop(ctx: &WorkerCtx<'_, F>) {
         loop {
             let next_chunk_id = ctx.next_chunk.fetch_add(1, Ordering::Relaxed);
@@ -370,20 +354,21 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
             }
             let chunk_id = ctx.ordered_chunks[next_chunk_id];
 
-            let data_bus = match ctx.data_buses[chunk_id].lock() {
-                Ok(mut lock) => match lock.take() {
-                    Some(bus) => bus,
-                    // Another worker already processed this chunk —
-                    // shouldn't happen given `fetch_add` partitioning,
-                    // but defensive.
-                    None => continue,
-                },
-                Err(_) => {
-                    push_error(
-                        ctx.errors,
-                        format!("data_buses lock poisoned for chunk {chunk_id}"),
-                    );
-                    continue;
+            let data_bus = match StaticDataBusCollect::for_chunk(
+                ctx.pctx,
+                ctx.secn_instances,
+                ChunkId(chunk_id),
+                &ctx.chunks_to_execute[chunk_id],
+                ctx.zisk_rom,
+            ) {
+                Ok(bus) => bus,
+                Err(e) => {
+                    // The collect fails: no worker takes another chunk.
+                    ctx.next_chunk.fetch_max(ctx.ordered_chunks.len(), Ordering::Relaxed);
+                    if let Ok(mut first) = ctx.build_error.lock() {
+                        first.get_or_insert(e);
+                    }
+                    break;
                 }
             };
 
