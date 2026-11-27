@@ -357,6 +357,8 @@ pub unsafe extern "C" fn modexp_u64_c(
     // Drop the modulus' leading zero limbs (keeping one): the division checks compare lengths
     // first, so a zero-padded modulus would let an unreduced remainder hint pass.
     let modulus = &modulus[..modulus.iter().rposition(|l| !l.is_zero()).map_or(1, |top| top + 1)];
+    // `modexp` also takes the exponent without leading zero words.
+    let exp = &exp[..exp.iter().rposition(|w| *w != 0).map_or(1, |top| top + 1)];
 
     let result_u256 = modexp(
         base,

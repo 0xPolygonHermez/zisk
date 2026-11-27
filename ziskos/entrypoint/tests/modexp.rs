@@ -129,3 +129,23 @@ fn modexp_u64_c_takes_a_zero_padded_modulus() {
     assert_eq!(written, 8);
     assert_eq!(out, [6, 0, 0, 0, 0, 0, 0, 0]);
 }
+
+/// An exponent with leading zero words gets the result its value calls for.
+#[test]
+fn modexp_u64_c_takes_a_zero_padded_exponent() {
+    // 10^2 mod (2^256 + 7), the exponent given as 3 words.
+    let mut out = [u64::MAX; 5];
+    let written = unsafe {
+        modexp_u64_c(
+            [10u64].as_ptr(),
+            1,
+            [2u64, 0, 0].as_ptr(),
+            3,
+            [7u64, 0, 0, 0, 1].as_ptr(),
+            5,
+            out.as_mut_ptr(),
+        )
+    };
+    assert_eq!(written, 5);
+    assert_eq!(out, [100, 0, 0, 0, 0]);
+}
