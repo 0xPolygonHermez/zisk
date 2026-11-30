@@ -743,9 +743,12 @@ fn encode_op(
     }
     if op.end {
         // `end` stops only the emulators: the AIR never sees it, so a proof runs on past the row.
-        // Only a `halt`, which the AIR cannot prove, may end a run.
+        // Only a `halt`, which the AIR cannot prove, may end a run, and it jumps to itself.
         if op.op != "halt" {
             return Err(format!("`end` on `{}`: only `halt` may carry `end`", op.op));
+        }
+        if zib.i.jmp_offset1 != 0 || zib.i.jmp_offset2 != 0 || zib.i.set_pc {
+            return Err("`halt` with `end` must be written `halt(...), j(0, 0), end`".to_string());
         }
         zib.end();
     }
