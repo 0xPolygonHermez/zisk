@@ -29,12 +29,13 @@ use ziskemu::ZiskEmulator;
 
 use crate::error::{ExecutorError, ExecutorResult, RwLockExt};
 use crate::{state::ChunkCollector, ExecutionState, StaticDataBusCollect, StaticSMBundle};
+use zisk_common::lent_memory::Reservation;
 
 /// Per-instance chunk-collector slot map. Same shape as
 /// [`crate::ChunkCollectorStore::inner`].
 type CollectorSlots = Arc<RwLock<HashMap<usize, Vec<Option<ChunkCollector>>>>>;
 
-/// Borrowed context handed to each rayon worker. Bundles the 15
+/// Borrowed context handed to each rayon worker. Bundles the 16
 /// references the chunk-processing loop needs so signatures stay
 /// readable. Constructed once per `collect()` call.
 struct WorkerCtx<'a, F: PrimeField64> {
@@ -45,6 +46,8 @@ struct WorkerCtx<'a, F: PrimeField64> {
 
     // ── Inputs ──
     secn_instances: &'a HashMap<usize, &'a dyn Instance<F>>,
+    /// The lent buffers the collect's budget placed, which the collectors take.
+    reservation: Option<&'a Reservation>,
     zisk_rom: &'a ZiskRom,
     min_traces: &'a [Arc<EmuTrace>],
     pctx: &'a ProofCtx<F>,
@@ -213,7 +216,7 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
     ) -> ExecutorResult<()> {
         let mut map = HashMap::with_capacity(1);
         map.insert(global_id, instance);
-        self.collect(pctx, state, map)?;
+        self.collect(pctx, state, map, None)?;
         Ok(())
     }
 
@@ -231,6 +234,7 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
         pctx: &ProofCtx<F>,
         state: &ExecutionState<F>,
         secn_instances: HashMap<usize, &dyn Instance<F>>,
+        reservation: Option<&Reservation>,
     ) -> ExecutorResult<()> {
         let phase_start = Instant::now();
         let min_traces_guard = state.min_traces.read_or_poison("min_traces")?;
@@ -291,6 +295,7 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
             ordered_chunks: &ordered_chunks,
             chunks_to_execute: &chunks_to_execute,
             secn_instances: &secn_instances,
+            reservation,
             zisk_rom: &zisk_rom,
             min_traces,
             pctx,
@@ -354,13 +359,21 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
             }
             let chunk_id = ctx.ordered_chunks[next_chunk_id];
 
-            let data_bus = match StaticDataBusCollect::for_chunk(
-                ctx.pctx,
-                ctx.secn_instances,
-                ChunkId(chunk_id),
-                &ctx.chunks_to_execute[chunk_id],
-                ctx.zisk_rom,
-            ) {
+            let build = || {
+                StaticDataBusCollect::for_chunk(
+                    ctx.pctx,
+                    ctx.secn_instances,
+                    ChunkId(chunk_id),
+                    &ctx.chunks_to_execute[chunk_id],
+                    ctx.zisk_rom,
+                )
+            };
+            // The collectors take their lent buffers from what the budget placed.
+            let built = match ctx.reservation {
+                Some(reservation) => reservation.scope(build),
+                None => build(),
+            };
+            let data_bus = match built {
                 Ok(bus) => bus,
                 Err(e) => {
                     // The collect fails: no worker takes another chunk.

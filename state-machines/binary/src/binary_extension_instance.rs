@@ -159,6 +159,10 @@ impl<F: PrimeField64> Instance<F> for BinaryExtensionInstance<F> {
         BinaryInput::capacity_bytes(self.collect_info.values())
     }
 
+    fn lendable_buffers(&self) -> Vec<usize> {
+        zisk_common::lent_memory::lendable(BinaryInput::buffer_sizes(self.collect_info.values()))
+    }
+
     /// Retrieves the type of this instance.
     ///
     /// # Returns

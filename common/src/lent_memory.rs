@@ -14,6 +14,9 @@
 //! cache, which hands it to that thread's next allocation of its size, whatever it is, so those are
 //! never lent.
 //!
+//! A [`Reservation`] places buffers in the range before the collectors that fill them are built, so
+//! a budget knows which ones the range holds and which go to the heap before it lets them be built.
+//!
 //! [`take_back`] gives the range back, destroying the arena, once no buffer lives in it. The owner
 //! may write the range again only after that. A buffer still alive then is its owner's bug, as the
 //! range is lent until the borrowers are done with it: [`take_back`] reports it and keeps the range
@@ -375,6 +378,12 @@ mod imp {
         (!ptr.is_null()).then_some(ptr as *mut u8)
     }
 
+    /// Frees a buffer [`alloc`] made, straight back to the lent arena.
+    pub fn free(ptr: *mut u8) {
+        // SAFETY: `ptr` is a live allocation of the lent arena, made by `alloc`.
+        unsafe { je::dallocx(ptr as *mut c_void, je::MALLOCX_TCACHE_NONE) };
+    }
+
     pub fn take_back() -> Result<(), super::TakeBackError> {
         let Ok(mut arena) = ARENA.write() else { return Err(super::TakeBackError::Poisoned) };
         let Some(index) = *arena else { return Ok(()) };
@@ -447,10 +456,20 @@ pub fn lent_size(bytes: usize) -> Option<usize> {
     }
 }
 
+/// The sizes among `sizes` that [`lent_vec`] may place in a lent range: those
+/// [`crate::CollectorBytes::of_buffer`] counts as lendable.
+pub fn lendable(sizes: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    sizes.into_iter().filter(|&bytes| lent_size(bytes).is_some()).collect()
+}
+
 /// An empty `Vec` with room for `capacity` elements, in the lent range when one is lent, the buffer
 /// is larger than jemalloc's thread-cache limit (32 KiB by default) and it fits; from the global
 /// allocator otherwise. It behaves as any `Vec`: growing it past `capacity` moves it to the global
 /// allocator.
+///
+/// Inside a [`Reservation::scope`], it takes a buffer the reservation placed, of exactly this size,
+/// when one is left. A budget counted the others in the heap, so they try the range first only
+/// as a bonus: one may fit in a piece freed since.
 pub fn lent_vec<T>(capacity: usize) -> Vec<T> {
     #[cfg(all(feature = "jemalloc", not(target_env = "msvc")))]
     {
@@ -460,6 +479,13 @@ pub fn lent_vec<T>(capacity: usize) -> Vec<T> {
         let align = std::mem::align_of::<T>();
         let flags =
             if align <= 16 && align <= bytes { 0 } else { tikv_jemalloc_sys::MALLOCX_ALIGN(align) };
+        if let Some(reservation) = Reservation::current() {
+            // Placed without an alignment flag, so only a buffer freed without one can take it.
+            if let Some(ptr) = reservation.take(bytes).filter(|_| flags == 0) {
+                // SAFETY: as below; the reservation placed it with `imp::alloc(bytes, 0)`.
+                return unsafe { Vec::from_raw_parts(ptr as *mut T, 0, capacity) };
+            }
+        }
         if let Some(ptr) = imp::alloc(bytes, flags) {
             // SAFETY: `ptr` is a jemalloc allocation of `capacity` elements of `T`, aligned for
             // `T`, above the thread-cache limit; the global allocator is jemalloc, which frees it
@@ -468,6 +494,114 @@ pub fn lent_vec<T>(capacity: usize) -> Vec<T> {
         }
     }
     Vec::with_capacity(capacity)
+}
+
+std::thread_local! {
+    /// The reservation [`lent_vec`] takes from on this thread, while a [`Reservation::scope`] runs.
+    static CURRENT: std::cell::Cell<*const Reservation> = const { std::cell::Cell::new(std::ptr::null()) };
+}
+
+/// Buffers placed in the lent range ahead of the collectors that will fill them.
+///
+/// [`Reservation::place`] allocates a buffer in the range at once, or reports that the range cannot
+/// hold it. While [`Reservation::scope`] runs on a thread, [`lent_vec`] there takes a placed buffer
+/// of exactly its size: of `n` buffers of one size, the `k` placed land in the range, in whatever
+/// order the collectors are built, and at most the other `n - k` in the heap (one may still find a
+/// piece of the range freed since). Dropping the reservation frees what no collector took.
+#[derive(Default)]
+pub struct Reservation {
+    /// Placed buffers no collector has taken yet, by size in bytes.
+    unclaimed: std::sync::Mutex<std::collections::HashMap<usize, Vec<usize>>>,
+    /// Every placement in order, `(bytes, address)`, to give the last ones back.
+    placed: Vec<(usize, usize)>,
+}
+
+impl Reservation {
+    /// Places a buffer of `bytes` in the lent range: what it takes there ([`lent_size`]), or `None`
+    /// when no range is lent, the buffer is never lent, or the range cannot hold it now.
+    pub fn place(&mut self, bytes: usize) -> Option<u64> {
+        #[cfg(all(feature = "jemalloc", not(target_env = "msvc")))]
+        {
+            let lent = imp::lent_size(bytes)?;
+            let ptr = imp::alloc(bytes, 0)? as usize;
+            self.placed.push((bytes, ptr));
+            self.unclaimed_mut().entry(bytes).or_default().push(ptr);
+            Some(lent as u64)
+        }
+        #[cfg(not(all(feature = "jemalloc", not(target_env = "msvc"))))]
+        {
+            let _ = bytes;
+            None
+        }
+    }
+
+    /// Placements so far: what [`Reservation::release_since`] goes back to.
+    pub fn mark(&self) -> usize {
+        self.placed.len()
+    }
+
+    /// Frees the buffers placed after `mark`. Only before any collector has taken from the
+    /// reservation, as a buffer already taken belongs to its collector.
+    pub fn release_since(&mut self, mark: usize) {
+        let released = self.placed.split_off(mark.min(self.placed.len()));
+        let unclaimed = self.unclaimed_mut();
+        for (bytes, ptr) in released {
+            if let Some(buffers) = unclaimed.get_mut(&bytes) {
+                if let Some(at) = buffers.iter().position(|&p| p == ptr) {
+                    buffers.swap_remove(at);
+                    Self::free(ptr);
+                }
+            }
+        }
+    }
+
+    /// Runs `f` with [`lent_vec`] taking from this reservation on the calling thread.
+    pub fn scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        struct Restore(*const Reservation);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                CURRENT.with(|current| current.set(self.0));
+            }
+        }
+        let _restore = Restore(CURRENT.with(|current| current.replace(self)));
+        f()
+    }
+
+    fn current<'a>() -> Option<&'a Reservation> {
+        let current = CURRENT.with(|current| current.get());
+        // SAFETY: set only by `scope`, which borrows the reservation for as long as it is set.
+        unsafe { current.as_ref() }
+    }
+
+    fn take(&self, bytes: usize) -> Option<usize> {
+        let mut unclaimed =
+            self.unclaimed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        unclaimed.get_mut(&bytes)?.pop()
+    }
+
+    fn unclaimed_mut(&mut self) -> &mut std::collections::HashMap<usize, Vec<usize>> {
+        self.unclaimed.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn free(ptr: usize) {
+        #[cfg(all(feature = "jemalloc", not(target_env = "msvc")))]
+        imp::free(ptr as *mut u8);
+        #[cfg(not(all(feature = "jemalloc", not(target_env = "msvc"))))]
+        let _ = ptr;
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        let mut left = 0usize;
+        for (_, buffers) in self.unclaimed_mut().drain() {
+            left += buffers.len();
+            buffers.into_iter().for_each(Self::free);
+        }
+        if left > 0 {
+            tracing::debug!("lent memory: {left} placed buffers were not taken by a collector");
+        }
+    }
 }
 
 /// Gives the lent range back when no [`lent_vec`] buffer lives in it: once it returns `Ok`, the
@@ -553,6 +687,33 @@ mod tests {
         let second: Vec<u8> = lent_vec(most);
         assert!(inside(second.as_ptr() as usize, most), "the freed space is used again");
         drop(second);
+
+        // A reservation places buffers at once. Inside its scope `lent_vec` takes them by size; a
+        // buffer of a size placed fewer times, or given back, goes to the heap.
+        let size = 1 << 20;
+        let mut reservation = Reservation::default();
+        assert_eq!(reservation.place(size), lent_size(size).map(|lent| lent as u64));
+        assert!(reservation.place(size).is_some());
+        let rejected = reservation.mark();
+        assert!(reservation.place(3 << 20).is_some());
+        reservation.release_since(rejected);
+        let (first, second, third, given_back): (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>) = reservation
+            .scope(|| (lent_vec(size), lent_vec(size), lent_vec(size), lent_vec(3 << 20)));
+        assert!(inside(first.as_ptr() as usize, size) && inside(second.as_ptr() as usize, size));
+        assert_ne!(third.as_ptr(), first.as_ptr());
+        assert_ne!(third.as_ptr(), second.as_ptr(), "a size placed twice lends two placed buffers");
+        // The others are counted in the heap, and take the range only where it has room.
+        assert!(inside(third.as_ptr() as usize, size), "the range has room for one more");
+        assert!(inside(given_back.as_ptr() as usize, 3 << 20), "and for the one given back");
+        drop((first, second, third, given_back));
+        drop(reservation);
+        assert_eq!(free_bytes(), len as u64, "every placed buffer is back in the range");
+
+        // What no collector took is freed with the reservation.
+        let mut unclaimed = Reservation::default();
+        assert!(unclaimed.place(size).is_some());
+        drop(unclaimed);
+        assert_eq!(free_bytes(), len as u64, "an unclaimed buffer is freed");
         assert_eq!(take_back(), Ok(()));
         assert!(!is_lent());
         let after: Vec<u64> = lent_vec((4 << 20) / 8);

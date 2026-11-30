@@ -147,6 +147,12 @@ impl<F: PrimeField64> Instance<F> for MemAlignInstance<F> {
         MemAlignCollector::capacity_bytes(self.checkpoint.values())
     }
 
+    fn lendable_buffers(&self) -> Vec<usize> {
+        zisk_common::lent_memory::lendable(MemAlignCollector::buffer_sizes(
+            self.checkpoint.values(),
+        ))
+    }
+
     fn check_point(&self) -> &CheckPoint {
         &self.ictx.plan.check_point
     }

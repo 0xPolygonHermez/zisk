@@ -27,19 +27,23 @@ impl BinaryInput {
         Self { op, a: OperationBusData::get_a(data), b: OperationBusData::get_b(data) }
     }
 
-    /// Bytes the collectors of one instance hold once they have collected: each one builds one
-    /// buffer, sized with the [`ChunkCollect::total_count`] of its chunk.
+    /// Bytes of each buffer the collectors of one instance build: one per chunk, sized with the
+    /// [`ChunkCollect::total_count`] of its chunk.
+    pub fn buffer_sizes<'a, const K: usize>(
+        collects: impl IntoIterator<Item = &'a ChunkCollect<K>>,
+    ) -> Vec<usize> {
+        collects
+            .into_iter()
+            .map(|collect| collect.total_count() as usize * std::mem::size_of::<Self>())
+            .collect()
+    }
+
+    /// Bytes the collectors of one instance hold once they have collected
+    /// ([`Self::buffer_sizes`]).
     pub fn capacity_bytes<'a, const K: usize>(
         collects: impl IntoIterator<Item = &'a ChunkCollect<K>>,
     ) -> CollectorBytes {
-        collects
-            .into_iter()
-            .map(|collect| {
-                CollectorBytes::of_buffer(
-                    collect.total_count() as usize * std::mem::size_of::<Self>(),
-                )
-            })
-            .sum()
+        CollectorBytes::of_buffers(Self::buffer_sizes(collects))
     }
 }
 

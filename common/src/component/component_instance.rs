@@ -68,6 +68,11 @@ impl CollectorBytes {
         }
     }
 
+    /// Buffers of `sizes` bytes, each built with [`crate::lent_memory::lent_vec`].
+    pub fn of_buffers(sizes: impl IntoIterator<Item = usize>) -> Self {
+        sizes.into_iter().map(Self::of_buffer).sum()
+    }
+
     /// `bytes` in buffers that always go to the heap.
     pub fn heap(bytes: u64) -> Self {
         Self { lendable: 0, heap: bytes }
@@ -160,6 +165,16 @@ pub trait Instance<F: PrimeField64>: Any + Send + Sync {
     /// so it must count every collector the instance builds: no default, so that no instance is
     /// left out of that bound by omission. Each instance takes it from its own plan.
     fn collector_capacity_bytes(&self) -> CollectorBytes;
+
+    /// The size in bytes of every buffer counted as `lendable` in
+    /// [`Self::collector_capacity_bytes`], one per buffer its collectors build with
+    /// [`crate::lent_memory::lent_vec`]. The witness phase places them in a lent range before it
+    /// builds the collectors ([`crate::lent_memory::Reservation`]), and counts in the heap every
+    /// lendable byte it could not place: a buffer left out costs room in the range, never memory
+    /// beyond the budget.
+    fn lendable_buffers(&self) -> Vec<usize> {
+        Vec::new()
+    }
 
     /// Debugs the instance.
     ///

@@ -88,6 +88,16 @@ impl<F: PrimeField64> MemModuleInstance<F> {
         }
         collector
     }
+
+    /// Bytes of each buffer its collectors reserve: one collector, with one buffer, per chunk
+    /// ([`MemModuleCollector::new`]).
+    fn buffer_sizes(&self) -> Vec<usize> {
+        self.check_point
+            .chunks
+            .values()
+            .map(|cp| MemModuleCollector::reserved_inputs(cp) * std::mem::size_of::<MemInput>())
+            .collect()
+    }
 }
 
 impl<F: PrimeField64> Instance<F> for MemModuleInstance<F> {
@@ -219,15 +229,11 @@ impl<F: PrimeField64> Instance<F> for MemModuleInstance<F> {
 
     /// One collector, with one buffer, per chunk ([`MemModuleCollector::new`]).
     fn collector_capacity_bytes(&self) -> CollectorBytes {
-        self.check_point
-            .chunks
-            .values()
-            .map(|cp| {
-                CollectorBytes::of_buffer(
-                    MemModuleCollector::reserved_inputs(cp) * std::mem::size_of::<MemInput>(),
-                )
-            })
-            .sum()
+        CollectorBytes::of_buffers(self.buffer_sizes())
+    }
+
+    fn lendable_buffers(&self) -> Vec<usize> {
+        zisk_common::lent_memory::lendable(self.buffer_sizes())
     }
 
     fn check_point(&self) -> &CheckPoint {

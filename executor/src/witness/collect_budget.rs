@@ -10,6 +10,7 @@
 use std::time::{Duration, Instant};
 
 use proofman_common::WitnessState;
+use zisk_common::lent_memory::Reservation;
 use zisk_common::CollectorBytes;
 
 use crate::error::{ExecutorError, ExecutorResult};
@@ -34,9 +35,13 @@ const STALL_REPORT: Duration = Duration::from_secs(30);
 /// a lent range's free bytes counted in.
 ///
 /// Collectors fit when their [`CollectorBytes`] keep both: `heap ≤ budget.heap` and
-/// `total ≤ budget.total`. That is exactly "what lands in the heap fits in it": heap buffers always
-/// do, and lendable ones too once the lent range is full, so the heap holds
-/// `heap + max(0, lendable − lent)`, which is at most `budget.heap` if and only if both hold.
+/// `total ≤ budget.total`. That is exactly "what lands in the heap fits in it" if the lendable
+/// bytes filled the range up to its last byte: the heap holds `heap + max(0, lendable − lent)`,
+/// which is at most `budget.heap` if and only if both hold.
+///
+/// A buffer is placed whole, though, and the range's free bytes may be in pieces smaller than the
+/// buffers. So this is the plan, an upper bound on what to take; [`admit`] places the buffers and
+/// takes what fits as placed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget {
     pub heap: u64,
@@ -196,6 +201,65 @@ pub fn gib(bytes: u64) -> f64 {
     bytes as f64 / (1u64 << 30) as f64
 }
 
+/// Places lendable buffers in the lent range: a [`Reservation`] in the witness phase.
+pub trait Placement {
+    /// Places a buffer of `bytes`: what it takes of the instance's lendable bytes, or `None` when
+    /// the range does not hold it.
+    fn place(&mut self, bytes: usize) -> Option<u64>;
+    /// Placements so far.
+    fn mark(&self) -> usize;
+    /// Gives back the placements made after `mark`.
+    fn release_since(&mut self, mark: usize);
+}
+
+impl Placement for Reservation {
+    fn place(&mut self, bytes: usize) -> Option<u64> {
+        Reservation::place(self, bytes)
+    }
+
+    fn mark(&self) -> usize {
+        Reservation::mark(self)
+    }
+
+    fn release_since(&mut self, mark: usize) {
+        Reservation::release_since(self, mark)
+    }
+}
+
+/// Admits instances from the front of `pending` while their collectors fit in `heap` bytes of the
+/// heap, placing each one's lendable buffers (`buffers(global_id)`) in the lent range first; the
+/// heap bytes of each admitted instance, in order.
+///
+/// An instance takes from the heap at most its heap buffers and every lendable byte the range did
+/// not hold: where each buffer may go is decided here, before any collector is built, not
+/// estimated. A buffer left unplaced may still find a piece of the range freed meanwhile, which
+/// only leaves the heap with less. The first
+/// instance that does not fit gives its placements back and ends the admission. With
+/// `at_least_one` the first instance is admitted even then, since a collect that holds nothing must
+/// take something.
+pub fn admit(
+    pending: &[Pending],
+    buffers: impl Fn(usize) -> Vec<usize>,
+    heap: u64,
+    at_least_one: bool,
+    placement: &mut impl Placement,
+) -> Vec<u64> {
+    let mut admitted = Vec::new();
+    let mut used = 0u64;
+    for p in pending {
+        let mark = placement.mark();
+        let placed: u64 = buffers(p.global_id).into_iter().filter_map(|b| placement.place(b)).sum();
+        let need = p.bytes.heap + p.bytes.lendable.saturating_sub(placed);
+        if used + need > heap && !(admitted.is_empty() && at_least_one) {
+            placement.release_since(mark);
+            break;
+        }
+        used += need;
+        admitted.push(need);
+    }
+    admitted
+}
+
 /// An instance to collect, with the bytes its collectors reserve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pending {
@@ -252,18 +316,26 @@ pub fn may_start(
 /// computed by proofman.
 #[derive(Debug, Default)]
 pub struct Held {
-    instances: Vec<Pending>,
+    /// Each instance, with the heap bytes [`admit`] found its collectors take.
+    instances: Vec<(Pending, u64)>,
 }
 
 impl Held {
-    /// Adds a wave just collected; every instance in it has been announced.
-    pub fn add(&mut self, wave: &[Pending]) {
-        self.instances.extend_from_slice(wave);
+    /// Adds a wave just collected, with the heap bytes of each instance ([`admit`]); every instance
+    /// in it has been announced.
+    pub fn add(&mut self, wave: &[Pending], heap: &[u64]) {
+        debug_assert_eq!(wave.len(), heap.len());
+        self.instances.extend(wave.iter().copied().zip(heap.iter().copied()));
     }
 
-    /// Bytes still held.
+    /// Bytes still held, by kind of buffer.
     pub fn bytes(&self) -> CollectorBytes {
-        self.instances.iter().map(|p| p.bytes).sum()
+        self.instances.iter().map(|(p, _)| p.bytes).sum()
+    }
+
+    /// Bytes still held in the heap, as placed.
+    pub fn heap(&self) -> u64 {
+        self.instances.iter().map(|(_, heap)| heap).sum()
     }
 
     /// Instances still held.
@@ -279,8 +351,9 @@ impl Held {
     /// (`Evicted`). An instance stays held while it waits for a witness thread (`Queued`) or has one
     /// (`Running`); `Absent` would mean proofman forgot the announce, so it no longer holds either.
     pub fn refresh(&mut self, state: impl Fn(usize) -> WitnessState) {
-        self.instances
-            .retain(|p| matches!(state(p.global_id), WitnessState::Queued | WitnessState::Running));
+        self.instances.retain(|(p, _)| {
+            matches!(state(p.global_id), WitnessState::Queued | WitnessState::Running)
+        });
     }
 
     fn report(&self, state: impl Fn(usize) -> WitnessState) -> String {
@@ -289,7 +362,7 @@ impl Held {
             .instances
             .iter()
             .take(SHOWN)
-            .map(|p| format!("{}:{:?}", p.global_id, state(p.global_id)))
+            .map(|(p, _)| format!("{}:{:?}", p.global_id, state(p.global_id)))
             .collect();
         if self.instances.len() > SHOWN {
             out.push(format!("+{} more", self.instances.len() - SHOWN));
@@ -312,10 +385,31 @@ pub fn wait_for_room(
     state: impl Fn(usize) -> WitnessState,
     cancelled: impl Fn() -> bool,
 ) -> ExecutorResult<()> {
+    held.refresh(&state);
+    wait_until(held, |held| may_start(held.bytes(), next, budget, lent_free()), state, cancelled)
+}
+
+/// Waits until proofman has computed one more of the instances in `held`: for a wave that
+/// [`may_start`] let start but whose first instance [`admit`] did not take as placed.
+pub fn wait_for_progress(
+    held: &mut Held,
+    state: impl Fn(usize) -> WitnessState,
+    cancelled: impl Fn() -> bool,
+) -> ExecutorResult<()> {
+    let before = held.len();
+    wait_until(held, |held| held.len() < before, state, cancelled)
+}
+
+/// Polls `held` until `done`, failing when the proof is cancelled; reports a stall.
+fn wait_until(
+    held: &mut Held,
+    done: impl Fn(&Held) -> bool,
+    state: impl Fn(usize) -> WitnessState,
+    cancelled: impl Fn() -> bool,
+) -> ExecutorResult<()> {
     let started = Instant::now();
     let mut last_progress = started;
-    held.refresh(&state);
-    while !may_start(held.bytes(), next, budget, lent_free()) {
+    while !done(held) {
         if cancelled() {
             return Err(ExecutorError::CollectCancelled);
         }
@@ -362,6 +456,128 @@ mod tests {
 
     fn budget(bytes: u64) -> Budget {
         Budget::heap_only(bytes)
+    }
+
+    /// Adds instances as if nothing of theirs were in the lent range.
+    fn add_all(held: &mut Held, wave: &[Pending]) {
+        held.add(wave, &wave.iter().map(|p| p.bytes.total()).collect::<Vec<_>>());
+    }
+
+    /// A lent range of `free` bytes in one piece, which places buffers whole, front to back.
+    struct Range {
+        free: u64,
+        placed: Vec<u64>,
+    }
+
+    impl Placement for Range {
+        fn place(&mut self, bytes: usize) -> Option<u64> {
+            let bytes = bytes as u64;
+            (bytes <= self.free).then(|| {
+                self.free -= bytes;
+                self.placed.push(bytes);
+                bytes
+            })
+        }
+
+        fn mark(&self) -> usize {
+            self.placed.len()
+        }
+
+        fn release_since(&mut self, mark: usize) {
+            self.free += self.placed.drain(mark..).sum::<u64>();
+        }
+    }
+
+    /// Instances of `buffers` lendable buffers each, and `heap` heap bytes.
+    fn lendable_instances(buffers: &[&[u64]], heap: u64) -> (Vec<Pending>, Vec<Vec<usize>>) {
+        let pending = buffers
+            .iter()
+            .enumerate()
+            .map(|(global_id, sizes)| Pending {
+                global_id,
+                bytes: CollectorBytes { lendable: sizes.iter().sum(), heap },
+            })
+            .collect();
+        (pending, buffers.iter().map(|s| s.iter().map(|&b| b as usize).collect()).collect())
+    }
+
+    /// The case the model gets wrong: 6 bytes free in the range, one 8-byte buffer. The model
+    /// spills 2 into the heap; placed whole, all 8 go there.
+    #[test]
+    fn a_buffer_the_range_cannot_hold_counts_whole_in_the_heap() {
+        let (pending, buffers) = lendable_instances(&[&[8]], 0);
+        let room = Budget { heap: 4, total: 10 };
+        assert!(room.fits(pending[0].bytes), "the model admits it");
+        let mut range = Range { free: 6, placed: Vec::new() };
+        let heap = admit(&pending, |g| buffers[g].clone(), room.heap, false, &mut range);
+        assert!(heap.is_empty(), "8 heap bytes do not fit in 4");
+        assert_eq!(range.free, 6, "and nothing stays placed");
+        let mut range = Range { free: 6, placed: Vec::new() };
+        assert_eq!(admit(&pending, |g| buffers[g].clone(), 8, false, &mut range), [8]);
+    }
+
+    #[test]
+    fn admitted_instances_take_from_the_heap_what_the_range_did_not_hold() {
+        let (pending, buffers) = lendable_instances(&[&[4, 4], &[2, 4], &[2, 2]], 1);
+        let mut range = Range { free: 10, placed: Vec::new() };
+        // 0 places both buffers (heap 1); 1 places its 2 but not its 4 (heap 1 + 4); 2 places
+        // nothing, and its heap 1 + 4 does not fit in what is left of 6.
+        let heap = admit(&pending, |g| buffers[g].clone(), 6, false, &mut range);
+        assert_eq!(heap, [1, 5]);
+        assert_eq!(range.placed, [4, 4, 2]);
+    }
+
+    #[test]
+    fn an_instance_that_does_not_fit_gives_its_placements_back() {
+        let (pending, buffers) = lendable_instances(&[&[4], &[2, 4]], 1);
+        let mut range = Range { free: 6, placed: Vec::new() };
+        // 1 places its 2 and not its 4: heap 1 + 4 does not fit beside 0's 1 in 5.
+        assert_eq!(admit(&pending, |g| buffers[g].clone(), 5, false, &mut range), [1]);
+        assert_eq!(range.placed, [4], "1's placement is given back");
+        assert_eq!(range.free, 2);
+    }
+
+    #[test]
+    fn a_collect_holding_nothing_admits_its_first_instance_anyway() {
+        let (pending, buffers) = lendable_instances(&[&[8], &[8]], 0);
+        let mut range = Range { free: 0, placed: Vec::new() };
+        assert_eq!(admit(&pending, |g| buffers[g].clone(), 4, true, &mut range), [8]);
+        let mut range = Range { free: 0, placed: Vec::new() };
+        assert!(admit(&pending, |g| buffers[g].clone(), 4, false, &mut range).is_empty());
+    }
+
+    #[test]
+    fn a_buffer_left_out_of_the_list_counts_in_the_heap() {
+        let pending = [Pending { global_id: 0, bytes: CollectorBytes { lendable: 8, heap: 0 } }];
+        let mut range = Range { free: 100, placed: Vec::new() };
+        assert_eq!(admit(&pending, |_| vec![5], 100, false, &mut range), [3]);
+    }
+
+    #[test]
+    fn the_heap_held_is_what_admit_found() {
+        let (pending, _) = lendable_instances(&[&[4], &[4]], 2);
+        let mut held = Held::default();
+        held.add(&pending, &[2, 6]);
+        assert_eq!(held.heap(), 8);
+        held.refresh(|g| if g == 0 { WitnessState::Done } else { WitnessState::Running });
+        assert_eq!(held.heap(), 6);
+    }
+
+    #[test]
+    fn the_wait_for_progress_ends_when_one_instance_is_computed() {
+        let mut held = Held::default();
+        add_all(&mut held, &pending(&[1, 1]));
+        let polls = Cell::new(0);
+        let state = |g: usize| {
+            polls.set(polls.get() + 1);
+            if g == 1 && polls.get() > 4 {
+                WitnessState::Done
+            } else {
+                WitnessState::Running
+            }
+        };
+        wait_for_progress(&mut held, state, || false).unwrap();
+        assert_eq!(held.len(), 1);
     }
 
     #[test]
@@ -575,7 +791,7 @@ mod tests {
     #[test]
     fn only_queued_and_running_instances_stay_held() {
         let mut held = Held::default();
-        held.add(&pending(&[1, 2, 4, 8, 16]));
+        add_all(&mut held, &pending(&[1, 2, 4, 8, 16]));
         held.refresh(|g| match g {
             0 => WitnessState::Queued,
             1 => WitnessState::Running,
@@ -590,7 +806,7 @@ mod tests {
     #[test]
     fn the_wait_ends_when_enough_is_computed() {
         let mut held = Held::default();
-        held.add(&pending(&[40, 40]));
+        add_all(&mut held, &pending(&[40, 40]));
         // Instance 0 is computed after a few polls.
         let polls = Cell::new(0);
         let state = |g: usize| {
@@ -608,7 +824,7 @@ mod tests {
     #[test]
     fn a_cancelled_proof_ends_the_wait() {
         let mut held = Held::default();
-        held.add(&pending(&[100]));
+        add_all(&mut held, &pending(&[100]));
         let started = Instant::now();
         let result =
             wait_for_room(&mut held, heap(1), budget(100), || 0, |_| WitnessState::Queued, || true);
@@ -619,7 +835,7 @@ mod tests {
     #[test]
     fn the_wait_does_not_start_when_there_is_room() {
         let mut held = Held::default();
-        held.add(&pending(&[10]));
+        add_all(&mut held, &pending(&[10]));
         let cancelled = Cell::new(false);
         wait_for_room(
             &mut held,

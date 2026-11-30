@@ -28,6 +28,7 @@ use std::sync::{
 use proofman_common::{BufferPool, ProofCtx, SetupCtx, WitnessPriority};
 use proofman_fields::PrimeField64;
 use zisk_asm_runner::AsmRunnerRH;
+use zisk_common::lent_memory::Reservation;
 use zisk_common::{
     CheckPoint, CollectorBytes, Instance, InstanceCtx, InstanceType, LateJoinHandle, LateValue,
     Plan, StatsScope,
@@ -481,7 +482,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
             {
                 self.plan_waves(pctx, registry, &instances_to_collect, 0, "collect")?
             }
-            CollectMode::Waves => None,
+            CollectMode::Waves => CollectPlan::Unbounded,
             // Even a single instance: one that does not fit is left for later.
             CollectMode::FittingPrefix => self.plan_waves(
                 pctx,
@@ -491,8 +492,19 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 "first-round collect",
             )?,
         };
-        let Some(plan) = plan else {
-            return self.collector.collect(pctx, state, instances_to_collect);
+        let plan = match plan {
+            CollectPlan::Unbounded => {
+                return self.collector.collect(pctx, state, instances_to_collect, None)
+            }
+            CollectPlan::OnePass(reservation) => {
+                return self.collector.collect(
+                    pctx,
+                    state,
+                    instances_to_collect,
+                    Some(&reservation),
+                )
+            }
+            CollectPlan::Bounded(plan) => plan,
         };
         if mode == CollectMode::FittingPrefix {
             return self.collect_fitting_prefix(pctx, state, &instances_to_collect, &plan);
@@ -504,8 +516,8 @@ impl<F: PrimeField64> WitnessPhase<F> {
         self.collect_waves(pctx, state, plan)
     }
 
-    /// `instances` in the order to collect them within the budget, or `None` to collect them in one
-    /// pass: when they fit, or when there is no budget to keep. The automatic budget also leaves
+    /// How to collect `instances` within the budget: in one pass when they fit as their lendable
+    /// buffers are placed, else in the order to collect them. The automatic budget also leaves
     /// `reserve` for work that runs alongside; `label` names the collect in the log.
     fn plan_waves(
         &self,
@@ -514,11 +526,11 @@ impl<F: PrimeField64> WitnessPhase<F> {
         instances: &HashMap<usize, &dyn Instance<F>>,
         reserve: u64,
         label: &str,
-    ) -> ExecutorResult<Option<collect_budget::WavePlan>> {
+    ) -> ExecutorResult<CollectPlan> {
         let node_processes = pctx.mpi_ctx.node_n_processes.max(1) as usize;
         let host_share = || host_memory::host_memory_share(node_processes, self.memory_margin);
         let Some(mut budget) = collect_budget::collect_budget(reserve, host_share) else {
-            return Ok(None);
+            return Ok(CollectPlan::Unbounded);
         };
         let total: CollectorBytes = instances.values().map(|i| i.collector_capacity_bytes()).sum();
         if !budget.fits(total) && zisk_common::allocator::release_free_memory() {
@@ -531,14 +543,6 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 collect_budget::gib(before.total),
                 collect_budget::gib(budget.total)
             );
-        }
-        if budget.fits(total) {
-            tracing::info!(
-                "{label}: {} instances reserve {}: one pass",
-                instances.len(),
-                collect_budget::describe(total, budget)
-            );
-            return Ok(None);
         }
 
         // `Last` instances go last: proofman computes them only after every other instance, so a
@@ -561,8 +565,28 @@ impl<F: PrimeField64> WitnessPhase<F> {
             order.push(((last, memory, first_chunk, global_id), pending));
         }
         order.sort_unstable_by_key(|(key, _)| *key);
-        let pending = order.into_iter().map(|(_, pending)| pending).collect();
-        Ok(Some(collect_budget::WavePlan { budget, total, pending }))
+        let pending: Vec<_> = order.into_iter().map(|(_, pending)| pending).collect();
+
+        if budget.fits(total) {
+            // They fit by the plan: place their lendable buffers to know.
+            let mut reservation = Reservation::default();
+            let heap = collect_budget::admit(
+                &pending,
+                |global_id| lendable_buffers(instances, global_id),
+                budget.heap,
+                false,
+                &mut reservation,
+            );
+            if heap.len() == pending.len() {
+                tracing::info!(
+                    "{label}: {} instances reserve {}: one pass",
+                    instances.len(),
+                    collect_budget::describe(total, budget)
+                );
+                return Ok(CollectPlan::OnePass(reservation));
+            }
+        }
+        Ok(CollectPlan::Bounded(collect_budget::WavePlan { budget, total, pending }))
     }
 
     /// Collects the front of `plan` that fits in its budget, and leaves the rest uncollected and
@@ -574,7 +598,16 @@ impl<F: PrimeField64> WitnessPhase<F> {
         instances: &HashMap<usize, &dyn Instance<F>>,
         plan: &collect_budget::WavePlan,
     ) -> ExecutorResult<()> {
-        let take = collect_budget::fitting_prefix(&plan.pending, plan.budget);
+        let planned = collect_budget::fitting_prefix(&plan.pending, plan.budget);
+        let mut reservation = Reservation::default();
+        let take = collect_budget::admit(
+            &plan.pending[..planned],
+            |global_id| lendable_buffers(instances, global_id),
+            plan.budget.heap,
+            false,
+            &mut reservation,
+        )
+        .len();
         let (now, later) = plan.pending.split_at(take);
         let later_bytes = later.iter().map(|p| p.bytes).sum::<CollectorBytes>().total();
         state.record_deferred_collect(later.len(), later_bytes);
@@ -591,7 +624,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
             return Ok(());
         }
         let prefix = now.iter().map(|p| (p.global_id, instances[&p.global_id])).collect();
-        self.collector.collect(pctx, state, prefix)
+        self.collector.collect(pctx, state, prefix, Some(&reservation))
     }
 
     /// Collects `plan` wave by wave, each one once the instances the earlier ones announced have
@@ -623,11 +656,34 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 waited += wait_started.elapsed();
             }
             let room = budget.room(held.bytes(), zisk_common::lent_memory::free_bytes());
-            let take = collect_budget::next_wave(rest, room);
-            let (wave, tail) = rest.split_at(take);
+            let planned = collect_budget::next_wave(rest, room);
+            let secn_instances =
+                state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+            let mut reservation = Reservation::default();
+            let heap = collect_budget::admit(
+                &rest[..planned],
+                |global_id| {
+                    secn_instances.get(&global_id).map(|i| i.lendable_buffers()).unwrap_or_default()
+                },
+                budget.heap.saturating_sub(held.heap()),
+                held.is_empty(),
+                &mut reservation,
+            );
+            if heap.is_empty() {
+                // The plan let the next instance start, but as its buffers are placed it does not
+                // fit beside what is held: wait for one of those to be computed.
+                drop(secn_instances);
+                let wait_started = std::time::Instant::now();
+                collect_budget::wait_for_progress(
+                    &mut held,
+                    |global_id| pctx.dctx_witness_state(global_id),
+                    || pctx.is_cancelled(),
+                )?;
+                waited += wait_started.elapsed();
+                continue;
+            }
+            let (wave, tail) = rest.split_at(heap.len());
             {
-                let secn_instances =
-                    state.instance_set.secn_instances.read_or_poison("secn_instances")?;
                 let wave_instances = wave
                     .iter()
                     .map(|p| {
@@ -637,9 +693,10 @@ impl<F: PrimeField64> WitnessPhase<F> {
                             .ok_or(ExecutorError::InstanceNotFound { global_id: p.global_id })
                     })
                     .collect::<ExecutorResult<HashMap<_, _>>>()?;
-                self.collector.collect(pctx, state, wave_instances)?;
+                self.collector.collect(pctx, state, wave_instances, Some(&reservation))?;
             }
-            held.add(wave);
+            drop(secn_instances);
+            held.add(wave, &heap);
             waves += 1;
             rest = tail;
         }
@@ -682,6 +739,24 @@ impl<F: PrimeField64> WitnessPhase<F> {
 
         Ok(())
     }
+}
+
+/// How a call collects its instances.
+enum CollectPlan {
+    /// No budget to keep: in one pass, lending what the range can hold as the collectors are built.
+    Unbounded,
+    /// In one pass, which fits with the lendable buffers placed.
+    OnePass(Reservation),
+    /// Within the budget, in the order to collect them.
+    Bounded(collect_budget::WavePlan),
+}
+
+/// The lendable buffers of instance `global_id` of `instances`; none for one not there.
+fn lendable_buffers<F: PrimeField64>(
+    instances: &HashMap<usize, &dyn Instance<F>>,
+    global_id: usize,
+) -> Vec<usize> {
+    instances.get(&global_id).map(|instance| instance.lendable_buffers()).unwrap_or_default()
 }
 
 /// Fails an ASM execution whose ROM instance was built for the Rust backend.

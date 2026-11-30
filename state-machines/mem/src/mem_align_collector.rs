@@ -24,19 +24,22 @@ impl MemAlignCollector {
         mem_align_checkpoint.count() as usize
     }
 
-    /// Bytes the collectors of one instance reserve: one collector, with one buffer, per chunk
-    /// checkpoint.
+    /// Bytes of each buffer the collectors of one instance reserve: one collector, with one
+    /// buffer, per chunk checkpoint.
+    pub fn buffer_sizes<'a>(
+        checkpoints: impl IntoIterator<Item = &'a MemAlignCheckPoint>,
+    ) -> Vec<usize> {
+        checkpoints
+            .into_iter()
+            .map(|cp| Self::reserved_inputs(cp) * std::mem::size_of::<MemAlignInput>())
+            .collect()
+    }
+
+    /// Bytes the collectors of one instance reserve ([`Self::buffer_sizes`]).
     pub fn capacity_bytes<'a>(
         checkpoints: impl IntoIterator<Item = &'a MemAlignCheckPoint>,
     ) -> CollectorBytes {
-        checkpoints
-            .into_iter()
-            .map(|cp| {
-                CollectorBytes::of_buffer(
-                    Self::reserved_inputs(cp) * std::mem::size_of::<MemAlignInput>(),
-                )
-            })
-            .sum()
+        CollectorBytes::of_buffers(Self::buffer_sizes(checkpoints))
     }
 
     pub fn new(mem_align_checkpoint: &MemAlignCheckPoint) -> Self {

@@ -146,7 +146,7 @@ impl SecondaryWitnessHandler {
                     "collecting {} memory instances on the CPU in one pass",
                     pending.len()
                 );
-                collector.collect(pctx, state, pending)
+                collector.collect(pctx, state, pending, None)
             }
             Err(e) => {
                 tracing::warn!(
