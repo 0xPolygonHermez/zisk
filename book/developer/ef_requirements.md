@@ -194,11 +194,11 @@ conform but not yet audited against the spec.
 | 1b | [U256 arithmetic C interface](#1b-u256-arithmetic-accelerator-c-interface) | **Conformant** (draft) | Draft standard (eth-act PR #22). All 27 `zkvm_u256_*` functions implemented natively in `.zisk` over the shared uint256 precompile cores; golden-vector-validated against an EVM reference. |
 | 2 | [Accelerated memory operations](#2-accelerated-memory-operations) | **Conformant** | All four `mem*` accelerated via DMA precompiles in ziskos and in the packaged C archive; `memmove` shares `memcpy`'s DMA op, which is overlap-safe in the emulator and the prover; the C archive's definitions sit in `_start`'s object, so they are always linked; with a libc before the archive on the command line, the link fails rather than silently keeping the libc's. |
 | 3 | [ELF loading and validation](#3-elf-loading-and-validation) | **Partial** | `elf2rom` enforces header, PT_LOAD-only loading, zero-fill, no overlap, W^X and entry-point validation. But it accepts both `PF_X` and `PF_X\|PF_R` executable segments, and the standard requires a zkVM to accept exactly one. |
-| 4 | [I/O interface](#4-io-interface) | **Conformant** | `read_input` / `write_output` implemented in the ZisK library, reached through zkvmcalls. |
+| 4 | [I/O interface](#4-io-interface) | **Conformant** | `read_input` / `write_output` implemented in the ZisK library, reached through zkvmcalls. Public output is limited to 256 bytes; writing past it fails the run. |
 | 5 | [Memory layout restrictions](#5-memory-layout-restrictions) | **Conformant** | Standard is non-prescriptive; ZisK ships a vendor linker script defining its map. |
 | 6 | [Memory safety guard regions](#6-memory-safety-guard-regions) | **Conformant** | Null region and the span below the stack bottom are both unmapped and trap; the guard is adjacent with no gap, named in `core/src/mem.rs` and enforced by compile-time assertions. |
 | 7 | [RISC-V target](#7-risc-v-target) | **Partial** | RV64IMA, little-endian, LP64, unaligned access supported and counted/priced by `ziskemu` stats; `compressed` (`C`) feature implemented (off by default); unaligned operands no longer reach a precompile. One change remains: emit a per-proof unaligned-access count from the proving path (the tally already exists in `MemCounters`). |
-| 8 | [Standard termination semantics](#8-standard-termination-semantics) | **Conformant** (Type 1, to confirm) | A nonzero `main` return, `abort()` (exit code 134, draft eth-act PR #46), a trap or a write to a read-only CSR halts as a failed execution, reported with its exit code and rejected before proving. A failed run cannot end at the pc the circuit requires, so it cannot be proven; the PIL owners are to confirm that argument. |
+| 8 | [Standard termination semantics](#8-standard-termination-semantics) | **Conformant** (Type 1, to confirm) | A nonzero `main` return, `abort()` (exit code 134, draft eth-act PR #46), a trap, a write to a read-only CSR or a failed check inside the ZisK library halts as a failed execution, reported with its exit code and rejected before proving. A failed run cannot end at the pc the circuit requires, so it cannot be proven; the PIL owners are to confirm that argument. |
 | 9 | [Static library and linker script](#9-static-library-and-linker-script) | **Conformant** | `package.sh` stages `libzisklib_c.a` (`_start` incl. C++ ctors/dtors, `abort`, I/O, all accelerators) + headers + the W^X linker script exporting `_heap_start`/`_heap_end`; verified by linking C and C++ guests against the installed artifacts alone. |
 | 10 | [Instruction-address-misaligned semantics](#10-instruction-address-misaligned-exception-semantics) | **Conformant** | At the default `IALIGN=32` (`compressed` off): misaligned entry points and executable-segment starts rejected at load; a misaligned computed jump hits its own `emu_end` slot in the per-byte jump map (rounding impossible by construction) and exits with `end=0`; the Rust emulator panics. |
 | 11 | [Host randomness](#11-host-randomness) | **Conformant** | `zkvm_random_u64` returns the SHAKE256 stream of a 256-bit seed drawn per execution from the OS CSPRNG (or provided with `--random-seed` to replay a run); the guest cannot set or observe it. Not available with hints. Standard still a draft (eth-act PR #42). |
@@ -415,7 +415,13 @@ free; successive `write_output` calls concatenate. C guests get both from
 `ziskasm/lang/c/src/zkvm_calls.s`, linked via `zisklib_c` (§9). The draft
 `write_log` function, which the same header declares, is covered in §12.
 
-**Assessment: Conformant.**
+**Output limit.** The public output holds 64 32-bit words (256 bytes). A
+`write_output` that would go past it does not fail silently or write beyond the
+region. It ends the run as a failed execution (§8). Strictly, the standard says
+`write_output` never fails. EF guests publish a 32-byte block hash, well within the
+limit.
+
+**Assessment: Conformant** (with the 256-byte output limit above).
 
 ---
 
@@ -741,6 +747,19 @@ there: the exit-code one in the BIOS jumps to itself, and a trap's
 (`halt_with_error` in `riscv2zisk_context.rs`) continues to the next address in the
 guest's code. A trace that ends in one cannot close the bus, so no valid proof of it
 exists. This argument still has to be confirmed by the PIL owners.
+
+**Failure exits inside the ZisK library.** The hand-written `.zisk` routines behind
+the accelerators and the I/O functions verify every hinted result (inverses, square
+roots, quotients, Miller-loop and MSB hints) and a few input bounds. A failed check
+exits with `halt(0, 0), j(0, 0), end`, the same shape as the BIOS exit handler. The
+emulators report it as a failed execution (`FailureReason::Trap`, since the operand
+is 0). In a proof the `halt` row is unprovable, because op `0xff` contradicts the
+internal-op flag constraints in `main.pil`, and the self-jump keeps it from reaching
+`END_PC_ADDR`. So a prover that supplies a wrong hint cannot get past the check. The
+assembler accepts `end` only on a `halt` written this way. Until this change these
+exits were `copyb(0, 0) -> r10, end`. `end` stops only the emulators and is not part
+of the AIR, so in a proof the row was an ordinary copy and execution continued past
+the failed check.
 ZisK provides no Type 2 (proof-of-failure) verifier.
 
 ### `abort` (draft eth-act PR #46)
