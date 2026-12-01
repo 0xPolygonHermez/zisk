@@ -184,12 +184,18 @@ is_proving_key_installed() {
     fi
 }
 
-# verify_with_installed_setup: `cargo-zisk verify` a leaf (or, with --pilfflonk, a pilfflonk)
-# proof under the installed setup's own keys. Without them it verifies under the release keys in
+# verify_proof: `cargo-zisk verify` a leaf (or, with --pilfflonk, a pilfflonk) proof.
+# By default under the installed setup's own keys: flag-free, verify uses the release keys in
 # verifier/src/keys.rs, which match only the published setup, not one built from the branch.
-# Usage: verify_with_installed_setup <proof> [--pilfflonk]
-verify_with_installed_setup() {
+# With VERIFY_WITH_RELEASE_KEYS=1 it runs flag-free, as a user would, so the proof must verify
+# under keys.rs: set by the release install test, and by pr.yml's input of the same name.
+# Usage: verify_proof <proof> [--pilfflonk]
+verify_proof() {
     local proof="$1"
+    if [[ "${VERIFY_WITH_RELEASE_KEYS:-0}" == "1" ]]; then
+        cargo-zisk verify -p "${proof}"
+        return
+    fi
     local flags=(--leaf-setup-vk "${ZISK_DIR}/provingKey/zisk/vadcop_final/vadcop_final.verkey.json")
     if [[ "${2:-}" == "--pilfflonk" ]]; then
         flags+=(--pilfflonk-vk "${ZISK_DIR}/provingKeySnark/final/provingKey/final/pilfflonk/pilfflonk.vkey.json")

@@ -183,11 +183,13 @@ jobs:
       - name: Run quickstart test
         env:
           ZISK_SCRIPTS_DIR: ${{ github.event_name == 'workflow_dispatch' && 'zisk-scripts' || 'zisk' }}
+        # VERIFY_WITH_RELEASE_KEYS: verify flag-free, under the release keys compiled from keys.rs.
         run: |
           .github/scripts/docker_exec.sh \
             -e ZISK_GHA=1 \
             -e ONLY_GPU="${ONLY_GPU}" \
             -e ZISK_SCRIPTS_DIR="${ZISK_SCRIPTS_DIR}" \
+            -e VERIFY_WITH_RELEASE_KEYS=1 \
             -- bash -c '
               set -eo pipefail
               # ziskup exports PILFFLONK_JS in ~/.bashrc, but sourcing it does

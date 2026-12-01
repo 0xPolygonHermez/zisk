@@ -116,11 +116,10 @@ test_elf() {
     num_mpi_inputs=${#mpi_inputs[@]}
 
     # Set step counts
-    # single: verify constraints + prove; mpi: prove. The verify steps are
-    # temporarily disabled (see below); add 1 to each when re-enabling them.
+    # single: verify constraints + prove + verify; mpi: prove + verify.
     current_step=1
-    steps_single=2
-    steps_mpi=1
+    steps_single=3
+    steps_mpi=2
     if [[ "${DISABLE_PROVE}" == "1" ]]; then
         steps_single=1
         steps_mpi=0
@@ -209,7 +208,7 @@ test_elf() {
                 result_files+=("${input_file}")
 
                 step "Verifying proof for ${input_file}..."
-                ensure verify_with_installed_setup ./proof.bin \
+                ensure verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/single/verify_${input_file}.log" || return 1
                 if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
                     err "verify proof failed for ${input_file}"
@@ -263,7 +262,7 @@ test_elf() {
                     return 1
                 }
 
-                if ! ensure verify_with_installed_setup "${verify_proof_file}" \
+                if ! ensure verify_proof "${verify_proof_file}" \
                     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
                     return 1
                 fi

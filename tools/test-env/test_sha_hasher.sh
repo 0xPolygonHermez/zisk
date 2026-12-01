@@ -15,13 +15,12 @@ main() {
     load_env ZISK_REPO_DIR ZISK_TEMPLATE_BRANCH DISABLE_PROVE ONLY_CPU PROVE_FLAGS || return 1
 
     # 4 base steps (shared memory, new, build, run) + setup + verify constraints
-    # + prove (unless DISABLE_PROVE). The verify step is temporarily disabled (see below).
-    # On GHA macOS only the 4 base steps run.
+    # + prove + verify (unless DISABLE_PROVE). On GHA macOS only the 4 base steps run.
     current_step=1
     if [[ "${DISABLE_PROVE}" == "1" ]]; then
         total_steps=6
     else
-        total_steps=7
+        total_steps=8
     fi
     if is_gha && [[ "${PLATFORM}" == "darwin" ]]; then
         total_steps=4
@@ -101,7 +100,7 @@ main() {
             fi
 
             step "Verifying proof..."
-            ensure verify_with_installed_setup ./proof.bin 2>&1 | tee verify_output.log || return 1
+            ensure verify_proof ./proof.bin 2>&1 | tee verify_output.log || return 1
             if ! grep -F "STARK proof was verified" verify_output.log; then
                 err "verify proof failed"
                 return 1
