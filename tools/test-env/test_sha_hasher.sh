@@ -100,7 +100,7 @@ main() {
             fi
 
             step "Verifying proof..."
-            ensure verify_proof ./proof.bin 2>&1 | tee verify_output.log || return 1
+            verify_proof ./proof.bin 2>&1 | tee verify_output.log || return 1
             if ! grep -F "STARK proof was verified" verify_output.log; then
                 err "verify proof failed"
                 return 1

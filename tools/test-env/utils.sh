@@ -193,14 +193,14 @@ is_proving_key_installed() {
 verify_proof() {
     local proof="$1"
     if [[ "${VERIFY_WITH_RELEASE_KEYS:-0}" == "1" ]]; then
-        cargo-zisk verify -p "${proof}"
+        ensure cargo-zisk verify -p "${proof}"
         return
     fi
     local flags=(--leaf-setup-vk "${ZISK_DIR}/provingKey/zisk/vadcop_final/vadcop_final.verkey.json")
     if [[ "${2:-}" == "--pilfflonk" ]]; then
         flags+=(--pilfflonk-vk "${ZISK_DIR}/provingKeySnark/final/provingKey/final/pilfflonk/pilfflonk.vkey.json")
     fi
-    cargo-zisk verify -p "${proof}" "${flags[@]}"
+    ensure cargo-zisk verify -p "${proof}" "${flags[@]}"
 }
 
 # is_gha: Check if the script is running in a GitHub Actions environment
