@@ -100,14 +100,12 @@ main() {
                 return 1
             fi
 
-            # TEMPORARILY DISABLED: `cargo-zisk verify` is skipped until the issue with the
-            # constants in verifier/src/keys.rs is fixed. Re-enable once resolved.
-            # step "Verifying proof..."
-            # ensure cargo-zisk verify -p ./proof.bin 2>&1 | tee verify_output.log || return 1
-            # if ! grep -F "STARK proof was verified" verify_output.log; then
-            #     err "verify proof failed"
-            #     return 1
-            # fi
+            step "Verifying proof..."
+            ensure verify_with_installed_setup ./proof.bin 2>&1 | tee verify_output.log || return 1
+            if ! grep -F "STARK proof was verified" verify_output.log; then
+                err "verify proof failed"
+                return 1
+            fi
         fi
     fi
 
