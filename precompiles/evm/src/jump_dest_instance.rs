@@ -51,6 +51,7 @@ use crate::{
 #[derive(Clone, Copy, Default)]
 struct Cursor {
     seq_end: bool,
+    /// word addresses (byte address / 8)
     src64: u32,
     dst64: u32,
     main_step: u64,
@@ -137,6 +138,9 @@ impl<F: PrimeField64> JumpDestSM<F> {
     fn set_cursor<R: JumpDestTraceRowOps<F>>(row: &mut R, cursor: &Cursor) {
         row.set_src64(cursor.src64);
         row.set_dst64(cursor.dst64);
+        // bit 32 of the byte address is bit 29 of the word address
+        row.set_src_addr_hi((cursor.src64 >> 29) & 1 == 1);
+        row.set_dst_addr_hi((cursor.dst64 >> 29) & 1 == 1);
         row.set_main_step(cursor.main_step);
         row.set_count(cursor.count);
     }
@@ -368,7 +372,29 @@ impl<F: PrimeField64> JumpDestInstance<F> {
     }
 }
 
+/// Heap bytes the collector of a chunk the instance takes `rows` rows from holds. Every 64
+/// bytecode bytes are `JUMP_DEST_ROWS_X_BLOCK` rows and 8 source words, `JUMP_DEST_OPS_X_ROW` a
+/// row; an operation takes at least one such block, the window may cut one at each end, and each
+/// may read one more word for an unaligned start.
+pub(crate) fn chunk_collector_bytes(rows: u64) -> u64 {
+    let inputs = rows.div_ceil(JUMP_DEST_ROWS_X_BLOCK as u64) + 1;
+    let words = rows * JUMP_DEST_OPS_X_ROW as u64 + inputs;
+    inputs * std::mem::size_of::<JumpDestInput>() as u64 + words * std::mem::size_of::<u64>() as u64
+}
+
 impl<F: PrimeField64> Instance<F> for JumpDestInstance<F> {
+    /// The inputs and source words of the rows each chunk gives the instance. An operation the
+    /// instance shares with the previous or the next one keeps all its source words
+    /// ([`JumpDestCollector`]), not only those of its rows here: at most those two operations go
+    /// beyond this.
+    fn collector_capacity_bytes(&self) -> u64 {
+        Self::checkpoint(&self.ictx)
+            .chunks
+            .values()
+            .map(|(rows, _)| chunk_collector_bytes(*rows))
+            .sum()
+    }
+
     fn compute_witness(
         &self,
         _pctx: &ProofCtx<F>,
@@ -590,7 +616,7 @@ mod tests {
     #[test]
     fn one_operation_satisfies_every_transition() {
         let bytecode = vec![0x5bu8; 200];
-        let inp = input(&bytecode, 0xA000_0000, 0xB000_0000);
+        let inp = input(&bytecode, 0xC000_0000, 0xD000_0000);
         let mut rows = blank(inp.rows() as usize);
         let (written, cursor) = JumpDestSM::<F>::process_input(&inp, 0, &mut rows);
 
@@ -610,11 +636,11 @@ mod tests {
     #[test]
     fn the_mstore_address_walks_the_bitmap_words() {
         let bytecode = vec![0x00u8; 200];
-        let inp = input(&bytecode, 0xA000_0000, 0xB000_0000);
+        let inp = input(&bytecode, 0xC000_0000, 0xD000_0000);
         let mut rows = blank(inp.rows() as usize);
         JumpDestSM::<F>::process_input(&inp, 0, &mut rows);
 
-        let base = (0xA000_0000u64 / 8) as u32;
+        let base = (0xC000_0000u64 / 8) as u32;
         for block in 0..bitmap_words(200) {
             let last_clock = block * JUMP_DEST_ROWS_X_BLOCK + JUMP_DEST_ROWS_X_BLOCK - 1;
             let previous = rows[last_clock - 1].get_dst64();
@@ -631,7 +657,7 @@ mod tests {
         for pc in (0..512).step_by(33) {
             bytecode[pc] = 0x7f;
         }
-        let inp = input(&bytecode, 0xA000_0000, 0xB000_0000);
+        let inp = input(&bytecode, 0xC000_0000, 0xD000_0000);
         let total = inp.rows() as usize;
 
         let mut whole = blank(total);
@@ -693,7 +719,7 @@ mod tests {
                 for pc in (0..len).step_by(stride) {
                     bytecode[pc] = 0x7f;
                 }
-                let inp = input(&bytecode, 0xA000_0000, 0xB000_0000);
+                let inp = input(&bytecode, 0xC000_0000, 0xD000_0000);
                 let mut rows = blank(inp.rows() as usize);
                 JumpDestSM::<F>::process_input(&inp, 0, &mut rows);
 
@@ -717,7 +743,7 @@ mod tests {
     #[test]
     fn inactive_blocks_continue_the_transitions() {
         let bytecode = vec![0x5bu8; 64];
-        let inp = input(&bytecode, 0xA000_0000, 0xB000_0000);
+        let inp = input(&bytecode, 0xC000_0000, 0xD000_0000);
         let used = inp.rows() as usize;
         let mut rows = blank(used + 3 * JUMP_DEST_ROWS_X_BLOCK);
 

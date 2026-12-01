@@ -41,13 +41,14 @@ const PROGRAMS: &[&str] = &[
     "hashes",
     "input_2gb",
     "keccak",
-    "keccakf_cache",
     "liveness",
     "missing_entrypoint",
     "panic_modes",
     "poseidon1",
     "poseidon2",
     "poseidon2_koalabear",
+    "precompiles_above_4gb",
+    "ram_above_4gb",
     "secp256k1",
     "secp256k1_add",
     "secp256k1_dbl",
@@ -57,6 +58,7 @@ const PROGRAMS: &[&str] = &[
     "sha256",
     "twisted_edwards",
     "uint256",
+    "unaligned_out",
 ];
 
 /// Whether the Cargo feature matching `program` (its package name) is enabled.

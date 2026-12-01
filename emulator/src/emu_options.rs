@@ -1,5 +1,6 @@
 //! Zisk emulator options
 
+use crate::DEFAULT_DMA_OPS_X_ROW;
 use clap::Parser;
 use std::fmt;
 use zisk_common::{ProfilingMode, RandomSeed};
@@ -39,6 +40,11 @@ pub struct EmuOptions {
     /// Sets the output data file path
     #[clap(short, long, value_name = "OUTPUT_FILE")]
     pub output: Option<String>,
+    /// After successful halt, write a buffer from the guest stack or general-purpose RAM to FILE.
+    /// Public output bytes 32..40 hold the little-endian u64 guest address. Bytes 40..48
+    /// hold the little-endian u64 byte length.
+    #[clap(long, value_name = "FILE")]
+    pub dump_guest_buffer: Option<String>,
     /// Sets the maximum number of steps to execute.  Default value is 1000000000.  Configured with
     /// `-n`.
     #[clap(short = 'n', long, value_name = "MAX_STEPS", default_value = DEFAULT_MAX_STEPS_STR)]
@@ -227,6 +233,37 @@ pub struct EmuOptions {
     /// in the ACCESSES column, they only feed the MAX FDIST / FRATIO columns. Default 22.
     #[clap(long, value_name = "BITS", default_value = "22")]
     pub reg_step_flush_bits: u32,
+    /// Analyze the DMA operations. The current analysis covers the 64-bit loop of every DMA
+    /// operation (the part between the unaligned head and tail): per operation kind and per
+    /// alignment — aligned and unaligned loops are proven by different machines — it reports, for
+    /// each candidate row width (`--dma-ops-x-row`), the rows the loops would need, the slots those
+    /// rows offer, how full they are and how the loop lengths are distributed, so the most
+    /// efficient number of operations per row can be chosen from measurements. Requires option: -X
+    #[clap(long, value_name = "DMA_STATS", default_value = "false")]
+    pub dma_stats: bool,
+    /// Row widths, in operations per row, measured by the DMA loop analysis: a comma-separated
+    /// list, e.g. `2,4,8,12,16,24,32` (the default). Today the DMA machines use 4 or 8 operations
+    /// per row for the aligned loop and 1 for the unaligned one; add 1 to the list to see the
+    /// latter as the baseline. Requires option: --dma-stats
+    #[clap(long, value_name = "LIST", default_value = DEFAULT_DMA_OPS_X_ROW)]
+    pub dma_ops_x_row: String,
+    /// Analyze the occupancy of the memory dual lanes: a dual lane holds, in a single memory lane,
+    /// one read/write plus up to N reads on the same address (same value, only the step differs).
+    /// A lane is the unit of the sorted memory sequence; a physical row packs `lanes_x_row` lanes.
+    /// Takes the number of duals per lane: 0 disables the mechanism (one operation per lane), 1 is
+    /// the standard dual, and larger values measure how much a wider lane would buy. Reports, per
+    /// memory zone (input, ROM data, RAM), the lanes needed, their occupancy and the distribution
+    /// of the lanes by the number of duals they hold. Only RAM uses dual lanes today, so the input
+    /// and ROM data figures show what enabling them there would save. Defaults to 1 when the flag
+    /// is given with no value. Requires option: -X
+    #[clap(long, value_name = "DUALS", num_args = 0..=1, default_missing_value = "1")]
+    pub mem_duals: Option<u32>,
+    /// Reset period, in bits, of the dual lanes (`--mem-duals`): a lane cannot span two chunks of
+    /// 2^bits steps, since the count-and-plan phase works per chunk, so every 2^bits steps the open
+    /// lanes are dropped. Default 18, i.e. the current chunk size of 262144 steps; at most 63.
+    /// Requires option: --mem-duals
+    #[clap(long, value_name = "BITS", default_value = "18")]
+    pub mem_dual_reset_bits: u32,
     /// Fast one-line check of the register step distances, so a whole program can be simulated
     /// quickly just to see this. Splits the execution in instances of 2^bits steps
     /// (`--reg-step-flush-bits`), each one starting with a flush that accesses every register, and
@@ -297,6 +334,10 @@ pub struct EmuOptions {
     /// traces).
     #[clap(skip)]
     pub random_seed: Option<RandomSeed>,
+    /// Print the guest's diagnostic text (`write_log`, zkvm_io.h) to stdout. Without it the
+    /// text is not printed; the execution is the same either way.
+    #[clap(long, default_value = "false")]
+    pub write_log: bool,
     /// In mode fast, without stats, show coverage steps consumed without stats.
     #[clap(long, default_value = "false")]
     pub steps: bool,
@@ -343,6 +384,7 @@ impl Default for EmuOptions {
             zisk: None,
             inputs: None,
             output: None,
+            dump_guest_buffer: None,
             max_steps: DEFAULT_MAX_STEPS,
             print_step: None,
             trace: None,
@@ -381,6 +423,10 @@ impl Default for EmuOptions {
             reg_step_limit_bits: 22,
             reg_step_flush_bits: 22,
             reg_step_check: false,
+            mem_duals: None,
+            mem_dual_reset_bits: 18,
+            dma_stats: false,
+            dma_ops_x_row: DEFAULT_DMA_OPS_X_ROW.to_string(),
             read_symbols: false,
             roi_callers: 10,
             top_roi: 25,
@@ -404,6 +450,7 @@ impl Default for EmuOptions {
             disasm: None,
             max_input_mem: MAX_INPUT_SIZE,
             random_seed: None,
+            write_log: false,
             steps: false,
             with_progress: false,
             legacy_inputs: None,
@@ -429,6 +476,7 @@ impl fmt::Display for EmuOptions {
         writeln!(f, "OUTPUT: {:?}", self.output)?;
         writeln!(f, "LOG_OUTPUT: {:?}", self.log_output)?;
         writeln!(f, "LOG_OUTPUT_RISCOF: {:?}", self.log_output_riscof)?;
+        writeln!(f, "WRITE_LOG: {:?}", self.write_log)?;
         writeln!(f, "VERBOSE: {}", self.verbose)?;
         writeln!(f, "CHUNK_SIZE: {:?}", self.chunk_size)?;
         writeln!(f, "METRICS: {:?}", self.log_metrics)?;

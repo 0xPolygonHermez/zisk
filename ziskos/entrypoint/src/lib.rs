@@ -1,11 +1,4 @@
 #![cfg_attr(zisk_guest, no_std)]
-// `linkage` is needed for the weak C++ runtime symbols (`__cxa_atexit`,
-// `__cxa_finalize`, `__dso_handle`) declared in `_zisk_main`. The linker-provided
-// init/fini array bounds are declared as *strong* externs (a weak static would be
-// reached through a hidden pointer slot, so `addr_of!` would not yield the section
-// address); standard linkers (GNU ld, LLD) always define those symbols. Guest-only,
-// so native/stable builds of this crate are unaffected.
-#![cfg_attr(zisk_guest, feature(linkage))]
 #![allow(unexpected_cfgs)]
 #![allow(unused_imports)]
 
@@ -15,6 +8,9 @@ use core::arch::asm;
 mod dma;
 #[cfg(zisk_guest)]
 mod evm;
+#[cfg(zisk_guest)]
+#[doc(hidden)]
+pub use evm::jump_dest_bitmap_unaligned;
 #[cfg(zisk_guest)]
 mod fcall;
 
@@ -102,6 +98,32 @@ pub extern "C" fn zkvm_deinit() {
     unsafe {
         crate::alloc::print_max_used_sys_alloc();
     }
+}
+
+/// Exit code of [`abort`]: 128 + SIGABRT, what a shell reports for an aborted process, so it
+/// is told apart from `main` returning 1
+pub const ABORT_EXIT_CODE: i32 = 134;
+
+/// Ends the execution as a failed termination, as if `main` had returned [`ABORT_EXIT_CODE`]
+/// (EF termination standard, draft eth-act PR #46). Like C's `abort`, it runs no destructors
+/// or exit handlers. `libziskos.a` exports it as `abort`.
+#[cfg(zisk_guest)]
+pub fn abort() -> ! {
+    // The exit dispatch of `_start`, which halts the run as a failed execution
+    unsafe {
+        core::arch::asm!(
+            "li a0, {code}",
+            "j _zisk_exit",
+            code = const ABORT_EXIT_CODE,
+            options(noreturn)
+        )
+    }
+}
+
+/// Natively, a process abort (SIGABRT, which a shell reports as [`ABORT_EXIT_CODE`])
+#[cfg(not(zisk_guest))]
+pub fn abort() -> ! {
+    std::process::abort()
 }
 
 #[cfg(all(not(zisk_guest), zisk_hints, feature = "user-hints"))]
@@ -361,6 +383,9 @@ pub mod ziskos {
 
     #[no_mangle]
     #[link_section = ".text.init"]
+    // `_zisk_exit`, the label `abort` jumps to: `_start` is emitted once, so its asm is never
+    // duplicated, which is what the lint guards against
+    #[allow(named_asm_labels)]
     unsafe extern "C" fn _start() -> ! {
         asm!(
           // before we use the `la` pseudo-instruction for the first time,
@@ -376,6 +401,10 @@ pub mod ziskos {
           // Call into Rust. `_zisk_main` returns `main`'s exit code in a0,
           // which both exit paths below forward to the termination mechanism.
           "call {_zisk_main}",
+
+          // Exit dispatch, with the exit code in a0; `abort` jumps here too
+          ".globl _zisk_exit",
+          "_zisk_exit:",
           "csrr t0, marchid",
           //"li   t1, {_ARCH_ID_ZISK}",
           "li   t1, 0xFFFEEEE",
@@ -500,11 +529,28 @@ pub mod ziskos {
     // destructors at construction time via `__cxa_atexit(dtor, obj, &__dso_handle)`
     // and expects them to run at exit via `__cxa_finalize`. Single-threaded guest,
     // so a plain fixed-capacity `static mut` table suffices. Weak so a host C++
-    // runtime (e.g. libsupc++), if linked, takes precedence.
-
-    #[no_mangle]
-    #[linkage = "weak"]
-    pub static __dso_handle: u8 = 0;
+    // runtime (e.g. newlib, picolibc or crtbegin), if linked, takes precedence.
+    //
+    // The weak symbols are published from assembly rather than with
+    // `#[linkage = "weak"]`, which needs `#![feature(linkage)]` and so a nightly
+    // or `-dev` compiler: release toolchains reject any `#![feature]`. The
+    // functions are ordinary Rust items under private names, and `.weak` + `.set`
+    // make `__cxa_atexit` / `__cxa_finalize` weak aliases for them, which is what
+    // `#[linkage = "weak"]` produced. `__dso_handle` is only ever used for its
+    // address, so it is defined in assembly directly.
+    core::arch::global_asm!(
+        ".weak __cxa_atexit",
+        ".set __cxa_atexit, __ziskos_cxa_atexit",
+        ".weak __cxa_finalize",
+        ".set __cxa_finalize, __ziskos_cxa_finalize",
+        ".pushsection .data.__dso_handle,\"aw\",@progbits",
+        ".weak __dso_handle",
+        ".type __dso_handle, @object",
+        ".size __dso_handle, 1",
+        "__dso_handle:",
+        ".byte 0",
+        ".popsection",
+    );
 
     const MAX_ATEXIT: usize = 64;
     static mut ATEXIT_FNS: [(Option<extern "C" fn(*mut u8)>, *mut u8); MAX_ATEXIT] =
@@ -512,8 +558,7 @@ pub mod ziskos {
     static mut ATEXIT_LEN: usize = 0;
 
     #[no_mangle]
-    #[linkage = "weak"]
-    pub unsafe extern "C" fn __cxa_atexit(
+    pub unsafe extern "C" fn __ziskos_cxa_atexit(
         func: extern "C" fn(*mut u8),
         arg: *mut u8,
         _dso: *mut u8,
@@ -530,8 +575,7 @@ pub mod ziskos {
     }
 
     #[no_mangle]
-    #[linkage = "weak"]
-    pub unsafe extern "C" fn __cxa_finalize(_dso: *mut u8) {
+    pub unsafe extern "C" fn __ziskos_cxa_finalize(_dso: *mut u8) {
         // Reverse registration order; idempotent (drains the table), so a second
         // call (e.g. from `.fini_array`) is a no-op.
         let base =
@@ -543,6 +587,13 @@ pub mod ziskos {
                 func(arg);
             }
         }
+    }
+
+    // Called through the public symbol, not `__ziskos_cxa_finalize`: when a host
+    // C++ runtime overrides the weak aliases, its `__cxa_finalize` is the one that
+    // knows the destructors its `__cxa_atexit` registered.
+    extern "C" {
+        fn __cxa_finalize(dso: *mut u8);
     }
 
     unsafe fn run_exit_handlers() {

@@ -9,17 +9,19 @@ cheapest one and **Max** the most expensive one among those able to prove it.
 Constants live in `core/src/zisk_ops_costs.rs` (opcodes) and `emulator/src/emu_costs.rs` (memory,
 main, base).
 
-Cost model version: `ZISK_COSTS_VERSION = 1`. It must be increased whenever these costs, the way
-they are accumulated, or the FROPS change.
+Cost model version: `ZISK_COSTS_VERSION = 4`. It must be increased whenever these costs, the way
+they are accumulated, or the FROPS change. The tables below are the version 2 ones; the constants
+that version 3 changed are listed in [Version 3](#version-3-33-bit-addresses) and the ones version 4
+changed in [Version 4](#version-4-keccakfproxy).
 
 ## Main and standard operations
 
 | Cost | Opcodes | Instances (Total / ops x row → cost) | Previous | Current | Max |
 |---|---|---|---:|---:|---:|
 | `MAIN_COST` (per step) | all | Main 245/4 → 62 | 68 | **62** | 62 |
-| `BINARY_COST` | minu, min, maxu, max, ltu, lt, eq, sub, leu, le, and, or, xor, *_w, brev8, andn, orn, xnor, sh1add, sh2add, sh3add, unal8 | Binary 60/1 → 60, BinaryLarge 114/2 → 57, BinaryHuge 219/4 → 55 | 60 | **55** | 60 |
-| `BINARY_ADD_COST` | add | BinaryAdd 26/1 → 26, BinaryAddLarge 46/2 → 23, BinaryAddHuge 83/4 → 21, Binary* 55–60 | 25 | **21** | 60 |
-| `BINARY_ADD_HI_COST` | add (hi shape, add_hi breakdown) | BinaryAddHi 30/2 → 15, BinaryAddHiLarge 51/4 → 13, BinaryAddHiHuge 93/8 → 12, BinaryAdd* 21–26, Binary* 55–60 | 15 | **12** | 60 |
+| `BINARY_COST` | minu, min, maxu, max, ltu, lt, eq, sub, leu, le, and, or, xor, *_w, brev8, andn, orn, xnor, sh1add, sh2add, sh3add (full shape), unal8 | Binary 60/1 → 60, BinaryLarge 114/2 → 57, BinaryHuge 219/4 → 55 | 60 | **55** | 60 |
+| `BINARY_ADD_COST` | add, sh3add (BinaryAdd shape, `sh3add_add`) | BinaryAdd 26/1 → 26, BinaryAddLarge 46/2 → 23, BinaryAddHuge 83/4 → 21, Binary* 55–60 | 25 | **21** | 60 |
+| `BINARY_ADD_HI_COST` | add (hi shape, add_hi breakdown), sh3add (BinaryAddHi shape, `sh3add_hi`) | BinaryAddHi 30/2 → 15, BinaryAddHiLarge 51/4 → 13, BinaryAddHiHuge 93/8 → 12, BinaryAdd* 21–26, Binary* 55–60 | 15 | **12** | 60 |
 | `BINARY_E_COST` | sll, srl, sra, *_w, signextend_*, rev8, pack*, rol*, ror*, clz*, ctz*, cpop*, orc_b, bclr, bext, binv, bset, clmul*, xperm*, czero_* | BinaryExtension 58/1 → 58, BinaryExtensionLarge 110/2 → 55 | 56 | **55** | 58 |
 | `SLL_U_W_COST` | sll_u_w | = `BINARY_E_COST` | 56 | **55** | 58 |
 | `ADD_U_W_COST` | add_u_w | MAIN + BINARY + BINARY_ADD | 153 | **138** | 182 |
@@ -87,9 +89,11 @@ dual operation cost (22): read ⌈22 × 0.5⌉ = 11, write ⌈22 × 0.8⌉ = 18.
 
 ## Notes
 
-- `sh3add` stays at `BINARY_COST` (general case). Depending on the shape of its operands it can also
-  be proven by BinaryAdd (21) or BinaryAddHi (12), but the emulator only does this breakdown for
-  `add` (`add_hi0` / `add_hif`).
+- `sh3add` is charged by the air that proves it, which depends on the shape of its operands:
+  BinaryAddHi (12, `sh3add_hi`), BinaryAdd (21, `sh3add_add`) or Binary (55, the general case). The
+  emulator classifies each operation with `zisk_sm_binary::sh3add_shape`, the function the binary
+  state machine uses to route it, so the two cannot disagree. Version 1 charged every `sh3add` at
+  `BINARY_COST`.
 - Dma, DmaPrePost and the Dma64Aligned inputcpy had costs of specialized instances that do not exist
   in `pil/zisk.pil`; they now pay the full row of the only instance that proves them.
 - Keccak: 135 rows per slot holding 2 Keccak-f → 41,512.5, rounded up.
@@ -99,3 +103,46 @@ dual operation cost (22): read ⌈22 × 0.5⌉ = 11, write ⌈22 × 0.8⌉ = 18.
   direct `a`/`b` calls and the ones that still use a parameter struct (arith256, arith256_mod,
   arith384_mod, add256). Keccak now uses `ops_keccak` (25 reads + 25 writes); before it charged no
   memory.
+
+## Version 3: 33-bit addresses
+
+Totals of the setup with 33-bit addresses. Only the constants that changed are listed; the rule and
+the accumulation are the ones of version 2.
+
+| Cost | Instances (Total / ops x row) | Version 2 | Version 3 |
+|---|---|---:|---:|
+| `MAIN_COST` (per step) | Main 241/4 | 62 | **61** |
+| `BLAKE2B_COST` (per round) | Blake2br 266 × 8 | 1,864 | **2,128** |
+| `ARITH_256_COST` | Arith256X 55 × 16 | 864 | **880** |
+| `ARITH_SECP256K1_COST` | ArithSecp256K1 73 × 16 | 1,152 | **1,168** |
+| `ARITH_BN254_COST` | ArithBn254 79 × 16 | 1,248 | **1,264** |
+| `ARITH_EQ_COST` | ArithEq 91 × 16 | 1,440 | **1,456** |
+| `ADD256_COST` | Add256 108 | 104 | **108** |
+| `JUMP_DEST_COST` (per 64-bit source word) | JumpDest 68/2 | 33 | **34** |
+| `DMA_COST` (all Dma operations) | Dma 67 | 63 | **67** |
+| `DMA_64_ALIGNED_COST` / DIVISOR | Dma64Aligned/Large 79/4 | 77 / 4 | **79 / 4** |
+| `DMA_64_ALIGNED_MEM_COST` / DIVISOR | Dma64AlignedMem/MemLarge 52/4 | 50 / 4 | **52 / 4** |
+| `DMA_64_ALIGNED_MEMCPY_COST` / DIVISOR | Dma64AlignedMemCpy 69/8 | 67 / 8 | **69 / 8** |
+| `DMA_64_ALIGNED_MEMSET_COST` / DIVISOR | Dma64AlignedMemSet 36/8 | 35 / 8 | **36 / 8** |
+| `DMA_UNALIGNED_COST` | DmaUnaligned 44 | 42 | **44** |
+| `INPUT_READ_COST` | InputData 33/1 | 29 | **33** |
+| `TABLES_COST` | VirtualTableZisk1 70 + VirtualTableZisk0 39, × 2²¹ | 104 << 21 | **109 << 21** |
+
+The hash and curve precompiles that keep their step and addresses in a `step_addr` column (Keccakf,
+Sha256f, Poseidon, Poseidon2KoalaBear, Blake2s, Blake3f, ArithEq384, TwistedEdwards) store the high
+bit of each address in a free row of that column, so their totals and costs are the ones of version
+2. Blake2br does the same; its total had already changed before version 3.
+
+## Version 4: KeccakfProxy
+
+Keccakf proves each distinct permutation once and KeccakfProxy (one row per invocation) does the
+memory accesses and the operation bus; the new `keccak_xor` opcode absorbs a block before the
+permutation. Only the constants that changed are listed.
+
+| Cost | Opcodes | Instances (Total × rows per op) | Version 3 | Version 4 |
+|---|---|---|---:|---:|
+| `KECCAK_COST` | keccak | Keccakf 608 × 135 rows / 2 ops per slot + KeccakfProxy 326 × 1 | 41,513 | **41,366** |
+| `KECCAK_XOR_COST` | keccak_xor | KECCAK + 17 XOR in Binary (BinaryHuge 219/4 = 55 each) | – | **42,301** |
+
+A keccak that repeats an earlier permutation only takes the KeccakfProxy row (326), which a static
+cost cannot tell, so both constants are the cost of one that does not.

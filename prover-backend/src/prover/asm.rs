@@ -30,7 +30,9 @@ use zisk_common::{
     StatsCostPerType, VadcopKind, ZiskExecutorTime, ZiskPaths,
 };
 use zisk_core::ZiskRom;
-use zisk_executor::{AsmResources, AsmSharedResources, GpuBufferSource, ZiskExecutor};
+use zisk_executor::{
+    AsmResources, AsmSharedResources, GpuBufferSource, HostMemoryMargin, ZiskExecutor,
+};
 use zisk_precomp_hints::HintsProcessor;
 use zisk_rom_setup::{generate_assembly, get_output_path};
 use zisk_transpiler_common::ZiskTranspiler;
@@ -123,6 +125,7 @@ impl AsmProver {
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
         cpu_mops: bool,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         AsmServices::cleanup_stale_shmem();
         let core_prover = AsmCoreProver::new(
@@ -138,6 +141,7 @@ impl AsmProver {
             is_distributed,
             logging_config,
             cpu_mops,
+            memory_margin,
         )?;
         Ok(Self {
             core_prover,
@@ -448,7 +452,7 @@ impl ProverEngine for AsmProver {
         if !asm_mt_path_exists || !asm_rh_path_exists || !asm_all_exist {
             if self.core_prover.asm_info.no_auto_setup {
                 return Err(anyhow::anyhow!(
-                        "Assembly files not found for ELF {}. Force ROM setup is enabled, but assembly files are still missing. Please ensure that the assembly generation process has been completed successfully.",
+                        "Assembly files not found for program {}. Force ROM setup is enabled, but assembly files are still missing. Please ensure that the assembly generation process has been completed successfully.",
                         elf.name()
                     ));
             }
@@ -457,7 +461,7 @@ impl ProverEngine for AsmProver {
             // returned an error on its own would leave the other ranks waiting for it.
             let generated = if pctx.mpi_ctx.rank == 0 {
                 tracing::info!(
-                    ">>> ROM SETUP (one time only) - Generating assembly files for ELF: {}",
+                    ">>> ROM SETUP (one time only) - Generating assembly files for program: {}",
                     elf.name()
                 );
                 timer_start_info!(ROM_SETUP);
@@ -611,11 +615,10 @@ impl ProverEngine for AsmProver {
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)> {
         job.require_full_setup("stats")?;
-        self.core_prover.backend.stats(stdin, seed, debug_info, minimal_memory, mpi_node)
+        self.core_prover.backend.stats(stdin, seed, debug_info, mpi_node)
     }
 
     fn get_instance_trace(
@@ -878,6 +881,7 @@ impl AsmCoreProver {
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
         cpu_mops: bool,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         check_paths_exist(&proving_key)?;
         zisk_setup::check_setup_version(&proving_key)?;
@@ -920,6 +924,7 @@ impl AsmCoreProver {
             shared_tables,
             true,
             options.packed,
+            memory_margin,
         )?;
 
         // The ROM-histogram assembly counts every frequent operation of the whole execution in one
