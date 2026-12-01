@@ -193,9 +193,10 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
 const ASM_IMPL_SALT: &str = "06bce157e49cb823";
 
 /// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
-/// this binary (its sources and features), the `emulator-asm` and `lib-c` sources, and
-/// `ziskclib` (its sources in a workspace, the installed `.a` files otherwise). Computed once
-/// per process.
+/// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers
+/// they include, and the libraries they link (`libziskclib.a`, `libziskc.a`), which carry
+/// their sources, dependencies and build flags. In a workspace the libraries are built first,
+/// as for generation, so a stale one is not hashed. Computed once per process.
 pub fn asm_impl_id() -> Result<String> {
     static ID: Mutex<Option<String>> = Mutex::new(None);
 
@@ -211,27 +212,26 @@ pub fn asm_impl_id() -> Result<String> {
     let features = format!("{:?}{:?}", zisk_core::BUILD_FEATURES, zisk_riscv::BUILD_FEATURES);
     hasher.update(features.as_bytes());
 
-    let mut sources = vec!["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"];
-    if source == EmulatorAsmSource::Workspace {
-        sources.extend([
-            "lib-c/c/Makefile",
-            "lib-c/build.rs",
-            "lib-c/Cargo.toml",
-            "ziskclib/src",
-            "ziskclib/Cargo.toml",
-        ]);
-    }
-    for rel in sources {
+    for rel in ["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"] {
         hash_tree(&mut hasher, root, &root.join(rel))
             .with_context(|| format!("Failed to hash {rel}"))?;
     }
-    if source == EmulatorAsmSource::Installed {
-        let ziskclib = &ZiskPaths::global().libziskclib;
-        let bin = ziskclib.parent().context("libziskclib.a has no parent directory")?;
-        for lib in [ziskclib.clone(), bin.join("libziskc.a")] {
-            hash_tree(&mut hasher, bin, &lib)
-                .with_context(|| format!("Failed to hash {}", lib.display()))?;
+    let libs = match source {
+        EmulatorAsmSource::Workspace => {
+            ensure_ziskclib(&emu_dir, source)?;
+            [root.join("target/release/libziskclib.a"), root.join("target/zisk-libs/libziskc.a")]
         }
+        EmulatorAsmSource::Installed => {
+            let ziskclib = ZiskPaths::global().libziskclib.clone();
+            let ziskc = ziskclib.with_file_name("libziskc.a");
+            [ziskclib, ziskc]
+        }
+    };
+    for lib in &libs {
+        // By file name, so the id does not depend on where the library lives
+        let dir = lib.parent().context("library path has no parent directory")?;
+        hash_tree(&mut hasher, dir, lib)
+            .with_context(|| format!("Failed to hash {}", lib.display()))?;
     }
 
     let new_id = hasher.finalize().to_hex()[..16].to_string();
@@ -243,9 +243,16 @@ pub fn asm_impl_id() -> Result<String> {
 /// change to the emulator is a cache miss. The `-mt`/`-rh`/`-mo` suffixes are added where the
 /// files are generated and resolved.
 fn asm_file_base(hash: &str, hints: bool) -> Result<String> {
+    Ok(asm_file_base_with_id(hash, hints, &asm_impl_id()?))
+}
+
+fn asm_file_base_with_id(hash: &str, hints: bool, id: &str) -> String {
     let tag = crate::mem_config_tag();
-    let id = asm_impl_id()?;
-    Ok(if hints { format!("{hash}{tag}_{id}-hints") } else { format!("{hash}{tag}_{id}") })
+    if hints {
+        format!("{hash}{tag}_{id}-hints")
+    } else {
+        format!("{hash}{tag}_{id}")
+    }
 }
 
 /// Get the paths to all assembly binary files for a given ELF and output path
@@ -393,18 +400,12 @@ pub fn generate_assembly(
 mod tests {
     use super::*;
 
+    // `asm_impl_id` itself is not called: in a workspace it runs `cargo build`, which would
+    // wait on the lock the running `cargo test` holds.
     #[test]
-    fn asm_file_names_carry_the_impl_id() {
-        let id = asm_impl_id().unwrap();
-        assert_eq!(id.len(), 16);
-        assert!(id.bytes().all(|b| b.is_ascii_hexdigit()));
-        assert_eq!(asm_impl_id().unwrap(), id);
-
-        let [mt, ..] = get_assembly_file_paths_from_id("abc", Path::new("/c"), true).unwrap();
-        let name = mt.file_name().unwrap().to_str().unwrap().to_string();
-        assert!(
-            name.starts_with("abc") && name.ends_with(&format!("_{id}-hints-mt.bin")),
-            "{name}"
-        );
+    fn asm_file_names_lead_with_the_elf_hash_and_carry_the_id() {
+        let tag = crate::mem_config_tag();
+        assert_eq!(asm_file_base_with_id("abc", false, "0123"), format!("abc{tag}_0123"));
+        assert_eq!(asm_file_base_with_id("abc", true, "0123"), format!("abc{tag}_0123-hints"));
     }
 }
