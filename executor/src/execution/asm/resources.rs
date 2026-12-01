@@ -373,6 +373,42 @@ impl AsmResources {
         self.shared.inputs_stream.lock().unwrap_or_else(std::sync::PoisonError::into_inner).reset();
     }
 
+    /// Completes a rewind that the previous job's end could not finish
+    /// ([`ZiskStream::settle`]): a batch of an old hints or input source was still in its
+    /// processor then, and may have written since. Call it before the next job's hints or
+    /// input arrive, by any path.
+    ///
+    /// # Errors
+    ///
+    /// Whenever a rewind was pending: the batch may have written over data already streamed
+    /// for the next job, which must not run on it. Once the batch has left, the hints and input
+    /// are rewound, so the job after starts clean. While it is still there (after a few seconds
+    /// of waiting), nothing is rewound and the rewind stays pending.
+    pub fn settle(&self) -> ExecutorResult<()> {
+        let hints = match &self.shared.hints_stream {
+            Some(stream) => stream
+                .lock_or_poison("hints_stream")?
+                .settle()
+                .map_err(ExecutorError::asm_backend)?,
+            None => false,
+        };
+        let mut inputs = self.shared.inputs_stream.lock_or_poison("inputs_stream")?;
+        let input = inputs.settle().map_err(ExecutorError::asm_backend)?;
+        if !hints && !input {
+            return Ok(());
+        }
+        if !input {
+            // The hints processor writes input hints through `shmem_inputs`.
+            inputs.reset();
+        }
+        Err(ExecutorError::AsmBackend(
+            "a batch of the previous job's hints or input source was still writing when that \
+             job ended; the hints and input are rewound, and this job is refused so that it \
+             does not run on what the batch wrote"
+                .to_string(),
+        ))
+    }
+
     /// Returns the configuration for the ASM resources.
     pub fn config(&self) -> &AsmResourcesConfig {
         &self.shared.config

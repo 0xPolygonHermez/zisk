@@ -300,17 +300,45 @@ impl<P: StreamProcessor> ZiskStream<P> {
     /// Data the old source delivers afterwards is dropped. A batch the old thread already
     /// passed to the processor is waited for (a few seconds at most) before the processor is
     /// reset, so the reset never runs alongside it. If the batch is still inside after that,
-    /// the processor is reset anyway, and again before the next source starts.
+    /// the processor is reset anyway, and again once the batch has left: by
+    /// [`Self::set_stream_src`], or by [`Self::settle`] for data that reaches the processor's
+    /// state by another path.
     pub fn reset(&mut self) {
         if self.retire_thread() && !self.gate.wait_idle(self.retire_timeout) {
             tracing::warn!(
                 "ZiskStream::reset: a batch of the old stream source is still in the processor \
-                 after {:?}; it is reset again before the next source starts",
+                 after {:?}; it is reset again before the stream takes new data",
                 self.retire_timeout
             );
             self.reset_pending = true;
         }
         self.hints_processor.reset();
+    }
+
+    /// Completes a [`Self::reset`] that gave up waiting for the old source's batch: waits for
+    /// the batch to leave the processor (a few seconds at most) and resets the processor again.
+    /// Returns whether a reset was pending.
+    ///
+    /// [`Self::set_stream_src`] does this on its own. Call it before the next data reaches the
+    /// processor's state by any other path, such as writes straight to its sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StreamError::Transport`] if the batch is still in the processor after that
+    /// wait: data written now would mix with what it writes. The reset stays pending.
+    pub fn settle(&mut self) -> Result<bool> {
+        if !self.reset_pending {
+            return Ok(false);
+        }
+        if !self.gate.wait_idle(self.retire_timeout) {
+            return Err(StreamError::Transport(format!(
+                "a batch of an old stream source is still in the processor after {:?}",
+                self.retire_timeout
+            )));
+        }
+        self.reset_pending = false;
+        self.hints_processor.reset();
+        Ok(true)
     }
 
     /// Trigger the background thread to process hints asynchronously.
@@ -613,6 +641,30 @@ mod tests {
         stream.start_stream().unwrap();
         thread::sleep(Duration::from_millis(100));
         assert_eq!(recorder.events(), ["batch", "reset", "batch-done", "reset", "batch"]);
+    }
+
+    /// Data that reaches the processor's state without a new source must not mix with a batch
+    /// a reset gave up on: `settle` refuses while the batch is inside, and once it has left
+    /// resets the processor again, once.
+    #[test]
+    fn settle_completes_a_reset_that_gave_up_on_a_batch() {
+        let recorder = Arc::new(Recorder::default());
+        let (entered, release) = hold_first_batch(&recorder);
+        let mut stream = ZiskStream::from_arc(Arc::clone(&recorder));
+        stream.retire_timeout = Duration::from_millis(100);
+        assert!(!stream.settle().unwrap(), "nothing to settle before any reset");
+        let (source, producer) = StreamSource::channel();
+        stream.set_stream_src(source).unwrap();
+        stream.start_stream().unwrap();
+        producer.send(one_word()).unwrap();
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        stream.reset();
+        assert!(stream.settle().is_err(), "settled while the batch was still in the processor");
+        release.send(()).unwrap();
+        assert!(stream.settle().unwrap());
+        assert!(!stream.settle().unwrap(), "a settled reset is not done again");
+        assert_eq!(recorder.events(), ["batch", "reset", "batch-done", "reset"]);
     }
 
     /// A new source refused because the old one's batch is still in the processor leaves the
