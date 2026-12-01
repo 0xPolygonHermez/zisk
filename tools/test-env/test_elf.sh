@@ -215,13 +215,13 @@ test_elf() {
                 fi
 
                 step "Proving (mpi) for ${input_file}..."
-                rm -rf ${PROOF_DIR}
+                rm -rf ${PROOF_DIR} proof.bin
 
                 export RAYON_NUM_THREADS=$MPI_THREADS
                 ensure $MPI_CMD cargo-zisk-dev prove \
                     -e "${ELF_FILE}" \
                     ${input_flag} \
-                    -o ${PROOF_DIR} $PROVE_FLAGS \
+                    -o proof.bin $PROVE_FLAGS \
                     ${asm_flag} \
                     ${gpu_flag} \
                     2>&1 | tee "${LOGS_DIR}/mpi/prove_mpi_${input_file}.log" || return 1
@@ -237,9 +237,8 @@ test_elf() {
                     result_mpi_files+=("${input_file}")
                 fi
 
-                # `prove -o` writes the proof at that path: PROOF_DIR is the file.
                 step "Verifying mpi proof for ${input_file}..."
-                if ! ensure verify_proof "${PROOF_DIR}" \
+                if ! ensure verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
                     return 1
                 fi
