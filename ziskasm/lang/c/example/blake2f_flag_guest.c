@@ -5,6 +5,7 @@
 //   [2i + 1]  1 if h is still the initial state, else 0
 // for the cases below, in order. The host checks them (emulator/tests/blake2f_flag.rs).
 #include "zkvm_accelerators.h"
+#include "emit.h"
 
 static const uint8_t H0[64] = {
     0x48,0xc9,0xbd,0xf2,0x67,0xe6,0x09,0x6a, 0x3b,0xa7,0xca,0x84,0x85,0xae,0x67,0xbb,
@@ -25,7 +26,7 @@ static const struct { uint32_t rounds; uint8_t f; } CASES[] = {
 };
 
 int main(void) {
-    volatile uint32_t *o = (volatile uint32_t *)0xA0410000ULL;
+    volatile uint32_t *o = (volatile uint32_t *)ZISK_OUTPUT_ADDR;
     for (unsigned i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         for (unsigned k = 0; k < 64; k++) g_h[k] = H0[k];
         zkvm_status s = zkvm_blake2f(CASES[i].rounds, (zkvm_blake2f_state *)g_h,
