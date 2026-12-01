@@ -1,10 +1,11 @@
 use anyhow::Context;
 use anyhow::Result;
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
+    time::SystemTime,
 };
 use zisk_common::ZiskPaths;
 use zisk_core::{
@@ -196,9 +197,8 @@ const ASM_IMPL_SALT: &str = "06bce157e49cb823";
 /// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
 /// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers they
 /// include, and the libraries they link: the installed `.a` files, or in a workspace the
-/// sources of `lib-c` and `ziskclib` plus the `Cargo.lock` entries they build from (the `.a`
-/// files there may not be rebuilt yet). Reads files only, so a build script can call it.
-/// Computed once per process.
+/// sources of `lib-c` and `ziskclib` (the `.a` files there may not be rebuilt yet). Reads files
+/// only, so a build script can call it. Computed once per process.
 pub fn asm_impl_id() -> Result<String> {
     static ID: Mutex<Option<String>> = Mutex::new(None);
 
@@ -224,11 +224,6 @@ pub fn asm_impl_id() -> Result<String> {
                 "ziskclib/src",
                 "ziskclib/Cargo.toml",
             ]);
-            let lock = std::fs::read_to_string(root.join("Cargo.lock"))
-                .context("Failed to read the workspace Cargo.lock")?;
-            for entry in lockfile_closure(&lock, &["ziskclib", "zisk-lib-c"]) {
-                hasher.update(entry.as_bytes());
-            }
         }
         EmulatorAsmSource::Installed => {
             let ziskclib = &ZiskPaths::global().libziskclib;
@@ -249,36 +244,42 @@ pub fn asm_impl_id() -> Result<String> {
     Ok(new_id)
 }
 
-/// The `Cargo.lock` entries of the packages `roots` and everything they depend on, sorted: the
-/// resolved versions they are built from.
-fn lockfile_closure<'a>(lock: &'a str, roots: &[&'a str]) -> BTreeSet<&'a str> {
-    let mut packages: HashMap<&str, Vec<(&str, Vec<&str>)>> = HashMap::new();
-    for entry in lock.split("[[package]]").skip(1) {
-        let field = |key: &str| entry.lines().find_map(|l| l.strip_prefix(key));
-        let Some(name) = field("name = ").map(|n| n.trim_matches('"')) else { continue };
-        // `dependencies = [` then one `"name"` or `"name version"` per line, up to `]`
-        let deps = entry
-            .lines()
-            .skip_while(|l| !l.starts_with("dependencies = ["))
-            .skip(1)
-            .take_while(|l| !l.starts_with(']'))
-            .filter_map(|l| l.trim().trim_matches(|c| c == '"' || c == ',').split(' ').next())
-            .collect();
-        packages.entry(name).or_default().push((entry, deps));
-    }
-    let mut closure = BTreeSet::new();
-    let mut seen = HashSet::new();
-    let mut pending = roots.to_vec();
-    while let Some(name) = pending.pop() {
-        if !seen.insert(name) {
+/// How many sets of ASM binaries are kept per ELF and hints mode, the newest included. Old
+/// ones are only left by an emulator change, ~150 MB each; one more than the current lets a
+/// switch between two branches reuse both.
+const ASM_SETS_KEPT: usize = 2;
+
+/// The files of one set of ASM binaries, by the suffix after its base name.
+const ASM_SET_SUFFIXES: [&str; 8] =
+    ["-mt.bin", "-rh.bin", "-moh.bin", "-mol.bin", "-mt.asm", "-rh.asm", "-moh.asm", "-mol.asm"];
+
+/// Remove the oldest sets of `elf_hash`'s ASM binaries in `dir` (same memory layout and hints
+/// mode, another id), keeping [`ASM_SETS_KEPT`] counting `current`.
+fn remove_old_asm_sets(dir: &Path, elf_hash: &str, hints: bool, current: &str) -> Result<()> {
+    let prefix = format!("{elf_hash}{}", crate::mem_config_tag());
+    let mut sets: HashMap<String, (SystemTime, Vec<PathBuf>)> = HashMap::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(base) = ASM_SET_SUFFIXES.iter().find_map(|s| name.strip_suffix(s)) else {
+            continue;
+        };
+        if !base.starts_with(&prefix) || base.ends_with("-hints") != hints || base == current {
             continue;
         }
-        for (entry, deps) in packages.get(name).into_iter().flatten() {
-            closure.insert(*entry);
-            pending.extend(deps);
-        }
+        let modified = entry.metadata()?.modified()?;
+        let set = sets.entry(base.to_string()).or_insert((modified, Vec::new()));
+        set.0 = set.0.max(modified);
+        set.1.push(path);
     }
-    closure
+    let mut sets: Vec<_> = sets.into_values().collect();
+    sets.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+    for path in sets.into_iter().skip(ASM_SETS_KEPT - 1).flat_map(|(_, files)| files) {
+        std::fs::remove_file(&path)?;
+        tracing::info!("Removed old ASM binary {}", path.display());
+    }
+    Ok(())
 }
 
 /// Base filename of a program's ASM binaries: `{elf_hash}{mem_tag}_{impl_id}[-hints]`, so a
@@ -435,6 +436,9 @@ pub fn generate_assembly(
         }
     }
 
+    if let Err(e) = remove_old_asm_sets(output_path, &elf_hash, hints, &base) {
+        tracing::warn!("Failed to remove old ASM binaries: {e}");
+    }
     Ok(())
 }
 
@@ -450,48 +454,39 @@ mod tests {
     }
 
     #[test]
+    fn old_asm_sets_are_removed_keeping_the_newest() {
+        let dir = std::env::temp_dir().join(format!("zisk-asm-sets-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let base = |elf: &str, id: &str, hints: bool| asm_file_base_with_id(elf, hints, id);
+        let write = |base: &str, age: u64| {
+            for suffix in ASM_SET_SUFFIXES {
+                let f = std::fs::File::create(dir.join(format!("{base}{suffix}"))).unwrap();
+                let t = SystemTime::now() - std::time::Duration::from_secs(age);
+                f.set_modified(t).unwrap();
+            }
+        };
+        let exists = |base: &str| dir.join(format!("{base}-mt.bin")).exists();
+        let (current, newer, older) =
+            (base("e", "c", false), base("e", "n", false), base("e", "o", false));
+        let (hints, other_elf) = (base("e", "o", true), base("f", "o", false));
+        write(&current, 0);
+        write(&newer, 10);
+        write(&older, 20);
+        write(&hints, 30);
+        write(&other_elf, 30);
+
+        remove_old_asm_sets(&dir, "e", false, &current).unwrap();
+        assert!(exists(&current) && exists(&newer) && !exists(&older));
+        assert!(!dir.join(format!("{older}-mol.asm")).exists());
+        assert!(exists(&hints) && exists(&other_elf), "other hints mode or ELF untouched");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn asm_file_names_lead_with_the_elf_hash_and_carry_the_id() {
         let tag = crate::mem_config_tag();
         assert_eq!(asm_file_base_with_id("abc", false, "0123"), format!("abc{tag}_0123"));
         assert_eq!(asm_file_base_with_id("abc", true, "0123"), format!("abc{tag}_0123-hints"));
-    }
-
-    #[test]
-    fn lockfile_closure_follows_dependencies_only() {
-        let lock = r#"
-[[package]]
-name = "lib"
-version = "0.1.0"
-dependencies = [
- "a",
- "b 2.0.0",
-]
-
-[[package]]
-name = "a"
-version = "1.0.0"
-
-[[package]]
-name = "b"
-version = "2.0.0"
-dependencies = [
- "c",
-]
-
-[[package]]
-name = "c"
-version = "3.0.0"
-
-[[package]]
-name = "unrelated"
-version = "9.0.0"
-"#;
-        let names: Vec<_> = lockfile_closure(lock, &["lib"])
-            .iter()
-            .map(|e| e.lines().find_map(|l| l.strip_prefix("name = ")).unwrap())
-            .collect();
-        assert_eq!(names.len(), 4);
-        assert!(!names.contains(&"\"unrelated\""));
-        assert!(names.contains(&"\"c\""));
     }
 }
