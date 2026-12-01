@@ -46,6 +46,58 @@ impl<F> From<std::io::Error> for WitnessError<F> {
     }
 }
 
+/// Bytes input collectors hold, by where their buffers go: a range lent to the allocator
+/// ([`crate::lent_memory`]), while one is lent and has room, or the heap. A budget weighs the two
+/// apart, since the heap ones can never use a lent range.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CollectorBytes {
+    /// In buffers built with [`crate::lent_memory::lent_vec`], at what they take in a lent range
+    /// ([`crate::lent_memory::lent_size`]). Those that do not fit there go to the heap.
+    pub lendable: u64,
+    /// In buffers that always go to the heap.
+    pub heap: u64,
+}
+
+impl CollectorBytes {
+    /// One buffer of `bytes`, built with [`crate::lent_memory::lent_vec`]: lendable when a lent
+    /// range could hold it, at what it takes there; heap otherwise.
+    pub fn of_buffer(bytes: usize) -> Self {
+        match crate::lent_memory::lent_size(bytes) {
+            Some(lent) => Self { lendable: lent as u64, heap: 0 },
+            None => Self::heap(bytes as u64),
+        }
+    }
+
+    /// Buffers of `sizes` bytes, each built with [`crate::lent_memory::lent_vec`].
+    pub fn of_buffers(sizes: impl IntoIterator<Item = usize>) -> Self {
+        sizes.into_iter().map(Self::of_buffer).sum()
+    }
+
+    /// `bytes` in buffers that always go to the heap.
+    pub fn heap(bytes: u64) -> Self {
+        Self { lendable: 0, heap: bytes }
+    }
+
+    /// Both kinds together.
+    pub fn total(self) -> u64 {
+        self.lendable + self.heap
+    }
+}
+
+impl std::ops::Add for CollectorBytes {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self { lendable: self.lendable + other.lendable, heap: self.heap + other.heap }
+    }
+}
+
+impl std::iter::Sum for CollectorBytes {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::default(), |a, b| a + b)
+    }
+}
+
 /// The result of [`Instance::compute_witness`].
 pub type WitnessResult<F> = Result<Option<AirInstance<F>>, WitnessError<F>>;
 
@@ -105,13 +157,24 @@ pub trait Instance<F: PrimeField64>: Any + Send + Sync {
         None
     }
 
-    /// Heap bytes the input collectors of this instance hold once they have collected, summed
-    /// over every chunk it collects from; `0` for an instance without input collectors.
+    /// Bytes the input collectors of this instance hold once they have collected, summed over
+    /// every chunk it collects from, by where their buffers go; nothing for an instance without
+    /// input collectors.
     ///
     /// The witness phase compares it with the memory available, to bound what it collects at once,
     /// so it must count every collector the instance builds: no default, so that no instance is
     /// left out of that bound by omission. Each instance takes it from its own plan.
-    fn collector_capacity_bytes(&self) -> u64;
+    fn collector_capacity_bytes(&self) -> CollectorBytes;
+
+    /// The size in bytes of every buffer counted as `lendable` in
+    /// [`Self::collector_capacity_bytes`], one per buffer its collectors build with
+    /// [`crate::lent_memory::lent_vec`]. The witness phase places them in a lent range before it
+    /// builds the collectors ([`crate::lent_memory::Reservation`]), and counts in the heap every
+    /// lendable byte it could not place: a buffer left out costs room in the range, never memory
+    /// beyond the budget.
+    fn lendable_buffers(&self) -> Vec<usize> {
+        Vec::new()
+    }
 
     /// Debugs the instance.
     ///
@@ -192,8 +255,8 @@ macro_rules! table_instance {
 
         impl<F: PrimeField64> Instance<F> for $InstanceName {
             /// A table counts multiplicities in its state machine: it collects no inputs.
-            fn collector_capacity_bytes(&self) -> u64 {
-                0
+            fn collector_capacity_bytes(&self) -> $crate::CollectorBytes {
+                $crate::CollectorBytes::default()
             }
 
             fn compute_witness(
@@ -307,8 +370,8 @@ macro_rules! table_instance_array {
 
         impl<F: PrimeField64> Instance<F> for $InstanceName {
             /// A table counts multiplicities in its state machine: it collects no inputs.
-            fn collector_capacity_bytes(&self) -> u64 {
-                0
+            fn collector_capacity_bytes(&self) -> $crate::CollectorBytes {
+                $crate::CollectorBytes::default()
             }
 
             fn compute_witness(

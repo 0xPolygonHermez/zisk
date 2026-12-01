@@ -6,7 +6,8 @@ use proofman_fields::PrimeField64;
 use std::{collections::HashMap, sync::Arc};
 use zisk_common::StatsType;
 use zisk_common::{
-    BusDevice, CheckPoint, ChunkId, Instance, InstanceCtx, InstanceType, PayloadType,
+    BusDevice, CheckPoint, ChunkId, CollectorBytes, Instance, InstanceCtx, InstanceType,
+    PayloadType,
 };
 use zisk_pil::{
     MemAlignWriteByteAirValues, MemAlignWriteByteTrace, MemAlignWriteByteTraceRow,
@@ -118,8 +119,14 @@ impl<F: PrimeField64> Instance<F> for MemAlignWriteByteInstance<F> {
         Ok(Some(instance))
     }
 
-    fn collector_capacity_bytes(&self) -> u64 {
+    fn collector_capacity_bytes(&self) -> CollectorBytes {
         MemAlignCollector::capacity_bytes(self.checkpoint.values())
+    }
+
+    fn lendable_buffers(&self) -> Vec<usize> {
+        zisk_common::lent_memory::lendable(MemAlignCollector::buffer_sizes(
+            self.checkpoint.values(),
+        ))
     }
 
     fn check_point(&self) -> &CheckPoint {

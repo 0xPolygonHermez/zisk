@@ -10,7 +10,8 @@ use zisk_common::StatsType;
 #[allow(unused_imports)]
 use zisk_common::{phase_end, phase_log, phase_ms, phase_start};
 use zisk_common::{
-    BusDevice, CheckPoint, ChunkId, Instance, InstanceCtx, InstanceType, PayloadType,
+    BusDevice, CheckPoint, ChunkId, CollectorBytes, Instance, InstanceCtx, InstanceType,
+    PayloadType,
 };
 use zisk_sm_mem_common::MemModuleSegmentCheckPoint;
 
@@ -86,6 +87,16 @@ impl<F: PrimeField64> MemModuleInstance<F> {
             collector.init_with_mem_sections(mem_sections);
         }
         collector
+    }
+
+    /// Bytes of each buffer its collectors reserve: one collector, with one buffer, per chunk
+    /// ([`MemModuleCollector::new`]).
+    fn buffer_sizes(&self) -> Vec<usize> {
+        self.check_point
+            .chunks
+            .values()
+            .map(|cp| MemModuleCollector::reserved_inputs(cp) * std::mem::size_of::<MemInput>())
+            .collect()
     }
 }
 
@@ -216,10 +227,13 @@ impl<F: PrimeField64> Instance<F> for MemModuleInstance<F> {
         Some(Box::new(collector))
     }
 
-    fn collector_capacity_bytes(&self) -> u64 {
-        let inputs: usize =
-            self.check_point.chunks.values().map(MemModuleCollector::reserved_inputs).sum();
-        (inputs * std::mem::size_of::<MemInput>()) as u64
+    /// One collector, with one buffer, per chunk ([`MemModuleCollector::new`]).
+    fn collector_capacity_bytes(&self) -> CollectorBytes {
+        CollectorBytes::of_buffers(self.buffer_sizes())
+    }
+
+    fn lendable_buffers(&self) -> Vec<usize> {
+        zisk_common::lent_memory::lendable(self.buffer_sizes())
     }
 
     fn check_point(&self) -> &CheckPoint {
