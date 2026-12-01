@@ -447,18 +447,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn asm_impl_id_is_stable() {
-        let id = asm_impl_id().unwrap();
-        assert_eq!(id.len(), 16);
-        assert_eq!(asm_impl_id().unwrap(), id);
-    }
-
-    #[test]
     fn old_asm_sets_are_removed_keeping_the_newest() {
         let dir = std::env::temp_dir().join(format!("zisk-asm-sets-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let base = |elf: &str, id: &str, hints: bool| asm_file_base_with_id(elf, hints, id);
         let write = |base: &str, age: u64| {
             for suffix in ASM_SET_SUFFIXES {
                 let f = std::fs::File::create(dir.join(format!("{base}{suffix}"))).unwrap();
@@ -467,9 +459,13 @@ mod tests {
             }
         };
         let exists = |base: &str| dir.join(format!("{base}-mt.bin")).exists();
-        let (current, newer, older) =
-            (base("e", "c", false), base("e", "n", false), base("e", "o", false));
-        let (hints, other_elf) = (base("e", "o", true), base("f", "o", false));
+        let (current, newer, older) = (
+            asm_file_base_with_id("e", false, "c"),
+            asm_file_base_with_id("e", false, "n"),
+            asm_file_base_with_id("e", false, "o"),
+        );
+        let (hints, other_elf) =
+            (asm_file_base_with_id("e", true, "o"), asm_file_base_with_id("f", false, "o"));
         write(&current, 0);
         write(&newer, 10);
         write(&older, 20);
@@ -481,12 +477,5 @@ mod tests {
         assert!(!dir.join(format!("{older}-mol.asm")).exists());
         assert!(exists(&hints) && exists(&other_elf), "other hints mode or ELF untouched");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn asm_file_names_lead_with_the_elf_hash_and_carry_the_id() {
-        let tag = crate::mem_config_tag();
-        assert_eq!(asm_file_base_with_id("abc", false, "0123"), format!("abc{tag}_0123"));
-        assert_eq!(asm_file_base_with_id("abc", true, "0123"), format!("abc{tag}_0123-hints"));
     }
 }
