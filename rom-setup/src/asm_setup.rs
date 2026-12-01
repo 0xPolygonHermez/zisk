@@ -1,6 +1,7 @@
 use anyhow::Context;
 use anyhow::Result;
 use std::{
+    collections::{BTreeSet, HashMap, HashSet},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
@@ -193,10 +194,11 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
 const ASM_IMPL_SALT: &str = "06bce157e49cb823";
 
 /// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
-/// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers
-/// they include, and the libraries they link (`libziskclib.a`, `libziskc.a`), which carry
-/// their sources, dependencies and build flags. In a workspace the libraries are built first,
-/// as for generation, so a stale one is not hashed. Computed once per process.
+/// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers they
+/// include, and the libraries they link: the installed `.a` files, or in a workspace the
+/// sources of `lib-c` and `ziskclib` plus the `Cargo.lock` entries they build from (the `.a`
+/// files there may not be rebuilt yet). Reads files only, so a build script can call it.
+/// Computed once per process.
 pub fn asm_impl_id() -> Result<String> {
     static ID: Mutex<Option<String>> = Mutex::new(None);
 
@@ -212,31 +214,71 @@ pub fn asm_impl_id() -> Result<String> {
     let features = format!("{:?}{:?}", zisk_core::BUILD_FEATURES, zisk_riscv::BUILD_FEATURES);
     hasher.update(features.as_bytes());
 
-    for rel in ["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"] {
-        hash_tree(&mut hasher, root, &root.join(rel))
-            .with_context(|| format!("Failed to hash {rel}"))?;
-    }
-    let libs = match source {
+    let mut sources = vec!["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"];
+    match source {
         EmulatorAsmSource::Workspace => {
-            ensure_ziskclib(&emu_dir, source)?;
-            [root.join("target/release/libziskclib.a"), root.join("target/zisk-libs/libziskc.a")]
+            sources.extend([
+                "lib-c/c/Makefile",
+                "lib-c/build.rs",
+                "lib-c/Cargo.toml",
+                "ziskclib/src",
+                "ziskclib/Cargo.toml",
+            ]);
+            let lock = std::fs::read_to_string(root.join("Cargo.lock"))
+                .context("Failed to read the workspace Cargo.lock")?;
+            for entry in lockfile_closure(&lock, &["ziskclib", "zisk-lib-c"]) {
+                hasher.update(entry.as_bytes());
+            }
         }
         EmulatorAsmSource::Installed => {
-            let ziskclib = ZiskPaths::global().libziskclib.clone();
-            let ziskc = ziskclib.with_file_name("libziskc.a");
-            [ziskclib, ziskc]
+            let ziskclib = &ZiskPaths::global().libziskclib;
+            let bin = ziskclib.parent().context("libziskclib.a has no parent directory")?;
+            for lib in [ziskclib.clone(), bin.join("libziskc.a")] {
+                hash_tree(&mut hasher, bin, &lib)
+                    .with_context(|| format!("Failed to hash {}", lib.display()))?;
+            }
         }
-    };
-    for lib in &libs {
-        // By file name, so the id does not depend on where the library lives
-        let dir = lib.parent().context("library path has no parent directory")?;
-        hash_tree(&mut hasher, dir, lib)
-            .with_context(|| format!("Failed to hash {}", lib.display()))?;
+    }
+    for rel in sources {
+        hash_tree(&mut hasher, root, &root.join(rel))
+            .with_context(|| format!("Failed to hash {rel}"))?;
     }
 
     let new_id = hasher.finalize().to_hex()[..16].to_string();
     *id = Some(new_id.clone());
     Ok(new_id)
+}
+
+/// The `Cargo.lock` entries of the packages `roots` and everything they depend on, sorted: the
+/// resolved versions they are built from.
+fn lockfile_closure<'a>(lock: &'a str, roots: &[&'a str]) -> BTreeSet<&'a str> {
+    let mut packages: HashMap<&str, Vec<(&str, Vec<&str>)>> = HashMap::new();
+    for entry in lock.split("[[package]]").skip(1) {
+        let field = |key: &str| entry.lines().find_map(|l| l.strip_prefix(key));
+        let Some(name) = field("name = ").map(|n| n.trim_matches('"')) else { continue };
+        // `dependencies = [` then one `"name"` or `"name version"` per line, up to `]`
+        let deps = entry
+            .lines()
+            .skip_while(|l| !l.starts_with("dependencies = ["))
+            .skip(1)
+            .take_while(|l| !l.starts_with(']'))
+            .filter_map(|l| l.trim().trim_matches(|c| c == '"' || c == ',').split(' ').next())
+            .collect();
+        packages.entry(name).or_default().push((entry, deps));
+    }
+    let mut closure = BTreeSet::new();
+    let mut seen = HashSet::new();
+    let mut pending = roots.to_vec();
+    while let Some(name) = pending.pop() {
+        if !seen.insert(name) {
+            continue;
+        }
+        for (entry, deps) in packages.get(name).into_iter().flatten() {
+            closure.insert(*entry);
+            pending.extend(deps);
+        }
+    }
+    closure
 }
 
 /// Base filename of a program's ASM binaries: `{elf_hash}{mem_tag}_{impl_id}[-hints]`, so a
@@ -400,12 +442,56 @@ pub fn generate_assembly(
 mod tests {
     use super::*;
 
-    // `asm_impl_id` itself is not called: in a workspace it runs `cargo build`, which would
-    // wait on the lock the running `cargo test` holds.
+    #[test]
+    fn asm_impl_id_is_stable() {
+        let id = asm_impl_id().unwrap();
+        assert_eq!(id.len(), 16);
+        assert_eq!(asm_impl_id().unwrap(), id);
+    }
+
     #[test]
     fn asm_file_names_lead_with_the_elf_hash_and_carry_the_id() {
         let tag = crate::mem_config_tag();
         assert_eq!(asm_file_base_with_id("abc", false, "0123"), format!("abc{tag}_0123"));
         assert_eq!(asm_file_base_with_id("abc", true, "0123"), format!("abc{tag}_0123-hints"));
+    }
+
+    #[test]
+    fn lockfile_closure_follows_dependencies_only() {
+        let lock = r#"
+[[package]]
+name = "lib"
+version = "0.1.0"
+dependencies = [
+ "a",
+ "b 2.0.0",
+]
+
+[[package]]
+name = "a"
+version = "1.0.0"
+
+[[package]]
+name = "b"
+version = "2.0.0"
+dependencies = [
+ "c",
+]
+
+[[package]]
+name = "c"
+version = "3.0.0"
+
+[[package]]
+name = "unrelated"
+version = "9.0.0"
+"#;
+        let names: Vec<_> = lockfile_closure(lock, &["lib"])
+            .iter()
+            .map(|e| e.lines().find_map(|l| l.strip_prefix("name = ")).unwrap())
+            .collect();
+        assert_eq!(names.len(), 4);
+        assert!(!names.contains(&"\"unrelated\""));
+        assert!(names.contains(&"\"c\""));
     }
 }
