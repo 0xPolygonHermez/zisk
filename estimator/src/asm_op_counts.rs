@@ -197,12 +197,12 @@ fn get_op_counts_assembly_file_path(
     elf_hash: &str,
     rom_digest: u64,
     output_path: &Path,
-) -> PathBuf {
-    output_path.join(format!(
+) -> Result<PathBuf> {
+    Ok(output_path.join(format!(
         "{}-oc-{}-{OC_VERSION:x}-{rom_digest:016x}.bin",
-        zisk_rom_setup::asm_file_base(elf_hash, false),
+        zisk_rom_setup::asm_file_base(elf_hash, false)?,
         env!("CARGO_PKG_VERSION")
-    ))
+    )))
 }
 
 /// The opcodes the op-counts generation has no code for: it panics on them
@@ -234,7 +234,7 @@ fn generate_op_counts_assembly(
     verbose: bool,
 ) -> Result<PathBuf> {
     let elf_hash = zisk_rom_setup::get_elf_data_hash(elf);
-    let bin_file = get_op_counts_assembly_file_path(&elf_hash, rom_digest, output_path);
+    let bin_file = get_op_counts_assembly_file_path(&elf_hash, rom_digest, output_path)?;
     if bin_file.exists() {
         return Ok(bin_file);
     }
@@ -718,7 +718,7 @@ mod tests {
 
     #[test]
     fn a_binary_is_named_by_its_counting_code_and_told_from_a_build_under_way() {
-        let path = get_op_counts_assembly_file_path("abc", 0x1f, Path::new("/cache"));
+        let path = get_op_counts_assembly_file_path("abc", 0x1f, Path::new("/cache")).unwrap();
         let name = path.file_name().unwrap().to_str().unwrap();
         let identity =
             format!("-oc-{}-{OC_VERSION:x}-000000000000001f.bin", env!("CARGO_PKG_VERSION"));

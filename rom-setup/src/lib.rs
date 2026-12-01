@@ -17,11 +17,14 @@
 //!
 //! All artifacts are content-addressed by the blake3 hash of the ELF (see
 //! [`get_elf_data_hash`]) and cached under the ZisK cache directory, so a given
-//! program is set up only once. The [`HashMode`] selects the Merkle hash family
-//! and must match the one the proving key was generated with.
+//! program is set up only once. The ASM binaries are also keyed by
+//! [`asm_impl_id`], so a change to the emulator is a cache miss. The
+//! [`HashMode`] selects the Merkle hash family and must match the one the
+//! proving key was generated with.
 
 mod asm_setup;
 mod rom_merkle;
+mod tree_hash;
 mod utils;
 
 pub use asm_setup::*;

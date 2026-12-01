@@ -116,42 +116,46 @@ pub fn execute_build_program(
     let asm = args.asm.unwrap_or(false);
     let hints = args.hints.unwrap_or(false);
 
-    let output_path = get_output_path(&None)?;
-    for (_, elf_path) in target_elf_paths.iter() {
-        let elf_path_std = elf_path.as_std_path();
+    // The ASM file names depend on the installed emulator (see `asm_impl_id`), which a machine
+    // that does not build ASM (macOS, say) may not have.
+    if asm {
+        let output_path = get_output_path(&None)?;
+        for (_, elf_path) in target_elf_paths.iter() {
+            let elf_path_std = elf_path.as_std_path();
 
-        let assembly_exists = assembly_files_exist(elf_path_std, &output_path, hints)?;
-        let hints_marker = output_path.join(format!(
-            "{}.assembly_hints",
-            elf_path_std.file_name().unwrap().to_string_lossy()
-        ));
-        let new_value = if hints { "on" } else { "off" };
+            let assembly_exists = assembly_files_exist(elf_path_std, &output_path, hints)?;
+            let hints_marker = output_path.join(format!(
+                "{}.assembly_hints",
+                elf_path_std.file_name().unwrap().to_string_lossy()
+            ));
+            let new_value = if hints { "on" } else { "off" };
 
-        let hints_changed = match std::fs::read_to_string(&hints_marker) {
-            Ok(prev) => prev != new_value,
-            Err(_) => true,
-        };
+            let hints_changed = match std::fs::read_to_string(&hints_marker) {
+                Ok(prev) => prev != new_value,
+                Err(_) => true,
+            };
 
-        if asm && (!assembly_exists || hints_changed) {
-            gen_assembly(elf_path_std, &None, hints, true)?;
-            std::fs::write(&hints_marker, new_value)?;
-        }
+            if !assembly_exists || hints_changed {
+                gen_assembly(elf_path_std, &None, hints, true)?;
+                std::fs::write(&hints_marker, new_value)?;
+            }
 
-        // Tell cargo to rerun if any assembly file is deleted.
-        //
-        // Only paths that exist may be watched. Cargo cannot distinguish "deleted" from "never
-        // created" — both are simply a missing path, and both re-run the build script. So watching
-        // an artifact that `gen_assembly` did not produce (the default, since `asm` is off) leaves
-        // the script permanently dirty: every host `cargo check`/`test`/`clippy` re-runs it, which
-        // rebuilds every guest, which does not create these files, because that is `rom-setup`'s
-        // job. Cargo never garbage-collects `target/`, so each of those rebuilds also leaks a full
-        // generation of guest artifacts.
-        //
-        // Same reasoning as `process_aggregations`, which skips its own emit for a missing dir.
-        let assembly_files = get_assembly_file_paths(elf_path_std, &output_path, hints)?;
-        for asm_file in assembly_files {
-            if asm_file.exists() {
-                println!("cargo:rerun-if-changed={}", asm_file.display());
+            // Tell cargo to rerun if any assembly file is deleted.
+            //
+            // Only paths that exist may be watched. Cargo cannot distinguish "deleted" from "never
+            // created" — both are simply a missing path, and both re-run the build script. So watching
+            // an artifact that `gen_assembly` did not produce (the default, since `asm` is off) leaves
+            // the script permanently dirty: every host `cargo check`/`test`/`clippy` re-runs it, which
+            // rebuilds every guest, which does not create these files, because that is `rom-setup`'s
+            // job. Cargo never garbage-collects `target/`, so each of those rebuilds also leaks a full
+            // generation of guest artifacts.
+            //
+            // Same reasoning as `process_aggregations`, which skips its own emit for a missing dir.
+            let assembly_files = get_assembly_file_paths(elf_path_std, &output_path, hints)?;
+            for asm_file in assembly_files {
+                if asm_file.exists() {
+                    println!("cargo:rerun-if-changed={}", asm_file.display());
+                }
             }
         }
     }
