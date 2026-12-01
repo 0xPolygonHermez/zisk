@@ -286,21 +286,23 @@ impl<F: PrimeField64> ZiskExecutor<F> {
     /// Begins a job on the assembly backend for `resources`' program, in the one order
     /// that is safe: wait until no other job uses the shared segments; join a runner left
     /// parked outside a job, which may still have a request to send to its program's
-    /// services; make the segments serve this program, which waits for the outgoing
+    /// services; wait for a batch of an old hints or input source the previous job's end
+    /// gave up on ([`AsmResources::settle`]), since rebinding the segments' semaphores needs
+    /// no writer; make the segments serve this program, which waits for the outgoing
     /// program's services; and run on its resources.
     ///
     /// Nothing is rewound here: the previous job's end did that ([`AsmJob`]), so what a
     /// caller registered or streamed for this job since is kept. When that end could not
-    /// finish its rewind, this job is refused instead ([`AsmResources::settle`]). Only the
-    /// cancellation flag is cleared: a cancel that landed after that end (the worker cancels
-    /// whatever it may still be running as each task arrives) would otherwise abort this job
-    /// at its first wait for input or hints. Register the job's streams and run it while the
-    /// returned job is alive.
+    /// finish its rewind, this job is refused instead. Only the cancellation flag is
+    /// cleared: a cancel that landed after that end (the worker cancels whatever it may
+    /// still be running as each task arrives) would otherwise abort this job at its first
+    /// wait for input or hints. Register the job's streams and run it while the returned
+    /// job is alive.
     pub fn begin_asm_job(&self, resources: Arc<AsmResources>) -> ExecutorResult<AsmJob> {
         let claim = resources.claim();
         self.drain_rh();
-        resources.activate(&claim)?;
         resources.settle()?;
+        resources.activate(&claim)?;
         resources.clear_cancellation()?;
         self.set_asm_resources(Arc::clone(&resources))?;
         Ok(AsmJob::new(resources, self.rom_histogram(), claim))

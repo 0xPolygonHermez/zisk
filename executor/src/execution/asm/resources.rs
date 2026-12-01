@@ -376,7 +376,8 @@ impl AsmResources {
     /// Completes a rewind that the previous job's end could not finish
     /// ([`ZiskStream::settle`]): a batch of an old hints or input source was still in its
     /// processor then, and may have written since. Call it before the next job's hints or
-    /// input arrive, by any path.
+    /// input arrive, by any path, and before [`Self::activate`] rebinds the semaphores the
+    /// batch may still be writing through.
     ///
     /// # Errors
     ///
