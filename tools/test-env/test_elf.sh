@@ -48,24 +48,6 @@ print_proofs_result() {
     echo
 }
 
-# resolve_verify_proof_file: Pick proof_*.bin in ./proof for verification.
-# Falls back to ./proof/vadcop_final_proof.bin for backward compatibility.
-resolve_verify_proof_file() {
-    local selected_file
-    selected_file=$(find "${PROOF_DIR}" -maxdepth 1 -type f -name "proof_*.bin" | sort | head -n 1)
-    if [[ -n "${selected_file}" ]]; then
-        echo "${selected_file}"
-        return 0
-    fi
-
-    if [[ -f "${PROOF_DIR}/vadcop_final_proof.bin" ]]; then
-        echo "${PROOF_DIR}/vadcop_final_proof.bin"
-        return 0
-    fi
-
-    return 1
-}
-
 # test_elf: Run proofs for a given ELF program.
 #
 # Parameters:
@@ -255,14 +237,9 @@ test_elf() {
                     result_mpi_files+=("${input_file}")
                 fi
 
+                # `prove -o` writes the proof at that path: PROOF_DIR is the file.
                 step "Verifying mpi proof for ${input_file}..."
-                local verify_proof_file
-                verify_proof_file=$(resolve_verify_proof_file) || {
-                    err "Verify mpi proof failed for ${input_file}: no proof_*.bin or vadcop_final_proof.bin found in ./proof"
-                    return 1
-                }
-
-                if ! ensure verify_proof "${verify_proof_file}" \
+                if ! ensure verify_proof "${PROOF_DIR}" \
                     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
                     return 1
                 fi

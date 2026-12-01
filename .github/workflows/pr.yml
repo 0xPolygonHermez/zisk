@@ -349,6 +349,7 @@ jobs:
         run: |
           .github/scripts/docker_exec.sh \
             -u ziskuser \
+            -e VERIFY_WITH_RELEASE_KEYS="${VERIFY_WITH_RELEASE_KEYS}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./test_diagnostic.sh
