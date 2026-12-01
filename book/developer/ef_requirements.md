@@ -194,11 +194,11 @@ conform but not yet audited against the spec.
 | 1b | [U256 arithmetic C interface](#1b-u256-arithmetic-accelerator-c-interface) | **Conformant** (draft) | Draft standard (eth-act PR #22). All 27 `zkvm_u256_*` functions implemented natively in `.zisk` over the shared uint256 precompile cores; golden-vector-validated against an EVM reference. |
 | 2 | [Accelerated memory operations](#2-accelerated-memory-operations) | **Conformant** | All four `mem*` accelerated via DMA precompiles in ziskos and in the packaged C archive; `memmove` shares `memcpy`'s DMA op, which is overlap-safe in the emulator and the prover; the C archive's definitions sit in `_start`'s object, so they are always linked; with a libc before the archive on the command line, the link fails rather than silently keeping the libc's. |
 | 3 | [ELF loading and validation](#3-elf-loading-and-validation) | **Partial** | `elf2rom` enforces header, PT_LOAD-only loading, zero-fill, no overlap, W^X and entry-point validation. But it accepts both `PF_X` and `PF_X\|PF_R` executable segments, and the standard requires a zkVM to accept exactly one. |
-| 4 | [I/O interface](#4-io-interface) | **Conformant** | `read_input` / `write_output` implemented in the ZisK library, reached through zkvmcalls. |
+| 4 | [I/O interface](#4-io-interface) | **Conformant** | `read_input` / `write_output` implemented in the ZisK library, reached through zkvmcalls. Public output is limited to 256 bytes; writing past it fails the run. |
 | 5 | [Memory layout restrictions](#5-memory-layout-restrictions) | **Conformant** | Standard is non-prescriptive; ZisK ships a vendor linker script defining its map. |
 | 6 | [Memory safety guard regions](#6-memory-safety-guard-regions) | **Conformant** | Null region and the span below the stack bottom are both unmapped and trap; the guard is adjacent with no gap, named in `core/src/mem.rs` and enforced by compile-time assertions. |
 | 7 | [RISC-V target](#7-risc-v-target) | **Partial** | RV64IMA, little-endian, LP64, unaligned access supported and counted/priced by `ziskemu` stats; `compressed` (`C`) feature implemented (off by default); unaligned operands no longer reach a precompile. One change remains: emit a per-proof unaligned-access count from the proving path (the tally already exists in `MemCounters`). |
-| 8 | [Standard termination semantics](#8-standard-termination-semantics) | **Conformant** (Type 1, to confirm) | A nonzero `main` return, `abort()` (exit code 134, draft eth-act PR #46), a trap or a write to a read-only CSR halts as a failed execution, reported with its exit code and rejected before proving. A failed run cannot end at the pc the circuit requires, so it cannot be proven; the PIL owners are to confirm that argument. |
+| 8 | [Standard termination semantics](#8-standard-termination-semantics) | **Conformant** (Type 1, to confirm) | A nonzero `main` return, `abort()` (exit code 134, draft eth-act PR #46), a trap, a write to a read-only CSR or a failed check inside the ZisK library halts as a failed execution, reported with its exit code and rejected before proving. A failed run cannot end at the pc the circuit requires, so it cannot be proven; the PIL owners are to confirm that argument. |
 | 9 | [Static library and linker script](#9-static-library-and-linker-script) | **Conformant** | `package.sh` stages `libzisklib_c.a` (`_start` incl. C++ ctors/dtors, `abort`, I/O, all accelerators) + headers + the W^X linker script exporting `_heap_start`/`_heap_end`; verified by linking C and C++ guests against the installed artifacts alone. |
 | 10 | [Instruction-address-misaligned semantics](#10-instruction-address-misaligned-exception-semantics) | **Conformant** | At the default `IALIGN=32` (`compressed` off): misaligned entry points and executable-segment starts rejected at load; a misaligned computed jump hits its own `emu_end` slot in the per-byte jump map (rounding impossible by construction) and exits with `end=0`; the Rust emulator panics. |
 | 11 | [Host randomness](#11-host-randomness) | **Conformant** | `zkvm_random_u64` returns the SHAKE256 stream of a 256-bit seed drawn per execution from the OS CSPRNG (or provided with `--random-seed` to replay a run); the guest cannot set or observe it. Not available with hints. Standard still a draft (eth-act PR #42). |
@@ -408,14 +408,20 @@ fails; idempotent) and `void write_output(const uint8_t* output, size_t size)`
 
 **ZisK.** Both functions are implemented in the ZisK library (`zisklib_read_input`,
 `zisklib_write_output`) and reached through zkvmcalls (0x863, 0x864). Input is exposed at the memory-mapped
-free-input region (`INPUT_ADDR = 0x1000_0000`); output is written to the public
-output region (`OUTPUT_ADDR = 0xa041_0000`). Reads are non-failing and side-effect
+free-input region (`INPUT_ADDR = 0x2000_0000`); output is written to the public
+output region (`OUTPUT_ADDR = 0xC041_0000`). Reads are non-failing and side-effect
 free; successive `write_output` calls concatenate. C guests get both from
 [`zkvm_io.h`](../../ziskasm/lang/c/include/zkvm_io.h) and the zkvmcall thunks in
 `ziskasm/lang/c/src/zkvm_calls.s`, linked via `zisklib_c` (§9). The draft
 `write_log` function, which the same header declares, is covered in §12.
 
-**Assessment: Conformant.**
+**Output limit.** The public output holds 64 32-bit words (256 bytes). A
+`write_output` that would go past it does not fail silently or write beyond the
+region. It ends the run as a failed execution (§8). Strictly, the standard says
+`write_output` never fails. EF guests publish a 32-byte block hash, well within the
+limit.
+
+**Assessment: Conformant** (with the 256-byte output limit above).
 
 ---
 
@@ -432,12 +438,12 @@ linker script (`ziskbuild/zisk_linker_script.ld`):
 
 | Region | Address |
 |--------|---------|
-| Free input | `0x1000_0000` (len `0x8000_0000`) |
-| ROM (program) | `0x9000_0000` (len `0x0800_0000`) |
-| RAM base / stack | `0xa000_0000` (stack 4 MB) |
-| System reserved | `0xa040_0000` |
-| Public output | `0xa041_0000` |
-| RAM top | `0xc000_0000` |
+| Free input | `0x2000_0000` (len `0x8000_0000`) |
+| ROM (program) | `0xA800_0000` (len `0x0800_0000`) |
+| RAM base / stack | `0xC000_0000` (stack 4 MB) |
+| System reserved | `0xC040_0000` |
+| Public output | `0xC041_0000` |
+| RAM top | `0x1_4000_0000` |
 
 **Assessment: Conformant** (ZisK supplies and requires its own vendor linker
 script, exactly as the standard intends).
@@ -454,15 +460,15 @@ of at least 4 kB immediately below the stack bottom, contiguous with no gap.
 now enforced rather than incidental.
 
 **Null-pointer trap.** The lowest data area is the input window at
-`INPUT_ADDR = 0x1000_0000`. Below it there is only the BIOS ROM (`0x1000`–`0x0fff_ffff`),
+`INPUT_ADDR = 0x2000_0000`. Below it there is only the BIOS ROM (`0x1000`–`0x0fff_ffff`),
 which holds instructions and is never a data area: no `Mem` or `RomData` section covers
 any address below `INPUT_ADDR`. So a load or store anywhere in `0x0000`–`0x0FFF` fails the
 `Mem` section bounds check and aborts, and since no instruction lives there either, a jump
 into it aborts too.
 
-**Stack guard.** The stack bottom is `STACK_ADDR = RAM_ADDR = 0xa000_0000` — the
-lowest mapped RAM address — with the stack growing down from `0xa040_0000`. ROM ends
-at `0x97ff_ffff`, so the span `0x9800_0000`–`0x9fff_ffff` (128 MB) is unmapped. That
+**Stack guard.** The stack bottom is `STACK_ADDR = RAM_ADDR = 0xC000_0000` — the
+lowest mapped RAM address — with the stack growing down from `0xC040_0000`. ROM ends
+at `0xAFFF_FFFF`, so the span `0xB000_0000`–`0xBFFF_FFFF` (256 MB) is unmapped. That
 region therefore begins at the byte immediately below the stack bottom, which is
 exactly the standard's "contiguous and adjacent to the bottom of the stack with no
 gap between them", and it is far larger than the required 4 kB.
@@ -494,7 +500,7 @@ and if anything landed in the span, a guest access into the guard would silently
 *succeed*.
 
 `server_setup()` (`emulator-asm/src/server.c`) therefore reserves the whole span
-`GUARD_ADDR`..`RAM_ADDR` (0x9800_0000–0x9fff_ffff, 128 MB) as
+`GUARD_ADDR`..`RAM_ADDR` (0xB000_0000–0xBFFF_FFFF, 256 MB) as
 `PROT_NONE | MAP_FIXED | MAP_NORESERVE`: the range is claimed so nothing else can be
 placed in it, any access faults, and `MAP_NORESERVE` keeps it off the commit charge
 (a single VMA, no backing pages). Measured before and after in a standalone harness:
@@ -741,6 +747,19 @@ there: the exit-code one in the BIOS jumps to itself, and a trap's
 (`halt_with_error` in `riscv2zisk_context.rs`) continues to the next address in the
 guest's code. A trace that ends in one cannot close the bus, so no valid proof of it
 exists. This argument still has to be confirmed by the PIL owners.
+
+**Failure exits inside the ZisK library.** The hand-written `.zisk` routines behind
+the accelerators and the I/O functions verify every hinted result (inverses, square
+roots, quotients, Miller-loop and MSB hints) and a few input bounds. A failed check
+exits with `halt(0, 0), j(0, 0), end`, the same shape as the BIOS exit handler. The
+emulators report it as a failed execution (`FailureReason::Trap`, since the operand
+is 0). In a proof the `halt` row is unprovable, because op `0xff` contradicts the
+internal-op flag constraints in `main.pil`, and the self-jump keeps it from reaching
+`END_PC_ADDR`. So a prover that supplies a wrong hint cannot get past the check. The
+assembler accepts `end` only on a `halt` written this way. Until this change these
+exits were `copyb(0, 0) -> r10, end`. `end` stops only the emulators and is not part
+of the AIR, so in a proof the row was an ordinary copy and execution continued past
+the failed check.
 ZisK provides no Type 2 (proof-of-failure) verifier.
 
 ### `abort` (draft eth-act PR #46)
@@ -823,9 +842,11 @@ requires `_start` to do this, and the linker script's `KEEP`'d `.init_array` is
 inert without it. Verified with a guest carrying two constructors and two
 destructors: the emitted order is `01 02 5A 82 81`.
 
-There is a **single** guest linker script, `ziskbuild/zisk_linker_script.ld`
+There is a **single** guest memory layout, `ziskbuild/zisk_linker_script.ld`
 (embedded for Rust guests via `ZISK_LINKER_SCRIPT`, and referenced directly by the C
-example). It sets `ENTRY(_start)` and lays out clean W^X segments via `PHDRS`:
+example). It links for 512 MB of RAM, what a prover reserves by default;
+`zisk_linker_script_ram2gb.ld` sets the RAM to 2 GB (a prover built with `ram_2gb`,
+`cargo-zisk build --ram-2gb`) and includes it, so the heap end is the only difference. It sets `ENTRY(_start)` and lays out clean W^X segments via `PHDRS`:
 `text FLAGS(1)` — **execute-only**, the form ZisK prefers for performance and the
 stricter of the two the standard permits — with `rodata` `FLAGS(4)` and `data`/`bss`
 `FLAGS(6)`, and it KEEPs `.init_array`/`.fini_array` for C++ ctors/dtors.
@@ -849,6 +870,7 @@ cross toolchain file (`zisk-guest-toolchain.cmake`) and stages it:
 dist/include/{zisklib.h,zkvm_accelerators.h,zkvm_io.h,zkvm_random.h,zkvm_u256.h}
 dist/lib/libzisklib_c.a
 dist/share/zisk/zisk_linker_script.ld
+dist/share/zisk/zisk_linker_script_ram2gb.ld
 ```
 
 The archive and the script are installed together because the archive's `_start`

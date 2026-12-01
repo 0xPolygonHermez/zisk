@@ -252,6 +252,13 @@ TOML:
 | `-n`, `--number-threads-witness`| (none)                | Threads for witness computation          |
 | `-g`, `--gpu`                   | `false`               | Enable GPU mode (CUDA build only)        |
 | `-t`, `--max-streams`           | (none)                | Maximum GPU streams                      |
+| `--memory-margin`               | 2 GiB or 5 %, larger  | Host memory left free while proving: `5%` of the total or a size such as `4G` |
+
+The worker collects the witness inputs within the memory that margin
+leaves, in several passes when they do not fit at once. The
+`ZISK_COLLECT_BUDGET` environment variable overrides that: a size (`24G`,
+`512M`) fixes how much the collected inputs may hold at once, and `off`
+collects them in one pass whatever memory is free.
 
 CLI flags override the config file for one-off testing:
 
@@ -464,7 +471,7 @@ table.
 | Setting            | Default | Notes                                                                                 |
 | ---                | ---     | ---                                                                                   |
 | `enabled`          | `true`  | Report host and process telemetry with the heartbeat. CLI: `--no-telemetry` turns it off. |
-| `interval_seconds` | `10`    | Seconds between two reports. The heartbeat goes this often too (at most every 30 s).  |
+| `interval_seconds` | `10`    | Seconds between two samples. The heartbeat, every 5 s, carries the latest.            |
 
 After editing:
 
