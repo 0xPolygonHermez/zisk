@@ -48,24 +48,6 @@ print_proofs_result() {
     echo
 }
 
-# resolve_verify_proof_file: Pick proof_*.bin in ./proof for verification.
-# Falls back to ./proof/vadcop_final_proof.bin for backward compatibility.
-resolve_verify_proof_file() {
-    local selected_file
-    selected_file=$(find "${PROOF_DIR}" -maxdepth 1 -type f -name "proof_*.bin" | sort | head -n 1)
-    if [[ -n "${selected_file}" ]]; then
-        echo "${selected_file}"
-        return 0
-    fi
-
-    if [[ -f "${PROOF_DIR}/vadcop_final_proof.bin" ]]; then
-        echo "${PROOF_DIR}/vadcop_final_proof.bin"
-        return 0
-    fi
-
-    return 1
-}
-
 # test_elf: Run proofs for a given ELF program.
 #
 # Parameters:
@@ -116,11 +98,10 @@ test_elf() {
     num_mpi_inputs=${#mpi_inputs[@]}
 
     # Set step counts
-    # single: verify constraints + prove; mpi: prove. The verify steps are
-    # temporarily disabled (see below); add 1 to each when re-enabling them.
+    # single: verify constraints + prove + verify; mpi: prove + verify.
     current_step=1
-    steps_single=2
-    steps_mpi=1
+    steps_single=3
+    steps_mpi=2
     if [[ "${DISABLE_PROVE}" == "1" ]]; then
         steps_single=1
         steps_mpi=0
@@ -208,16 +189,13 @@ test_elf() {
                 echo "{\"time\": ${prove_time:-0}, \"cycles\": ${prove_cycles:-0}}" > "${PROOF_RESULTS_DIR}/single/${input_file}.json"
                 result_files+=("${input_file}")
 
-                # TEMPORARILY DISABLED: `cargo-zisk verify` is skipped until the issue with the
-                # constants in verifier/src/keys.rs is fixed. Re-enable once resolved.
-                # step "Verifying proof for ${input_file}..."
-                # ensure cargo-zisk verify \
-                #     -p ./proof.bin \
-                #     2>&1 | tee "${LOGS_DIR}/single/verify_${input_file}.log" || return 1
-                # if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
-                #     err "verify proof failed for ${input_file}"
-                #     return 1
-                # fi
+                step "Verifying proof for ${input_file}..."
+                ensure verify_proof ./proof.bin \
+                    2>&1 | tee "${LOGS_DIR}/single/verify_${input_file}.log" || return 1
+                if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
+                    err "verify proof failed for ${input_file}"
+                    return 1
+                fi
             fi
         done
     else
@@ -237,13 +215,13 @@ test_elf() {
                 fi
 
                 step "Proving (mpi) for ${input_file}..."
-                rm -rf ${PROOF_DIR}
+                rm -rf ${PROOF_DIR} proof.bin
 
                 export RAYON_NUM_THREADS=$MPI_THREADS
                 ensure $MPI_CMD cargo-zisk-dev prove \
                     -e "${ELF_FILE}" \
                     ${input_flag} \
-                    -o ${PROOF_DIR} $PROVE_FLAGS \
+                    -o proof.bin $PROVE_FLAGS \
                     ${asm_flag} \
                     ${gpu_flag} \
                     2>&1 | tee "${LOGS_DIR}/mpi/prove_mpi_${input_file}.log" || return 1
@@ -259,25 +237,16 @@ test_elf() {
                     result_mpi_files+=("${input_file}")
                 fi
 
-                # TEMPORARILY DISABLED: `cargo-zisk verify` is skipped until the issue with the
-                # constants in verifier/src/keys.rs is fixed. Re-enable once resolved.
-                # step "Verifying mpi proof for ${input_file}..."
-                # local verify_proof_file
-                # verify_proof_file=$(resolve_verify_proof_file) || {
-                #     err "Verify mpi proof failed for ${input_file}: no proof_*.bin or vadcop_final_proof.bin found in ./proof"
-                #     return 1
-                # }
-                #
-                # if ! ensure cargo-zisk verify \
-                #     -p "${verify_proof_file}" \
-                #     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
-                #     return 1
-                # fi
-                #
-                # if ! grep -qF "STARK proof was verified" "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
-                #     err "Verify mpi proof failed for ${input_file}"
-                #     return 1
-                # fi
+                step "Verifying mpi proof for ${input_file}..."
+                if ! ensure verify_proof ./proof.bin \
+                    2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
+                    return 1
+                fi
+
+                if ! grep -qF "STARK proof was verified" "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
+                    err "Verify mpi proof failed for ${input_file}"
+                    return 1
+                fi
             done
         fi
     else

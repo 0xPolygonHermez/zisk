@@ -92,5 +92,8 @@
   },
   "ArithEqLarge": {
     "hasCompressor": true
+  },
+  "KeccakfProxy": {
+    "hasCompressor": true
   }
 }
