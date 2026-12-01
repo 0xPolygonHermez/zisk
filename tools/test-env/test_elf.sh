@@ -190,7 +190,7 @@ test_elf() {
                 result_files+=("${input_file}")
 
                 step "Verifying proof for ${input_file}..."
-                ensure verify_proof ./proof.bin \
+                verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/single/verify_${input_file}.log" || return 1
                 if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
                     err "verify proof failed for ${input_file}"
@@ -238,7 +238,7 @@ test_elf() {
                 fi
 
                 step "Verifying mpi proof for ${input_file}..."
-                if ! ensure verify_proof ./proof.bin \
+                if ! verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
                     return 1
                 fi
