@@ -25,12 +25,12 @@ const ZISKLIB: &str = "ziskasm/zisklib";
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
 
-    // Outside the workspace (a packaged crate) the version stands for the sources.
     let mut hasher = blake3::Hasher::new();
-    hasher.update(env!("CARGO_PKG_VERSION").as_bytes());
+    let mut found = false;
     for rel in ASM_GENERATOR_SOURCES {
         let path = root.join(rel);
         if path.exists() {
+            found = true;
             println!("cargo:rerun-if-changed={}", path.display());
             tree_hash::hash_tree(&mut hasher, &root, &path).expect("hash ASM generator sources");
         }
@@ -43,6 +43,11 @@ fn main() {
         for path in entries.iter().filter(|p| !p.ends_with("scripts")) {
             tree_hash::hash_tree(&mut hasher, &root, path).expect("hash ziskasm library");
         }
+    }
+    // Outside the workspace (a packaged crate) the sources are not there: the version stands
+    // for them.
+    if !found {
+        hasher.update(env!("CARGO_PKG_VERSION").as_bytes());
     }
     println!("cargo:rustc-env=ZISK_ASM_GENERATOR_HASH={}", hasher.finalize().to_hex());
 }
