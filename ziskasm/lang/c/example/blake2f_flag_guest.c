@@ -25,7 +25,7 @@ static const struct { uint32_t rounds; uint8_t f; } CASES[] = {
 };
 
 int main(void) {
-    volatile uint32_t *o = (volatile uint32_t *)0xA0410000ULL;
+    volatile uint32_t *o = (volatile uint32_t *)0xC0410000ULL;
     for (unsigned i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         for (unsigned k = 0; k < 64; k++) g_h[k] = H0[k];
         zkvm_status s = zkvm_blake2f(CASES[i].rounds, (zkvm_blake2f_state *)g_h,
