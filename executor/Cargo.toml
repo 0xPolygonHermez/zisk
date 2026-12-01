@@ -3,9 +3,9 @@ name = "zisk-executor"
 description = "Execution engine that orchestrates witness generation across ZisK state machines"
 version = { workspace = true }
 edition = { workspace = true }
+rust-version = { workspace = true }
 license = { workspace = true }
 keywords = { workspace = true }
-homepage = { workspace = true }
 repository = { workspace = true }
 documentation = { workspace = true }
 categories = { workspace = true }
@@ -32,6 +32,7 @@ zisk-precomp-hints = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
 arc-swap = { workspace = true }
+sysinfo = { workspace = true }
 paste = { workspace = true }
 crossbeam = "0.8.4"
 
@@ -77,3 +78,4 @@ witness_timers = [
     "zisk-precomp-arith-eq-384/witness_timers",
 ]
 cpu-only = ["zisk-asm-runner/cpu-only", "zisk-precomp-keccakf/cpu-only"]
+mem-witness-test = ["zisk-sm-mem/mem-witness-test"]

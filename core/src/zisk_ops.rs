@@ -9,19 +9,23 @@
 
 #![allow(unused)]
 
-use zisk_precomp_helpers::DmaInfo;
+use zisk_precomp_helpers::{DmaInfo, Poseidon2Params, POSEIDON2_KOALABEAR};
 use ziskos::zisklib::fcall_proxy;
 
 use crate::{
     blake2br, blake2sf, blake3f, operations::*, sha256f, EmulationMode, InstContext, Mem,
     ZiskOperationType, ZiskRequiredOperation, ADD256_COST, ADD_U_W_COST, ARITHA32_COST,
-    ARITHAM32_COST, ARITH_EQ_384_COST, ARITH_EQ_COST, BINARY_ADD_COST, BINARY_COST, BINARY_E_COST,
-    BLAKE2B_COST, BLAKE2S_COST, BLAKE3_COST, DMA_64_ALIGNED_COST, DMA_COST, DMA_INPUTCPY_COST,
-    DMA_MEMCMP_COST, DMA_MEMCPY_COST, DMA_MEMSET_COST, DMA_PRE_POST_COST, DMA_UNALIGNED_COST,
-    EXTRA_PARAMS_ADDR, FCALL_COST, INPUT_ADDR, INTERNAL_COST, JUMP_DEST_COST, KECCAK_COST, M64,
-    MAX_INPUT_SIZE, POSEIDON_COST, REG_A0, SHA256_COST, SH_ADD_COST, SH_ADD_U_W_COST, SLL_U_W_COST,
-    SYS_ADDR, TWISTED_EDWARDS_COST,
+    ARITHAM32_COST, ARITH_256_COST, ARITH_BN254_COST, ARITH_EQ_384_COST, ARITH_EQ_COST,
+    ARITH_SECP256K1_COST, BINARY_ADD_COST, BINARY_COST, BINARY_E_COST, BLAKE2B_COST, BLAKE2S_COST,
+    BLAKE3_COST, DMA_64_ALIGNED_COST, DMA_COST, DMA_INPUTCPY_COST, DMA_MEMCMP_COST,
+    DMA_MEMCPY_COST, DMA_MEMSET_COST, DMA_PRE_POST_COST, DMA_UNALIGNED_COST, DOT_BF16_COST,
+    DOT_F8_COST, EXTRA_PARAMS_ADDR, FCALL_COST, INPUT_ADDR, INTERNAL_COST, JUMP_DEST_COST,
+    KECCAKF_MT_BYTES, KECCAKF_MT_WORDS, KECCAKF_XOR_LANES, KECCAKF_XOR_MT_BYTES,
+    KECCAKF_XOR_MT_WORDS, KECCAK_COST, KECCAK_XOR_COST, M64, MAX_INPUT_SIZE,
+    POSEIDON2_KOALABEAR_COST, POSEIDON_COST, REG_A0, SHA256_COST, SH_ADD_COST, SH_ADD_U_W_COST,
+    SLL_U_W_COST, SYS_ADDR, TWISTED_EDWARDS_COST,
 };
+use crate::{BLAKE2B_GAP_SHIFT, BLAKE2B_RD_CHAIN, BLAKE2B_WR_CHAIN};
 use paste::paste;
 use proofman_fields::{
     poseidon1_hash, poseidon2_hash, Goldilocks, Poseidon1_16, Poseidon2_16, PrimeField64,
@@ -33,10 +37,7 @@ use std::{
     str::FromStr,
 };
 use tiny_keccak::keccakf;
-use ziskos::zisklib::{
-    keccakf_cache::KECCAKF_STATE_WORDS, FCALL_GET_KECCAKF_CACHE_INDEX_ID, FCALL_INPUT_READY_ID,
-    FCALL_RANDOM_SEED_ID, FCALL_SET_KECCAKF_CACHE_INDEX_ID, RANDOM_SEED_WORDS,
-};
+use ziskos::zisklib::{FCALL_INPUT_READY_ID, FCALL_RANDOM_SEED_ID, RANDOM_SEED_WORDS};
 
 use crate::ops_core::*;
 use crate::ops_core_context::*;
@@ -70,6 +71,9 @@ pub enum OpType {
     TwistedEdwards,
     Blake3,
     Blake2s,
+    Poseidon2KoalaBear,
+    DotF8,
+    DotBf16,
 }
 
 impl From<OpType> for ZiskOperationType {
@@ -94,6 +98,9 @@ impl From<OpType> for ZiskOperationType {
             OpType::TwistedEdwards => ZiskOperationType::TwistedEdwards,
             OpType::Blake3 => ZiskOperationType::Blake3,
             OpType::Blake2s => ZiskOperationType::Blake2s,
+            OpType::Poseidon2KoalaBear => ZiskOperationType::Poseidon2KoalaBear,
+            OpType::DotF8 => ZiskOperationType::DotF8,
+            OpType::DotBf16 => ZiskOperationType::DotBf16,
         }
     }
 }
@@ -122,6 +129,9 @@ impl Display for OpType {
             Self::TwistedEdwards => write!(f, "TwistedEdwards"),
             Self::Blake3 => write!(f, "Blake3"),
             Self::Blake2s => write!(f, "Blake2s"),
+            Self::Poseidon2KoalaBear => write!(f, "Poseidon2KoalaBear"),
+            Self::DotF8 => write!(f, "DotF8"),
+            Self::DotBf16 => write!(f, "DotBf16"),
         }
     }
 }
@@ -151,6 +161,9 @@ impl FromStr for OpType {
             "twisted_edwards" => Ok(Self::TwistedEdwards),
             "b3" => Ok(Self::Blake3),
             "b2s" => Ok(Self::Blake2s),
+            "p2kb" => Ok(Self::Poseidon2KoalaBear),
+            "dotf8" => Ok(Self::DotF8),
+            "dotbf16" => Ok(Self::DotBf16),
             _ => Err(InvalidOpTypeError),
         }
     }
@@ -182,11 +195,37 @@ impl Display for InvalidCodeError {
         write!(f, "invalid op code")
     }
 }
+// DMA operation kinds reported through [`OpStats::dma_loop`]. They mirror the order of the
+// `DMA_COUNTER_*` constants of the DMA precompile, which groups the operations the same way (the
+// extended variants share the machine of their base operation).
+pub const DMA_LOOP_MEMCPY: u8 = 0;
+pub const DMA_LOOP_MEMSET: u8 = 1;
+pub const DMA_LOOP_MEMCMP: u8 = 2;
+pub const DMA_LOOP_INPUTCPY: u8 = 3;
+
 /// Trait for gathering operation statistics
 pub trait OpStats {
+    /// Accounts `count` aligned 8-byte reads from `addr` on, both in the cost model and in the
+    /// occupancy analyses, i.e. a read the cost model and the proof agree on.
     fn mem_align_read(&mut self, addr: u64, count: usize);
+    /// Accounts `count` aligned 8-byte writes from `addr` on, both in the cost model and in the
+    /// occupancy analyses.
     fn mem_align_write(&mut self, addr: u64, count: usize);
+    /// Accounts `count` aligned 8-byte reads from `addr` on in the cost model only. Pairs with
+    /// [`Self::mem_proof_read`] when an operation's cost model does not issue the same memory
+    /// reads as its proof, so each side sees its own stream.
+    fn mem_cost_read(&mut self, addr: u64, count: usize);
+    /// Reports `count` aligned 8-byte reads from `addr` on to the occupancy analyses only: reads
+    /// exactly as the proof issues them, for an operation whose cost model goes through
+    /// [`Self::mem_cost_read`].
+    fn mem_proof_read(&mut self, addr: u64, count: usize);
     fn set_variable_cost(&mut self, cost: u64);
+    /// Reports the 64-bit loop of one DMA operation, the part between the unaligned head and tail:
+    /// `kind` is one of the `DMA_LOOP_*` constants, `loop_count` the number of whole 64-bit words
+    /// the loop copies, sets or compares, and `aligned` whether destination and source share the
+    /// same 8-byte offset — `memset` and `inputcpy` have no source, so they are always aligned.
+    /// Not called when the operation has no loop.
+    fn dma_loop(&mut self, kind: u8, loop_count: usize, aligned: bool);
 }
 
 /// Stats gathering function that does nothing (used as default)
@@ -413,18 +452,13 @@ define_ops! {
     (CopyB, "copyb", Internal, INTERNAL_COST, 0x01, 0, 0, opc_copyb, op_copyb, ops_none),
 
     // Binary
-    //
-    // Binary proves an opcode and its m32 variant at opcode+0x10 with the same air: `mode32` is a
-    // free witness, so from `b_op` it can always also prove `b_op + 0x10`. Every opcode assigned
-    // to Binary therefore reserves opcode+0x10 as well, even when no m32 variant exists: giving
-    // that slot to a different operation would let Binary satisfy it with the wrong semantics.
     (Minu, "minu", Binary, BINARY_COST, 0x02, 0, 0, opc_minu, op_minu, ops_none),
     (Min, "min", Binary, BINARY_COST, 0x03, 0, 0, opc_min, op_min, ops_none),
     (Maxu, "maxu", Binary, BINARY_COST, 0x04, 0, 0, opc_maxu, op_maxu, ops_none),
     (Max, "max", Binary, BINARY_COST, 0x05, 0, 0, opc_max, op_max, ops_none),
     (Ltu, "ltu", Binary, BINARY_COST, 0x06, 0, 0, opc_ltu, op_ltu, ops_none),
     (Lt, "lt", Binary, BINARY_COST, 0x07, 0, 0, opc_lt, op_lt, ops_none),
-    // Opcode 0x08 is reserved for binary
+    // Opcode 0x08 is GT: internal and reserved for binary
     (Eq, "eq", Binary, BINARY_COST, 0x09, 0, 0, opc_eq, op_eq, ops_none),
     (Add, "add", Binary, BINARY_ADD_COST, 0x0a, 0, 0, opc_add, op_add, ops_none),
     (Sub, "sub", Binary, BINARY_COST, 0x0b, 0, 0, opc_sub, op_sub, ops_none),
@@ -440,13 +474,12 @@ define_ops! {
     (MaxW, "max_w", Binary, BINARY_COST, 0x15, 0, 0, opc_max_w, op_max_w, ops_none),
     (LtuW, "ltu_w", Binary, BINARY_COST, 0x16, 0, 0, opc_ltu_w, op_ltu_w, ops_none),
     (LtW, "lt_w", Binary, BINARY_COST, 0x17, 0, 0, opc_lt_w, op_lt_w, ops_none),
-    // Opcode 0x18 is reserved for binary
+    // Opcode 0x18 is GT_W: internal and reserved for binary
     (EqW, "eq_w", Binary, BINARY_COST, 0x19, 0, 0, opc_eq_w, op_eq_w, ops_none),
     (AddW, "add_w", Binary, BINARY_COST, 0x1a, 0, 0, opc_add_w, op_add_w, ops_none),
     (SubW, "sub_w", Binary, BINARY_COST, 0x1b, 0, 0, opc_sub_w, op_sub_w, ops_none),
     (LeuW, "leu_w", Binary, BINARY_COST, 0x1c, 0, 0, opc_leu_w, op_leu_w, ops_none),
     (LeW, "le_w", Binary, BINARY_COST, 0x1d, 0, 0, opc_le_w, op_le_w, ops_none),
-    // Opcodes 0x1e,0x1f,0x20 are reserved for binary
 
     // Binary Extension
     (Sll, "sll", BinaryE, BINARY_E_COST, 0x21, 0, 0, opc_sll, op_sll, ops_none),
@@ -482,11 +515,8 @@ define_ops! {
     (SllUW, "sll_u_w", BinaryE, SLL_U_W_COST, 0x43, 0, 0, opc_sll_u_w, op_sll_u_w, ops_none),
 
     // Bit manipulation extensions (Zbb, Zba, Zbs, Zbkb) - proved by Binary
-    //
-    // These have no m32 variant, so their opcode+0x10 shadow (0x62-0x68) must stay empty; see the
-    // note on the base binary block above. Opcodes 0x50,0x51 are LT_ABS_NP,LT_ABS_PN: internal
-    // comparisons that Arith assumes and Binary proves, so they are not ZisK opcodes, but they
-    // take up this space (and reserve their own shadows 0x60,0x61) all the same.
+    // Opcode 0x50 is LT_ABS_NP: internal and reserved for binary
+    // Opcode 0x51 is LT_ABS_PN: internal and reserved for binary
     (Brev8, "brev8", Binary, BINARY_COST, 0x52, 0, 0, opc_brev8, op_brev8, ops_none),
     (Andn, "andn", Binary, BINARY_COST, 0x53, 0, 0, opc_andn, op_andn, ops_none),
     (Orn, "orn", Binary, BINARY_COST, 0x54, 0, 0, opc_orn, op_orn, ops_none),
@@ -499,11 +529,9 @@ define_ops! {
     // ZisK-only alignment predicate (no RISC-V instruction, no m32 variant): c = flag = 1 iff a or b
     // is not a multiple of 8. Guards the fast path of the 8-byte aligned routines
     (Unal8, "unal8", Binary, BINARY_COST, 0x5a, 0, 0, opc_unal8, op_unal8, ops_none),
-    // Opcodes 0x5b-0x5f are reserved for binary
-    // Opcodes 0x60-0x6a are the m32 shadows of 0x50-0x5a and must stay empty. Only 0x62-0x6a come
-    // from ops with no m32 variant: shxadd_w does not exist in RISC-V, brev8_w / andn_w / orn_w /
-    // xnor_w are not opcodes either, unal8 has no 32-bit meaning, and 0x69 shadows the LTU_DIV tag
-    // Opcodes 0x6b-0x6f are the shadows of the reserved 0x5b-0x5f
+    // Opcode 0x5b is XOR_KECCAK: the bus tag of the XORs that KeccakfProxy injects for a keccak_xor
+    // (not a ZisK opcode, see state-machines/binary/src/binary_constants.rs)
+    // Opcodes 0x5c-0x5f are reserved for binary
 
     // "Software" opcodes (0x90 - 0x9F): these are not proved by any air. They are either never
     // emitted as a single instruction (the transpiler decomposes them, and the opcode only exists
@@ -545,7 +573,15 @@ define_ops! {
     // input_size = 8: one synthesized minimal-trace header word (count + number of loaded
     // source words), followed by the loaded words themselves via data_ext_len.
     (JumpDest, "jump_dest", Evm, JUMP_DEST_COST, 0xc0, 8, 0, opc_jump_dest, op_jump_dest, ops_jump_dest),
-    // opcpdes 0xc1-0xcf are available
+    (Poseidon2KoalaBear, "poseidon2_koalabear", Poseidon2KoalaBear, POSEIDON2_KOALABEAR_COST, 0xc1, 64, 64, opc_poseidon2_koalabear, op_poseidon2_koalabear, ops_poseidon2_koalabear),
+    // Experimental, emulator only: no state machine proves it yet (see operations/dot_f8.rs).
+    // input_size = 56: the minimal-trace header (the 6-word parameter block and the result),
+    // followed by both vectors via data_ext_len.
+    (DotF8, "dot_f8", DotF8, DOT_F8_COST, 0xc3, 56, 0, opc_dot_f8, op_dot_f8, ops_dot_f8),
+    // Experimental, emulator only (see operations/dot_bf16.rs). input_size = 56: the 6-word
+    // parameter block and the result, followed by both vectors via data_ext_len.
+    (DotBf16, "dot_bf16", DotBf16, DOT_BF16_COST, 0xc4, 56, 0, opc_dot_bf16, op_dot_bf16, ops_dot_bf16),
+    // opcodes 0xc5-0xcf are available (0xc2 is keccak_xor)
 
     (DmaMemCpy, "dma_memcpy", Dma, DMA_MEMCPY_COST, 0xd0, 8, 0, opc_dma_memcpy, op_dma_memcpy, ops_dma_memcpy),
     (DmaMemCmp, "dma_memcmp", Dma, DMA_MEMCMP_COST, 0xd1, 16, 0, opc_dma_memcmp, op_dma_memcmp, ops_dma_memcmp),
@@ -568,11 +604,12 @@ define_ops! {
     (Add256, "add256", BigInt, ADD256_COST, 0xf0, 104, 32, opc_add256, op_add256, ops_add256),
     (BabyJubJubAdd, "babyjubjub_add", TwistedEdwards, TWISTED_EDWARDS_COST, 0xed, 128, 64, opc_babyjubjub_add, op_babyjubjub_add, ops_babyjubjub_add),
     (Ed25519Add, "ed25519_add", TwistedEdwards, TWISTED_EDWARDS_COST, 0xe1, 128, 64, opc_ed25519_add, op_ed25519_add, ops_ed25519_add),
-    (Keccak, "keccak", Keccak, KECCAK_COST, 0xf1, 200, 200, opc_keccak, op_keccak, ops_none),
-    (Arith256, "arith256", ArithEq, ARITH_EQ_COST, 0xf2, 136, 64, opc_arith256, op_arith256, ops_arith256),
-    (Arith256Mod, "arith256_mod", ArithEq, ARITH_EQ_COST, 0xf3, 168, 32, opc_arith256_mod, op_arith256_mod, ops_arith256_mod),
-    (Secp256k1Add, "secp256k1_add", ArithEq, ARITH_EQ_COST, 0xf4, 128, 64, opc_secp256k1_add, op_secp256k1_add, ops_secp256k1_add),
-    (Secp256k1Dbl, "secp256k1_dbl", ArithEq, ARITH_EQ_COST, 0xf5, 64, 64, opc_secp256k1_dbl, op_secp256k1_dbl, ops_secp256k1_dbl),
+    (Keccak, "keccak", Keccak, KECCAK_COST, 0xf1, KECCAKF_MT_BYTES, 200, opc_keccak, op_keccak, ops_keccak),
+    (KeccakXor, "keccak_xor", Keccak, KECCAK_XOR_COST, 0xc2, KECCAKF_XOR_MT_BYTES, 200, opc_keccak_xor, op_keccak_xor, ops_keccak_xor),
+    (Arith256, "arith256", ArithEq, ARITH_256_COST, 0xf2, 136, 64, opc_arith256, op_arith256, ops_arith256),
+    (Arith256Mod, "arith256_mod", ArithEq, ARITH_256_COST, 0xf3, 168, 32, opc_arith256_mod, op_arith256_mod, ops_arith256_mod),
+    (Secp256k1Add, "secp256k1_add", ArithEq, ARITH_SECP256K1_COST, 0xf4, 128, 64, opc_secp256k1_add, op_secp256k1_add, ops_secp256k1_add),
+    (Secp256k1Dbl, "secp256k1_dbl", ArithEq, ARITH_SECP256K1_COST, 0xf5, 64, 64, opc_secp256k1_dbl, op_secp256k1_dbl, ops_secp256k1_dbl),
     (Secp256r1Add, "secp256r1_add", ArithEq, ARITH_EQ_COST, 0xe8, 128, 64, opc_secp256r1_add, op_secp256r1_add, ops_secp256r1_add),
     (Secp256r1Dbl, "secp256r1_dbl", ArithEq, ARITH_EQ_COST, 0xe9, 64, 64, opc_secp256r1_dbl, op_secp256r1_dbl, ops_secp256r1_dbl),
     (Blake2b, "blake2b", Blake2b, BLAKE2B_COST, 0xea, 264, 128, opc_blake2b, op_blake2b, ops_blake2b),
@@ -582,11 +619,11 @@ define_ops! {
     (Fcall, "fcall", Fcall, FCALL_COST, 0xf7, 0, 0, opc_fcall, op_fcall, ops_none),
     (FcallGet, "fcall_get", Fcall, FCALL_COST, 0xf8, 0, 0, opc_fcall_get, op_fcall_get, ops_none),
     (Sha256, "sha256", Sha256, SHA256_COST, 0xf9, 96, 112, opc_sha256, op_sha256, ops_sha256),
-    (Bn254CurveAdd, "bn254_curve_add", ArithEq, ARITH_EQ_COST, 0xfa, 128, 64, opc_bn254_curve_add, op_bn254_curve_add, ops_bn254_curve_add),
-    (Bn254CurveDbl, "bn254_curve_dbl", ArithEq, ARITH_EQ_COST, 0xfb, 64, 64, opc_bn254_curve_dbl, op_bn254_curve_dbl, ops_bn254_curve_dbl),
-    (Bn254ComplexAdd, "bn254_complex_add", ArithEq, ARITH_EQ_COST, 0xfc, 128, 64, opc_bn254_complex_add, op_bn254_complex_add, ops_bn254_complex_add),
-    (Bn254ComplexSub, "bn254_complex_sub", ArithEq, ARITH_EQ_COST, 0xfd, 128, 64, opc_bn254_complex_sub, op_bn254_complex_sub, ops_bn254_complex_sub),
-    (Bn254ComplexMul, "bn254_complex_mul", ArithEq, ARITH_EQ_COST, 0xfe, 128, 64, opc_bn254_complex_mul, op_bn254_complex_mul, ops_bn254_complex_mul),
+    (Bn254CurveAdd, "bn254_curve_add", ArithEq, ARITH_BN254_COST, 0xfa, 128, 64, opc_bn254_curve_add, op_bn254_curve_add, ops_bn254_curve_add),
+    (Bn254CurveDbl, "bn254_curve_dbl", ArithEq, ARITH_BN254_COST, 0xfb, 64, 64, opc_bn254_curve_dbl, op_bn254_curve_dbl, ops_bn254_curve_dbl),
+    (Bn254ComplexAdd, "bn254_complex_add", ArithEq, ARITH_BN254_COST, 0xfc, 128, 64, opc_bn254_complex_add, op_bn254_complex_add, ops_bn254_complex_add),
+    (Bn254ComplexSub, "bn254_complex_sub", ArithEq, ARITH_BN254_COST, 0xfd, 128, 64, opc_bn254_complex_sub, op_bn254_complex_sub, ops_bn254_complex_sub),
+    (Bn254ComplexMul, "bn254_complex_mul", ArithEq, ARITH_BN254_COST, 0xfe, 128, 64, opc_bn254_complex_mul, op_bn254_complex_mul, ops_bn254_complex_mul),
     // halt reads no memory: input_size 0, so it is not a precompile and the minimal
     // trace replay of a failed execution consumes no memory reads for it
     (Halt, "halt", Internal, INTERNAL_COST, 0xff, 0, 0, opc_halt, op_halt, ops_none),
@@ -608,22 +645,12 @@ pub fn opc_keccak(ctx: &mut InstContext) {
     const WORDS: usize = 25;
     let mut data = [0u64; WORDS];
 
-    // Index this permutation must be cached under, if fcall_set_keccakf_cache_index() asked for
-    // it. It is consumed whatever the emulation mode is, so that a request always applies to the
-    // Keccak-f that follows it
-    let cache_index = ctx.keccakf_cache.take_pending_index();
-
     // Get input data from memory or from the precompiled context
     match ctx.emulation_mode {
         EmulationMode::Mem => {
             // Read data from the memory address
             for (i, d) in data.iter_mut().enumerate() {
                 *d = ctx.mem.read(address + (8 * i as u64), 8);
-            }
-
-            // Cache the input state, before it is overwritten by the permutation
-            if let Some(index) = cache_index {
-                ctx.keccakf_cache.store(&data, index);
             }
 
             // Call keccakf
@@ -646,13 +673,11 @@ pub fn opc_keccak(ctx: &mut InstContext) {
                 ctx.precompiled.input_data.push(*d);
             }
 
-            // Cache the input state, before it is overwritten by the permutation
-            if let Some(index) = cache_index {
-                ctx.keccakf_cache.store(&data, index);
-            }
-
-            // Call keccakf
-            keccakf(&mut data);
+            // Call keccakf, unless an earlier one had the same input state and its output is
+            // already known. The dedup word says which unique permutation this one is and
+            // whether it is a replica; it follows the input state in the minimal trace
+            let dedup_word = ctx.keccakf_dedup.run(&mut data, keccakf);
+            ctx.precompiled.input_data.push(dedup_word);
 
             // Write data to the memory address
             for (i, d) in data.iter().enumerate() {
@@ -666,12 +691,12 @@ pub fn opc_keccak(ctx: &mut InstContext) {
             }
         }
         EmulationMode::ConsumeMemReads => {
-            // Check input data has the expected length
-            if ctx.precompiled.input_data.len() != WORDS {
+            // Check input data has the expected length: the input state and the dedup word
+            if ctx.precompiled.input_data.len() != KECCAKF_MT_WORDS {
                 panic!(
                     "opc_keccak() found ctx.precompiled.input_data.len={} != {}",
                     ctx.precompiled.input_data.len(),
-                    WORDS
+                    KECCAKF_MT_WORDS
                 );
             }
         }
@@ -691,6 +716,88 @@ pub fn op_keccak(_a: u64, _b: u64) -> (u64, bool) {
 #[inline(always)]
 pub fn ops_keccak(ctx: &InstContext, stats: &mut dyn OpStats) {
     precompiled_stats_direct_data(ctx, stats, 25, 25);
+}
+
+/// Performs one absorb step of the Keccak sponge: XORs the 17-lane block at address b into the
+/// 25-lane state at address a, applies Keccak-f to the result and stores it back at address a.
+///
+/// The minimal trace gets the state as it was before the XOR, the block and the dedup word of
+/// the permutation, whose input is the XORed state.
+#[inline(always)]
+pub fn opc_keccak_xor(ctx: &mut InstContext) {
+    const STATE: usize = 25;
+    const WORDS: usize = STATE + KECCAKF_XOR_LANES;
+
+    for (name, address) in [("a", ctx.a), ("b", ctx.b)] {
+        if address & 0x7 != 0 {
+            panic!(
+                "opc_keccak_xor() found address {name}=0x{address:08X} not aligned to 8 bytes \
+                 at PC:0x{:08X} STEP:{}",
+                ctx.pc, ctx.step
+            );
+        }
+    }
+
+    if let EmulationMode::ConsumeMemReads = ctx.emulation_mode {
+        // Check input data has the expected length: the state, the block and the dedup word
+        if ctx.precompiled.input_data.len() != KECCAKF_XOR_MT_WORDS {
+            panic!(
+                "opc_keccak_xor() found ctx.precompiled.input_data.len={} != {}",
+                ctx.precompiled.input_data.len(),
+                KECCAKF_XOR_MT_WORDS
+            );
+        }
+    } else {
+        // Read the state (a) and the block (b)
+        let mut data = [0u64; WORDS];
+        for (i, d) in data.iter_mut().enumerate().take(STATE) {
+            *d = ctx.mem.read(ctx.a + (8 * i as u64), 8);
+        }
+        for (i, d) in data.iter_mut().skip(STATE).enumerate() {
+            *d = ctx.mem.read(ctx.b + (8 * i as u64), 8);
+        }
+
+        // XOR the block into the state: the input of the permutation
+        let mut state: [u64; STATE] = data[..STATE].try_into().unwrap();
+        for (lane, block) in state.iter_mut().zip(&data[STATE..]) {
+            *lane ^= *block;
+        }
+
+        if let EmulationMode::GenerateMemReads = ctx.emulation_mode {
+            ctx.precompiled.input_data.clear();
+            ctx.precompiled.input_data.extend_from_slice(&data);
+            ctx.precompiled.step = ctx.step;
+
+            // Call keccakf, unless an earlier one had the same input state (see opc_keccak)
+            let dedup_word = ctx.keccakf_dedup.run(&mut state, keccakf);
+            ctx.precompiled.input_data.push(dedup_word);
+
+            ctx.precompiled.output_data.clear();
+            ctx.precompiled.output_data.extend_from_slice(&state);
+        } else {
+            keccakf(&mut state);
+        }
+
+        // The new state overwrites the old one (address a)
+        for (i, d) in state.iter().enumerate() {
+            ctx.mem.write(ctx.a + (8 * i as u64), *d, 8);
+        }
+    }
+
+    ctx.c = 0;
+    ctx.flag = false;
+}
+
+/// Unimplemented.  KeccakXor can only be called from the system call context via InstContext.
+/// This is provided just for completeness.
+#[inline(always)]
+pub fn op_keccak_xor(_a: u64, _b: u64) -> (u64, bool) {
+    unimplemented!("op_keccak_xor() is not implemented");
+}
+
+#[inline(always)]
+pub fn ops_keccak_xor(ctx: &InstContext, stats: &mut dyn OpStats) {
+    precompiled_stats_ab_data(ctx, stats, 25, KECCAKF_XOR_LANES, 25);
 }
 
 /// Performs a Sha256-f hash over the 256-bit state at address a and the 512-bit input block at
@@ -734,6 +841,14 @@ pub fn ops_sha256(ctx: &InstContext, stats: &mut dyn OpStats) {
     precompiled_stats_ab_data(ctx, stats, 4, 8, 4);
 }
 
+/// The Goldilocks Poseidon AIRs only prove lanes below p: fail here rather than reduce one.
+fn goldilocks_lanes(op: &str, data: &[u64; 16]) -> [Goldilocks; 16] {
+    if let Some(lane) = data.iter().position(|&w| w >= Goldilocks::ORDER_U64) {
+        panic!("{op}() found non-canonical field element at lane {lane}");
+    }
+    data.map(Goldilocks::new)
+}
+
 /// Performs a Poseidon2 hash over a 16 elements stored in memory at the address
 /// specified by register A0, and stores the output state in the same memory address
 #[inline(always)]
@@ -757,7 +872,7 @@ pub fn opc_poseidon2(ctx: &mut InstContext) {
             }
 
             // Call poseidon2
-            let data_gl = data.map(Goldilocks::new);
+            let data_gl = goldilocks_lanes("opc_poseidon2", &data);
             let res_gl = poseidon2_hash::<Goldilocks, Poseidon2_16, 16>(&data_gl);
             for (i, d) in data.iter_mut().enumerate() {
                 *d = res_gl[i].as_canonical_u64();
@@ -781,7 +896,7 @@ pub fn opc_poseidon2(ctx: &mut InstContext) {
             }
 
             // Call poseidon2
-            let data_gl = data.map(Goldilocks::new);
+            let data_gl = goldilocks_lanes("opc_poseidon2", &data);
             let res_gl = poseidon2_hash::<Goldilocks, Poseidon2_16, 16>(&data_gl);
             for (i, d) in data.iter_mut().enumerate() {
                 *d = res_gl[i].as_canonical_u64();
@@ -826,6 +941,73 @@ pub fn ops_poseidon2(ctx: &InstContext, stats: &mut dyn OpStats) {
     precompiled_stats_direct_data(ctx, stats, 16, 16);
 }
 
+/// Poseidon2 over a 31-bit field (see `Poseidon2Params`): permutes the `W / 2` u64 words at the
+/// address in b in place, two lanes per word in the instance's memory form (`io_scale * x`). A lane
+/// that is not below P is not a valid input: the execution fails.
+#[inline(always)]
+fn opc_poseidon2_non_native<const W: usize>(
+    ctx: &mut InstContext,
+    params: &Poseidon2Params<W>,
+    name: &str,
+) {
+    let address = ctx.b;
+    if address & 0x7 != 0 {
+        panic!("opc_{name}() found address not aligned to 8 bytes");
+    }
+    let words = W / 2;
+
+    if ctx.emulation_mode == EmulationMode::ConsumeMemReads {
+        if ctx.precompiled.input_data.len() != words {
+            panic!(
+                "opc_{name}() found ctx.precompiled.input_data.len={} != {words}",
+                ctx.precompiled.input_data.len()
+            );
+        }
+    } else {
+        let mut buffer = [0u64; W];
+        let data = &mut buffer[..words];
+        for (i, d) in data.iter_mut().enumerate() {
+            *d = ctx.mem.read(address + (8 * i as u64), 8);
+        }
+        let generate = ctx.emulation_mode == EmulationMode::GenerateMemReads;
+        if generate {
+            ctx.precompiled.input_data.clear();
+            ctx.precompiled.input_data.extend_from_slice(data);
+        }
+        if let Err(lane) = params.permute_words(data) {
+            panic!("opc_{name}() found non-canonical field element at lane {lane}");
+        }
+        for (i, d) in data.iter().enumerate() {
+            ctx.mem.write(address + (8 * i as u64), *d, 8);
+        }
+        if generate {
+            ctx.precompiled.output_data.clear();
+            ctx.precompiled.output_data.extend_from_slice(data);
+        }
+    }
+
+    ctx.c = 0;
+    ctx.flag = false;
+}
+
+/// Poseidon2 over KoalaBear, width 16 (`POSEIDON2_KOALABEAR`).
+#[inline(always)]
+pub fn opc_poseidon2_koalabear(ctx: &mut InstContext) {
+    opc_poseidon2_non_native(ctx, &POSEIDON2_KOALABEAR, "poseidon2_koalabear");
+}
+
+/// Unimplemented. Poseidon2 KoalaBear can only be called from the system call context via
+/// InstContext. This is provided just for completeness.
+#[inline(always)]
+pub fn op_poseidon2_koalabear(_a: u64, _b: u64) -> (u64, bool) {
+    unimplemented!("op_poseidon2_koalabear() is not implemented");
+}
+
+#[inline(always)]
+pub fn ops_poseidon2_koalabear(ctx: &InstContext, stats: &mut dyn OpStats) {
+    precompiled_stats_direct_data(ctx, stats, 8, 8);
+}
+
 /// Performs a Poseidon1 hash over a 16 elements stored in memory at the address
 /// specified by register A0, and stores the output state in the same memory address
 #[inline(always)]
@@ -849,7 +1031,7 @@ pub fn opc_poseidon1(ctx: &mut InstContext) {
             }
 
             // Call poseidon1
-            let data_gl = data.map(Goldilocks::new);
+            let data_gl = goldilocks_lanes("opc_poseidon1", &data);
             let res_gl = poseidon1_hash::<Goldilocks, Poseidon1_16, 16>(&data_gl);
             for (i, d) in data.iter_mut().enumerate() {
                 *d = res_gl[i].as_canonical_u64();
@@ -873,7 +1055,7 @@ pub fn opc_poseidon1(ctx: &mut InstContext) {
             }
 
             // Call poseidon1
-            let data_gl = data.map(Goldilocks::new);
+            let data_gl = goldilocks_lanes("opc_poseidon1", &data);
             let res_gl = poseidon1_hash::<Goldilocks, Poseidon1_16, 16>(&data_gl);
             for (i, d) in data.iter_mut().enumerate() {
                 *d = res_gl[i].as_canonical_u64();
@@ -918,16 +1100,58 @@ pub fn ops_poseidon1(ctx: &InstContext, stats: &mut dyn OpStats) {
     precompiled_stats_direct_data(ctx, stats, 16, 16);
 }
 
+/// Whether Blake2br can prove a blake2b round's static argument: no gap unless it reads its state
+/// from a chain, and then a gap in [1, 255] (the trace's `gap` is a byte).
+pub fn blake2b_gap_is_provable(index: u64) -> bool {
+    let gap = index >> BLAKE2B_GAP_SHIFT;
+    if index & BLAKE2B_RD_CHAIN != 0 {
+        (1..=u8::MAX as u64).contains(&gap)
+    } else {
+        gap == 0
+    }
+}
+
 #[inline(always)]
 pub fn opc_blake2b(ctx: &mut InstContext) {
     const WORDS: usize = 1 + 2 * 16; // index (static argument), state[16] (at a), input[16] (at b)
     let mut data = [0u64; WORDS];
 
-    // The round index travels as the static argument of the instruction
+    // The round index and chain mode travel as the static argument of the instruction
     let index = ctx.extended_arg as u64;
-    precompiled_load_abx_data(ctx, &[index], 16, 16, &mut data, "blake2b");
+    let rd_chain = index & BLAKE2B_RD_CHAIN != 0;
+    let wr_chain = index & BLAKE2B_WR_CHAIN != 0;
+    let replay = ctx.emulation_mode == EmulationMode::ConsumeMemReads;
+    let gap = index >> BLAKE2B_GAP_SHIFT;
+    assert!(
+        blake2b_gap_is_provable(index),
+        "[blake2b] gap {gap} not provable (rd_chain: {rd_chain}) at PC:0x{:08X} STEP:{}",
+        ctx.pc,
+        ctx.step
+    );
+    if rd_chain && !replay && ctx.step.wrapping_sub(gap) != ctx.blake2b_step {
+        panic!(
+            "[blake2b] chained round without a blake2b round {gap} steps back at PC:0x{:08X} STEP:{}",
+            ctx.pc,
+            ctx.step
+        );
+    }
+    ctx.blake2b_step = ctx.step;
 
-    if ctx.emulation_mode != EmulationMode::ConsumeMemReads {
+    // A chained round logs its input only if the chunk does not have it yet (see min_trace_words)
+    let cached = rd_chain && ctx.blake2b_chain_cached;
+    if cached && replay {
+        data[0] = index;
+        data[1..].copy_from_slice(&ctx.blake2b_chain);
+        ctx.precompiled.input_data.clear();
+        ctx.precompiled.input_data.extend_from_slice(&data);
+    } else {
+        precompiled_load_abx_data(ctx, &[index], 16, 16, &mut data, "blake2b");
+        if cached {
+            ctx.precompiled.input_data.clear();
+        }
+    }
+
+    if !replay || wr_chain {
         // Get the state and input slices (data[0] is the index)
         let (_, rest) = data.split_at_mut(1);
         let (state_slice, input_slice) = rest.split_at_mut(16);
@@ -937,9 +1161,17 @@ pub fn opc_blake2b(ctx: &mut InstContext) {
         // Compute the blake2br output with the fastest implementation available
         blake2br(index, state, input);
 
+        if wr_chain {
+            ctx.blake2b_chain[..16].copy_from_slice(state);
+            ctx.blake2b_chain[16..].copy_from_slice(input);
+            ctx.blake2b_chain_cached = true;
+        }
+
         // the new state overwrites the old one (address a)
-        for (i, d) in state.iter().enumerate() {
-            ctx.mem.write(ctx.a + (8 * i as u64), *d, 8);
+        if !replay {
+            for (i, d) in state.iter().enumerate() {
+                ctx.mem.write(ctx.a + (8 * i as u64), *d, 8);
+            }
         }
     }
 
@@ -1041,8 +1273,10 @@ pub fn ops_blake2s(ctx: &InstContext, stats: &mut dyn OpStats) {
 #[inline(always)]
 pub fn ops_blake2b(ctx: &InstContext, stats: &mut dyn OpStats) {
     // State (at a) is read and written back (16 words), input (at b) is read only (16 words); the
-    // round index is a static argument and touches no memory.
-    precompiled_stats_ab_data(ctx, stats, 16, 16, 16);
+    // round index is a static argument and touches no memory, nor does a chained state.
+    let rd = if ctx.extended_arg as u64 & BLAKE2B_RD_CHAIN != 0 { 0 } else { 16 };
+    let wr = if ctx.extended_arg as u64 & BLAKE2B_WR_CHAIN != 0 { 0 } else { 16 };
+    precompiled_stats_ab_data(ctx, stats, rd, rd, wr);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2202,7 +2436,7 @@ pub fn opc_fcall(ctx: &mut InstContext) {
                 required_address, INPUT_ADDR
             );
         }
-        if required_address >= INPUT_ADDR + MAX_INPUT_SIZE - 1 {
+        if required_address > INPUT_ADDR + MAX_INPUT_SIZE - 1 {
             panic!(
                 "opc_fcall() FCALL_INPUT_READY_ID called with required_address {:#x} > {:#x}",
                 required_address,
@@ -2220,29 +2454,6 @@ pub fn opc_fcall(ctx: &mut InstContext) {
             );
         }
         0
-    } else if function_id == FCALL_SET_KECCAKF_CACHE_INDEX_ID as u64 {
-        if ctx.fcall.parameters_size != 1 {
-            panic!(
-                "opc_fcall() FCALL_SET_KECCAKF_CACHE_INDEX_ID called with parameters_size={} != 1",
-                ctx.fcall.parameters_size
-            );
-        }
-
-        // The next keccak instruction will cache its input state under this index
-        ctx.keccakf_cache.set_pending_index(ctx.fcall.parameters[0]);
-        0
-    } else if function_id == FCALL_GET_KECCAKF_CACHE_INDEX_ID as u64 {
-        if ctx.fcall.parameters_size != KECCAKF_STATE_WORDS as u64 {
-            panic!(
-                "opc_fcall() FCALL_GET_KECCAKF_CACHE_INDEX_ID called with parameters_size={} != {}",
-                ctx.fcall.parameters_size, KECCAKF_STATE_WORDS
-            );
-        }
-
-        // Returns the index the state was cached under, or KECCAKF_CACHE_INDEX_NOT_FOUND
-        let index = ctx.keccakf_cache.get(&ctx.fcall.parameters[..KECCAKF_STATE_WORDS]);
-        ctx.fcall.result[0] = index;
-        1
     } else if function_id == FCALL_RANDOM_SEED_ID as u64 {
         if ctx.fcall.parameters_size != 0 {
             panic!(
@@ -2337,4 +2548,21 @@ pub fn opc_halt(ctx: &mut InstContext) {
     ctx.error_code = ctx.a;
     ctx.c = 0;
     ctx.flag = false;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blake2b_gap_is_provable_only_on_a_chain_read_and_in_a_byte() {
+        let gap = |g: u64| g << BLAKE2B_GAP_SHIFT;
+        assert!(blake2b_gap_is_provable(3));
+        assert!(blake2b_gap_is_provable(3 | BLAKE2B_WR_CHAIN));
+        assert!(!blake2b_gap_is_provable(3 | gap(1)));
+        assert!(!blake2b_gap_is_provable(BLAKE2B_RD_CHAIN));
+        assert!(blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(1)));
+        assert!(blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(255)));
+        assert!(!blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(256)));
+    }
 }

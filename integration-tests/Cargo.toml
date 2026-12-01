@@ -3,9 +3,9 @@ name = "integration-tests"
 description = "End-to-end integration tests for the ZisK zkVM"
 version = { workspace = true }
 edition = { workspace = true }
+rust-version = { workspace = true }
 license = { workspace = true }
 keywords = { workspace = true }
-homepage = { workspace = true }
 repository = { workspace = true }
 documentation = { workspace = true }
 categories = { workspace = true }
@@ -23,8 +23,11 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 zisk-sdk = { workspace = true }
+zisk-prover-backend = { workspace = true }
+zisk-common = { workspace = true }
 rayon = { workspace = true }
 zisk-test-artifacts = { workspace = true }
 serial_test = { workspace = true }
 anyhow = { workspace = true }
 tokio = { workspace = true }
+wat = { workspace = true }

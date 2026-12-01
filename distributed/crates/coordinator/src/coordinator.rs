@@ -33,6 +33,7 @@
 pub(crate) mod aggregate;
 pub(crate) mod contributions;
 pub(crate) mod prove;
+mod telemetry;
 pub(crate) mod worker_handlers;
 pub(crate) mod wrap;
 
@@ -50,7 +51,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs,
     sync::{atomic::AtomicU64, Arc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::sync::{broadcast, RwLock};
 use tracing::{debug, error, info, warn};
@@ -58,7 +59,8 @@ use zisk_cluster_common::{
     AggregationProgramSpecDto, ComputeCapacity, CoordinatorMessageDto, DataId, HintsModeDto,
     InputsModeDto, Job, JobExecutionMode, JobId, JobPhase, JobResultData, JobState,
     LaunchProofRequestDto, LaunchProofResponseDto, PhaseTimings, ProofKind,
-    SetupAggregationProgramDto, SetupProgramDto, StatsCostPerType, WorkerId, WorkerState,
+    SetupAggregationProgramDto, SetupProgramDto, SnarkProtocol, StatsCostPerType, WorkerId,
+    WorkerState,
 };
 use zisk_common::{AirInstanceCount, RandomSeed, SetupKey, ZiskExecutorTime, ZiskPaths};
 
@@ -141,9 +143,16 @@ pub struct Coordinator {
     /// A mutex, not an atomic: adopting a value reads the pool first.
     agg_arity: tokio::sync::Mutex<u64>,
 
-    /// Held from the arity check until the worker is in the pool, so two first registrations
-    /// cannot both see an empty fleet and adopt different arities. Taken only by the
-    /// registration handlers, so it never nests inside a job lock.
+    /// Protocol of the final SNARK the workers' SNARK proving key is set up for, `Some(None)` when
+    /// they have none, `None` until the first one reports. Kept like `agg_arity`.
+    snark_protocol: tokio::sync::Mutex<Option<Option<SnarkProtocol>>>,
+
+    /// Held from the arity and SNARK checks until the worker is in the pool, so two first
+    /// registrations cannot both see an empty fleet and adopt different values. A disconnect holds
+    /// it from its first look at the worker until it has pruned the setups the worker owed, so a
+    /// reconnection of that worker has neither its job failed nor its setups pruned on the old
+    /// connection's account. Taken only by the registration handlers and by those disconnects,
+    /// before any job lock, so it never nests inside one.
     registration: tokio::sync::Mutex<()>,
 
     /// Number of registrations accumulated.
@@ -189,6 +198,11 @@ pub struct Coordinator {
     /// timestamp the worker was parked, used by the stuck-recovery sweep
     /// to evict workers that never confirm.
     pending_recovery: RwLock<HashMap<WorkerId, DateTime<Utc>>>,
+    /// When each program's setup was last sent to each worker, until the worker acks it: for
+    /// the setup's duration.
+    setups_sent: RwLock<HashMap<(WorkerId, String), Instant>>,
+    /// The last telemetry each worker reported, bounded, and when it arrived.
+    worker_telemetry: RwLock<HashMap<WorkerId, (Instant, zisk_cluster_common::WorkerTelemetryDto)>>,
 }
 
 /// Bookkeeping captured by `Coordinator::terminate_job` and consumed by
@@ -196,6 +210,18 @@ pub struct Coordinator {
 struct TerminationOutcome {
     worker_ids: Vec<WorkerId>,
     phase1_start: Option<DateTime<Utc>>,
+    /// Seconds from the job's first phase to its termination, if any phase started.
+    duration: Option<f64>,
+    /// Steps the job had executed, if its execution finished before it ended.
+    executed_steps: Option<u64>,
+}
+
+/// A worker's SNARK proving key, in a message: of `protocol`, or none.
+fn snark_key(protocol: Option<SnarkProtocol>) -> String {
+    match protocol {
+        Some(protocol) => format!("a {} SNARK proving key", protocol.name()),
+        None => "no SNARK proving key".to_string(),
+    }
 }
 
 /// Structural equality on `AggregationProgramSpecDto`. The DTO has no `PartialEq` derive.
@@ -272,6 +298,15 @@ fn cost_per_type_from_job(job: &Job) -> StatsCostPerType {
         .unwrap_or_default()
 }
 
+/// Heartbeat age past which a worker counts as hung: `heartbeat_interval_seconds ×
+/// heartbeat_max_missed`.
+fn stale_heartbeat_threshold(config: &Config) -> chrono::Duration {
+    chrono::Duration::seconds(
+        (config.coordinator.heartbeat_interval_seconds
+            * config.coordinator.heartbeat_max_missed as u64) as i64,
+    )
+}
+
 impl Coordinator {
     /// Creates a new coordinator service instance with the provided configuration.
     ///
@@ -280,13 +315,16 @@ impl Coordinator {
     /// * `config` - Configuration settings
     pub fn new(config: Config) -> Self {
         let start_time_utc = Utc::now();
+        crate::metrics::record_coordinator_started();
+        let workers_pool = WorkersPool::new().with_stale_after(stale_heartbeat_threshold(&config));
 
         Self {
             config,
             start_time_utc,
-            workers_pool: Arc::new(WorkersPool::new()),
+            workers_pool: Arc::new(workers_pool),
             jobs: RwLock::new(HashMap::new()),
             agg_arity: tokio::sync::Mutex::new(0),
+            snark_protocol: tokio::sync::Mutex::new(None),
             registration: tokio::sync::Mutex::new(()),
             registrations: AtomicU64::new(0),
             reconnections: AtomicU64::new(0),
@@ -298,6 +336,8 @@ impl Coordinator {
             active_recurser_setups: RwLock::new(HashSet::new()),
             grpc_hints_senders: Arc::new(RwLock::new(HashMap::new())),
             pending_recovery: RwLock::new(HashMap::new()),
+            setups_sent: RwLock::new(HashMap::new()),
+            worker_telemetry: RwLock::new(HashMap::new()),
         }
     }
 
@@ -385,11 +425,18 @@ impl Coordinator {
         };
 
         self.fire_job_event(job_id, CoordinatorJobEvent::Cancelled).await;
-        crate::metrics::record_job_terminal(
-            crate::metrics::OUTCOME_CANCELLED,
-            &outcome.worker_ids,
-            outcome.phase1_start,
-        );
+        crate::metrics::record_job_terminal(crate::metrics::JobOutcome {
+            job_id,
+            outcome: crate::metrics::OUTCOME_CANCELLED,
+            reason: None,
+            workers: &outcome.worker_ids,
+            contributions_started: outcome.phase1_start,
+            duration: outcome.duration,
+            phases: None,
+            steps: outcome.executed_steps,
+            instances: None,
+            costs: None,
+        });
         info!("Cancelled job {}", job_id);
 
         Ok(true)
@@ -422,13 +469,18 @@ impl Coordinator {
             jobs_map.get(job_id).cloned().ok_or(CoordinatorError::NotFoundOrInaccessible)?;
         drop(jobs_map);
 
-        let (worker_ids, phase1_start) = {
+        let (worker_ids, phase1_start, duration, executed_steps) = {
             let mut job = job_entry.write().await;
             if job.state().is_resolved() {
                 return Ok(None);
             }
             job.change_state(terminal_state);
-            let outcome = (job.workers.clone(), job.phase_start_time(&JobPhase::Contributions));
+            let outcome = (
+                job.workers.clone(),
+                job.phase_start_time(&JobPhase::Contributions),
+                job.duration_ms.map(|ms| ms as f64 / 1000.0),
+                job.executed_steps,
+            );
             // Free the proof payloads now. A failed phase-3 job otherwise pins every
             // retained aggregation set for the whole lifetime of the map entry.
             job.cleanup();
@@ -445,7 +497,7 @@ impl Coordinator {
         }
         self.cancel_job_workers(&worker_ids, job_id, cancel_reason).await;
 
-        Ok(Some(TerminationOutcome { worker_ids, phase1_start }))
+        Ok(Some(TerminationOutcome { worker_ids, phase1_start, duration, executed_steps }))
     }
 
     /// Content-addresses ELF bytes with blake3, writes to cache if absent, returns `hash_id`.
@@ -463,7 +515,7 @@ impl Coordinator {
             }
             fs::write(&path, &elf_bytes)
                 .map_err(|e| CoordinatorError::Internal(format!("write ELF cache: {e}")))?;
-            metrics::gauge!("coordinator_registered_programs_total").increment(1.0);
+            crate::metrics::record_program_registered(&hash_id, elf_bytes.len());
         }
 
         Ok(hash_id)
@@ -555,6 +607,7 @@ impl Coordinator {
                 with_hints,
                 emulator_only,
             });
+            self.note_setup_sent(worker_id, hash_id).await;
             if let Err(e) = self.workers_pool.send_message(worker_id, msg).await {
                 warn!("[Setup] Failed to send SetupProgram to worker {}: {}", worker_id, e);
                 self.setup_pending.write().await.entry(job_id.clone()).and_modify(|s| {
@@ -699,6 +752,7 @@ impl Coordinator {
     /// Sends a `RunAggregateProofs` task to a single idle worker. Mirrors
     /// `launch_wrap`: the job lives in `self.jobs` so worker-disconnect machinery
     /// fails it automatically if the worker dies mid-prove.
+    #[allow(clippy::too_many_arguments)]
     pub async fn launch_aggregate_proofs(
         &self,
         recurser_id: String,
@@ -707,7 +761,9 @@ impl Coordinator {
         free_inputs_a: Vec<u64>,
         free_inputs_b: Vec<u64>,
         root_c_recurser_agg: Option<[u64; 4]>,
+        metadata: Option<std::collections::BTreeMap<String, String>>,
     ) -> CoordinatorResult<LaunchProofResponseDto> {
+        let metadata = self.admit_job_metadata(metadata)?;
         if !self.aggregation_program_specs.read().await.contains_key(&recurser_id) {
             return Err(CoordinatorError::InvalidRequest(format!(
                 "recurser_id '{recurser_id}' is not registered; call register + setup first"
@@ -733,7 +789,7 @@ impl Coordinator {
             vec![worker_id.clone()],
             Vec::<Vec<u32>>::new(),
             JobExecutionMode::Standard,
-            None,
+            metadata,
             false,
             ProofKind::VadcopFinal,
         );
@@ -864,6 +920,7 @@ impl Coordinator {
                 with_hints: key.with_hints,
                 emulator_only: key.emulator_only,
             });
+            self.note_setup_sent(&worker_id, &key.hash_id).await;
             if let Err(e) = self.workers_pool.send_message(&worker_id, msg).await {
                 // Unreachable: drop from pending + disconnect so it can't hang the
                 // entry (same failed-send handling as `setup_program`).
@@ -961,6 +1018,15 @@ impl Coordinator {
         request: LaunchProofRequestDto,
     ) -> CoordinatorResult<LaunchProofResponseDto> {
         let seed = self.resolve_random_seed(request.random_seed)?;
+        let metadata = self.admit_job_metadata(request.metadata.clone())?;
+        // A worker holds only the programs set up on it: sent any other, it fails the task.
+        if !self.is_set_up(&request.hash_id).await {
+            return Err(CoordinatorError::ProgramNotSetup(request.hash_id.clone()));
+        }
+        // The worker that aggregates wraps the SNARK, so one the workers cannot prove fails here.
+        if request.proof_type == ProofKind::Snark {
+            self.ensure_snark_available(request.snark_protocol).await?;
+        }
         let (requested, minimum) = self.resolve_capacity(&request).await?;
 
         // Generate job_id up-front so we can atomically reserve workers
@@ -982,7 +1048,7 @@ impl Coordinator {
                 request.inputs_mode,
                 request.hints_mode,
                 request.simulated_node,
-                request.metadata.clone(),
+                metadata,
                 request.execution_only,
                 request.proof_type,
             )
@@ -1035,9 +1101,21 @@ impl Coordinator {
         // timeout will call `record_job_terminal` (which decrements). Without
         // the matching increment here, the gauge would underflow on the
         // dispatch-failure path.
-        crate::metrics::record_job_started();
-
         let job = job_arc.read().await;
+        crate::metrics::record_job_started(
+            &job_id,
+            crate::metrics::job_kind(job.execution_only),
+            job.workers.len(),
+        );
+        crate::metrics::record_job_phase(
+            &job_id,
+            if job.execution_only {
+                crate::metrics::PHASE_EXECUTION
+            } else {
+                crate::metrics::PHASE_CONTRIBUTIONS
+            },
+        );
+
         if let Err(e) = self.dispatch_contributions_messages(&job, &active_workers).await {
             drop(job);
             // Dispatch flaked (e.g. a worker's channel broke). The job is
@@ -1054,6 +1132,12 @@ impl Coordinator {
         info!("[Phase1] Started with {} workers for {}", active_workers.len(), job_id);
 
         Ok(LaunchProofResponseDto { job_id })
+    }
+
+    /// Whether `hash_id` is set up on the workers, in any mode: what a worker checks before it
+    /// runs one of its tasks.
+    async fn is_set_up(&self, hash_id: &str) -> bool {
+        self.active_setups.read().await.keys().any(|key| key.hash_id == hash_id)
     }
 
     /// Resolve the compute capacity for an incoming job request.
@@ -1198,10 +1282,16 @@ impl Coordinator {
         let job_state = job.state.clone();
         let executed_steps = job.executed_steps;
         let seed = job.random_seed;
-        let proof_data = job
-            .proof
-            .as_ref()
-            .and_then(|p| bincode::serde::encode_to_vec(p, bincode::config::standard()).ok());
+        // The bytes guests verify: `Proof::to_bytes` without the seed trailer, as the seed is
+        // its own field. Every completion path checks the proof is saveable first, so this
+        // only fails on a proof that path did not see.
+        let proof_data =
+            job.proof.as_ref().map(|p| p.to_bytes_without_seed_trailer()).transpose().map_err(
+                |e| {
+                    warn!("Proof of job {job_id} could not be encoded for its webhook: {e}");
+                    format!("The proof could not be encoded: {e}")
+                },
+            );
 
         tokio::spawn(async move {
             const MAX_RETRIES: usize = 10;
@@ -1211,26 +1301,40 @@ impl Coordinator {
             let mut attempt = 0;
 
             while attempt < MAX_RETRIES {
-                let result = if job_state == JobState::Failed {
-                    hooks::send_failure_webhook(
-                        webhook_url.clone(),
-                        job_id.clone(),
-                        duration_ms,
-                        "JOB_FAILED".to_string(),
-                        "The job has failed during execution.".to_string(),
-                        seed,
-                    )
-                    .await
-                } else {
-                    hooks::send_completion_webhook(
-                        webhook_url.clone(),
-                        job_id.clone(),
-                        duration_ms,
-                        executed_steps,
-                        proof_data.clone(),
-                        seed,
-                    )
-                    .await
+                let result = match (&job_state, &proof_data) {
+                    (JobState::Failed, _) => {
+                        hooks::send_failure_webhook(
+                            webhook_url.clone(),
+                            job_id.clone(),
+                            duration_ms,
+                            "JOB_FAILED".to_string(),
+                            "The job has failed during execution.".to_string(),
+                            seed,
+                        )
+                        .await
+                    }
+                    (_, Err(message)) => {
+                        hooks::send_failure_webhook(
+                            webhook_url.clone(),
+                            job_id.clone(),
+                            duration_ms,
+                            "PROOF_ENCODING_FAILED".to_string(),
+                            message.clone(),
+                            seed,
+                        )
+                        .await
+                    }
+                    (_, Ok(proof_data)) => {
+                        hooks::send_completion_webhook(
+                            webhook_url.clone(),
+                            job_id.clone(),
+                            duration_ms,
+                            executed_steps,
+                            proof_data.clone(),
+                            seed,
+                        )
+                        .await
+                    }
                 };
 
                 match result {
@@ -1279,6 +1383,20 @@ impl Coordinator {
                 Ok(seed)
             }
             None => RandomSeed::random().map_err(|e| CoordinatorError::Internal(e.to_string())),
+        }
+    }
+
+    /// The job's caller metadata, an empty map read as none. Metadata is rejected
+    /// (`JobMetadataNotAllowed`) unless `allow_job_metadata` is set.
+    fn admit_job_metadata(
+        &self,
+        metadata: Option<std::collections::BTreeMap<String, String>>,
+    ) -> CoordinatorResult<Option<std::collections::BTreeMap<String, String>>> {
+        match metadata.filter(|m| !m.is_empty()) {
+            Some(_) if !self.config.coordinator.allow_job_metadata => {
+                Err(CoordinatorError::JobMetadataNotAllowed)
+            }
+            metadata => Ok(metadata),
         }
     }
 
@@ -1427,11 +1545,18 @@ impl Coordinator {
         };
 
         self.fire_job_event(job_id, CoordinatorJobEvent::Failed(reason.to_string())).await;
-        crate::metrics::record_job_terminal(
-            crate::metrics::OUTCOME_FAILURE,
-            &outcome.worker_ids,
-            outcome.phase1_start,
-        );
+        crate::metrics::record_job_terminal(crate::metrics::JobOutcome {
+            job_id,
+            outcome: crate::metrics::OUTCOME_FAILURE,
+            reason: Some(reason),
+            workers: &outcome.worker_ids,
+            contributions_started: outcome.phase1_start,
+            duration: outcome.duration,
+            phases: None,
+            steps: outcome.executed_steps,
+            instances: None,
+            costs: None,
+        });
         error!("Failed job {} (reason: {})", job_id, reason);
 
         // Only fails when the job is already gone from `self.jobs`, in which
@@ -1458,10 +1583,14 @@ impl Coordinator {
             )));
         }
 
-        // An empty pool (the fleet cycled, maybe re-keyed) adopts the first value reported.
+        // With no worker connected (the fleet cycled, maybe re-keyed) the first value reported
+        // is adopted. Disconnected entries do not count, the worker's own old one included: a
+        // worker restarted with another key would otherwise wait for the stale-disconnected
+        // sweep. Its own entry still live does count: the pool may yet refuse to replace it (a
+        // computing one), and the cluster's value must not change for a refused registration.
         let mut current = self.agg_arity.lock().await;
-        let pool_empty = self.workers_pool.num_workers().await == 0;
-        if *current == 0 || pool_empty {
+        let alone = !self.workers_pool.has_live_worker().await;
+        if *current == 0 || alone {
             *current = arity as u64;
             return Ok(());
         }
@@ -1474,6 +1603,53 @@ impl Coordinator {
              workers must share a proving key",
             *current
         )))
+    }
+
+    /// Record the protocol of the final SNARK a worker's SNARK proving key is set up for (`None`:
+    /// it has none); one that disagrees with the cluster is rejected, since any worker may wrap a
+    /// job's SNARK. Callers hold `registration` until the worker is registered.
+    pub(crate) async fn observe_snark_protocol(
+        &self,
+        worker_id: &WorkerId,
+        protocol: Option<SnarkProtocol>,
+    ) -> CoordinatorResult<()> {
+        // With no worker connected the first value reported is adopted, as for the arity.
+        let mut current = self.snark_protocol.lock().await;
+        let alone = !self.workers_pool.has_live_worker().await;
+        let Some(cluster) = current.filter(|_| !alone) else {
+            *current = Some(protocol);
+            return Ok(());
+        };
+        if cluster == protocol {
+            return Ok(());
+        }
+
+        Err(CoordinatorError::InvalidRequest(format!(
+            "Worker {worker_id} has {} but the cluster's workers have {}; workers must share a \
+             SNARK proving key",
+            snark_key(protocol),
+            snark_key(cluster)
+        )))
+    }
+
+    /// Refuses a final SNARK job the workers cannot prove: they have no SNARK proving key, or one
+    /// of another protocol than `asked` (`None`: any). Until a worker registers there is no
+    /// protocol to check, and no worker to run the job either.
+    async fn ensure_snark_available(&self, asked: Option<SnarkProtocol>) -> CoordinatorResult<()> {
+        match (*self.snark_protocol.lock().await, asked) {
+            (Some(None), _) => Err(CoordinatorError::SnarkUnavailable(
+                "the workers have no SNARK proving key".to_string(),
+            )),
+            (Some(Some(cluster)), Some(asked)) if cluster != asked => {
+                Err(CoordinatorError::SnarkUnavailable(format!(
+                    "a {} final SNARK was asked for, but the workers' SNARK proving key is set \
+                     up for {}",
+                    asked.name(),
+                    cluster.name()
+                )))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Aggregation arity for scheduling. Registration rejects a worker that does
@@ -1629,7 +1805,7 @@ impl Coordinator {
                     JobPhase::Recurse if job.phase_start_time(phase).is_none() => &JobPhase::Prove,
                     _ => phase,
                 };
-                let timeout_secs = self.phase_timeout_secs(phase);
+                let timeout_secs = self.phase_timeout_secs(phase, job.execution_only);
                 if timeout_secs == 0 {
                     continue;
                 }
@@ -1658,10 +1834,15 @@ impl Coordinator {
         }
     }
 
-    /// Returns the configured timeout in seconds for a given phase.
-    fn phase_timeout_secs(&self, phase: &JobPhase) -> u64 {
+    /// Returns the configured timeout in seconds for a given phase. An
+    /// execution-only job runs in `Running(Contributions)` (`JobPhase::Execution`
+    /// is only a timing key), so its timeout is told apart by `execution_only`.
+    fn phase_timeout_secs(&self, phase: &JobPhase, execution_only: bool) -> u64 {
         match phase {
             JobPhase::Execution => self.config.coordinator.execution_timeout_seconds,
+            JobPhase::Contributions if execution_only => {
+                self.config.coordinator.execution_timeout_seconds
+            }
             JobPhase::Contributions
             | JobPhase::ContributionsInputsStream
             | JobPhase::ContributionsHintsStream => self.config.coordinator.phase1_timeout_seconds,
@@ -1670,12 +1851,11 @@ impl Coordinator {
         }
     }
 
-    /// Checks for computing workers with stale heartbeats and fails their jobs.
+    /// Fails the job of every computing worker with a stale heartbeat, then
+    /// disconnects every worker with a stale heartbeat, so a frozen `Ready`
+    /// worker is not given the next job.
     pub async fn check_stale_heartbeats(&self) {
-        let threshold = chrono::Duration::seconds(
-            (self.config.coordinator.heartbeat_interval_seconds
-                * self.config.coordinator.heartbeat_max_missed as u64) as i64,
-        );
+        let threshold = stale_heartbeat_threshold(&self.config);
         let stale = self.workers_pool.get_stale_computing_workers(threshold).await;
 
         let mut handled_jobs = std::collections::HashSet::new();
@@ -1690,6 +1870,11 @@ impl Coordinator {
             if let Err(e) = self.fail_job(job_id, &reason).await {
                 error!("Failed to abort job {} due to stale heartbeat: {}", job_id, e);
             }
+        }
+
+        // Failing the job parked its stale workers, so they are disconnected here too.
+        for worker_id in self.disconnect_stale_workers(threshold).await {
+            warn!("[Monitor] Worker {} missed heartbeats; disconnected", worker_id);
         }
     }
 
@@ -1744,6 +1929,7 @@ impl Coordinator {
                         "[Recovery] Worker {} stuck in pending_recovery > {}s; unregistering",
                         wid, threshold_secs
                     );
+                    crate::metrics::record_worker_recovery_expired(&wid, threshold_secs as f64);
                     if let Err(e) = self.unregister_worker(&wid).await {
                         warn!("Failed to unregister stuck-recovery worker {}: {}", wid, e);
                     }
@@ -1852,7 +2038,24 @@ mod tests {
         ComputeCapacity, HintsModeDto, InputsModeDto, Job, JobExecutionMode, JobPhase, JobState,
         PhaseTimings, WorkerState,
     };
-    use zisk_common::Proof;
+    use zisk_common::{
+        HashMode, ProgramVK, Proof, ProofBody, VadcopKind, PROGRAM_VK_LEN, ZISK_PUBLICS,
+    };
+
+    /// A final proof the coordinator accepts: its `program_vk` is the one its publics commit to.
+    fn saveable_proof() -> Proof {
+        let publics_full = vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS];
+        Proof::new(
+            ProofBody::Vadcop {
+                proof: vec![0u64; 8],
+                zisk_vk: vec![0u64; PROGRAM_VK_LEN],
+                kind: VadcopKind::Final,
+                hash: "Poseidon2".to_string(),
+                publics_full,
+            },
+            ProgramVK::new_from_publics_with_mode(&[0u64; PROGRAM_VK_LEN], HashMode::Poseidon2),
+        )
+    }
 
     fn test_config_with(overrides: impl FnOnce(&mut Config)) -> Config {
         let mut config =
@@ -2043,6 +2246,36 @@ mod tests {
         assert_eq!(entry.read().await.state, JobState::Failed);
     }
 
+    /// An execution-only job runs in `Running(Contributions)`, yet is bound by the
+    /// execution timeout, not phase 1's.
+    #[tokio::test]
+    async fn test_check_phase_timeouts_execution_only_job() {
+        let (coordinator, _workers, job_id) =
+            setup_coordinator_with_job(2, JobPhase::Contributions, |c| {
+                c.coordinator.execution_timeout_seconds = 60;
+                c.coordinator.phase1_timeout_seconds = 300;
+            })
+            .await;
+
+        {
+            let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+            let mut job = entry.write().await;
+            job.execution_only = true;
+            job.phase_timings.insert(
+                JobPhase::Contributions,
+                PhaseTimings {
+                    start_time: Utc::now() - chrono::Duration::seconds(120),
+                    end_time: None,
+                },
+            );
+        }
+
+        coordinator.check_phase_timeouts().await;
+
+        let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        assert_eq!(entry.read().await.state, JobState::Failed);
+    }
+
     #[tokio::test]
     async fn test_check_phase_timeouts_no_false_positive() {
         let (coordinator, _workers, job_id) =
@@ -2079,6 +2312,38 @@ mod tests {
 
         let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
         assert_eq!(entry.read().await.state, JobState::Failed);
+        // The stale worker is dropped; the other stays parked for its recovery.
+        assert_eq!(
+            coordinator.workers_pool.worker_state(w0).await,
+            Some(WorkerState::Disconnected)
+        );
+        let w1 = &_workers[1].0;
+        assert_eq!(coordinator.workers_pool.worker_state(w1).await, Some(WorkerState::SettingUp));
+    }
+
+    /// A `Ready` worker that stopped heartbeating leaves the available capacity
+    /// before it can be given a job.
+    #[tokio::test]
+    async fn test_check_stale_heartbeats_disconnects_ready_worker() {
+        let coordinator = Coordinator::new(test_config_with(|c| {
+            c.coordinator.heartbeat_interval_seconds = 30;
+            c.coordinator.heartbeat_max_missed = 3;
+        }));
+        let (w0, _) = register_test_worker(&coordinator.workers_pool, "w0").await;
+        coordinator.workers_pool.mark_worker_with_state(&w0, WorkerState::Ready).await.unwrap();
+        coordinator
+            .workers_pool
+            .set_last_heartbeat(&w0, Utc::now() - chrono::Duration::seconds(100))
+            .await
+            .unwrap();
+
+        coordinator.check_stale_heartbeats().await;
+
+        assert_eq!(
+            coordinator.workers_pool.worker_state(&w0).await,
+            Some(WorkerState::Disconnected)
+        );
+        assert_eq!(coordinator.workers_pool.capacity_snapshot().await.available, 0);
     }
 
     #[tokio::test]
@@ -2159,6 +2424,58 @@ mod tests {
 
         let state = coordinator.workers_pool.worker_state(&w0_id).await;
         assert_eq!(state, Some(WorkerState::SettingUp));
+        assert!(coordinator.pending_recovery.read().await.contains_key(&w0_id));
+    }
+
+    /// A worker that fails a task before starting it (`worker_in_recovery` false) sends no
+    /// `WorkerRecoveryComplete`: parked, it would wait for the stuck-recovery sweep.
+    #[tokio::test]
+    async fn a_worker_that_failed_without_starting_is_ready_again() {
+        use zisk_cluster_common::ExecuteTaskResponseDto;
+
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Contributions, |_| {}).await;
+        let w0_id = workers[0].0.clone();
+        let failure = ExecuteTaskResponseDto {
+            job_id: job_id.clone(),
+            worker_id: w0_id.clone(),
+            success: false,
+            error_message: Some("Guest program not found".into()),
+            result_data: None,
+            worker_in_recovery: false,
+        };
+
+        let result = coordinator.handle_stream_execute_task_response(failure).await;
+
+        assert!(matches!(result, Err(CoordinatorError::WorkerError(_))));
+        assert_eq!(coordinator.workers_pool.worker_state(&w0_id).await, Some(WorkerState::Ready));
+        assert!(!coordinator.pending_recovery.read().await.contains_key(&w0_id));
+        let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        assert_eq!(entry.read().await.state, JobState::Failed);
+    }
+
+    #[tokio::test]
+    async fn a_worker_that_failed_in_recovery_stays_parked_for_it() {
+        use zisk_cluster_common::ExecuteTaskResponseDto;
+
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Contributions, |_| {}).await;
+        let w0_id = workers[0].0.clone();
+        let failure = ExecuteTaskResponseDto {
+            job_id: job_id.clone(),
+            worker_id: w0_id.clone(),
+            success: false,
+            error_message: Some("contribution failed".into()),
+            result_data: None,
+            worker_in_recovery: true,
+        };
+
+        let _ = coordinator.handle_stream_execute_task_response(failure).await;
+
+        assert_eq!(
+            coordinator.workers_pool.worker_state(&w0_id).await,
+            Some(WorkerState::SettingUp)
+        );
         assert!(coordinator.pending_recovery.read().await.contains_key(&w0_id));
     }
 
@@ -2655,10 +2972,11 @@ mod tests {
         let req = WorkerReconnectRequestDto {
             worker_id: w0_id.clone(),
             aggregation_arity: 2,
+            snark_protocol: None,
             compute_capacity: 1u32.into(),
             last_known_job_id: None,
         };
-        let (accepted, _msg, _directive, _setup) =
+        let (accepted, _msg, _directive, _setup, _generation) =
             coordinator.handle_stream_reconnection(req, Box::new(sender2)).await;
         assert!(accepted);
         assert!(!coordinator.pending_recovery.read().await.contains_key(&w0_id));
@@ -2835,6 +3153,166 @@ mod tests {
             None,
             "stuck worker must be unregistered from the pool"
         );
+    }
+
+    /// A worker the sweep unregistered comes back on a new stream; when the drop
+    /// guard of its old stream fires, the new connection must survive. Reusing
+    /// the old connection's generation would fail the worker's next job and
+    /// leave it `Disconnected` while the new stream keeps heartbeating.
+    #[tokio::test]
+    async fn test_old_stream_guard_spares_worker_back_after_sweep() {
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Contributions, |c| {
+                c.coordinator.stuck_recovery_threshold_seconds = 1;
+            })
+            .await;
+        let w0_id = workers[0].0.clone();
+        let old_generation = coordinator.workers_pool.connection_generation(&w0_id).await.unwrap();
+
+        coordinator.fail_job(&job_id, "intentional").await.unwrap();
+        {
+            let mut pending = coordinator.pending_recovery.write().await;
+            let entry = pending.get_mut(&w0_id).expect("worker in pending_recovery");
+            *entry = Utc::now() - chrono::Duration::seconds(60);
+        }
+        coordinator.cleanup_stuck_recovery_workers().await;
+        assert_eq!(coordinator.workers_pool.worker_state(&w0_id).await, None);
+
+        let (sender, _msgs) = MockMessageSender::new();
+        coordinator
+            .workers_pool
+            .register_worker(w0_id.clone(), 1u32, Box::new(sender), WorkerState::Ready)
+            .await
+            .unwrap();
+
+        coordinator.disconnect_worker_if_generation(&w0_id, old_generation).await.unwrap();
+        assert_eq!(coordinator.workers_pool.worker_state(&w0_id).await, Some(WorkerState::Ready));
+    }
+
+    /// Each registration hands its stream the generation it was given. The
+    /// stream used to read it from the pool after answering the worker, by which
+    /// time a later connection of the same worker could have replaced it; the
+    /// old stream's guard would then disconnect the new connection.
+    #[tokio::test]
+    async fn test_registration_returns_its_own_generation() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let w0 = WorkerId::from("w0".to_string());
+        let register = || zisk_cluster_common::WorkerRegisterRequestDto {
+            worker_id: w0.clone(),
+            aggregation_arity: 2,
+            snark_protocol: None,
+            compute_capacity: 1u32.into(),
+            previous_exit: None,
+        };
+
+        let (sender, _msgs) = MockMessageSender::new();
+        let (accepted, _msg, _setup, first) =
+            coordinator.handle_stream_registration(register(), Box::new(sender)).await;
+        assert!(accepted);
+        let first = first.expect("an accepted registration has a generation");
+        assert_eq!(coordinator.workers_pool.connection_generation(&w0).await, Some(first));
+
+        let (sender, _msgs) = MockMessageSender::new();
+        let (accepted, _msg, _setup, second) =
+            coordinator.handle_stream_registration(register(), Box::new(sender)).await;
+        assert!(accepted);
+        let second = second.expect("an accepted registration has a generation");
+        assert_ne!(first, second);
+        assert_eq!(coordinator.workers_pool.connection_generation(&w0).await, Some(second));
+
+        // The first stream's guard leaves the second connection alone.
+        coordinator.disconnect_worker_if_generation(&w0, first).await.unwrap();
+        assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Idle));
+    }
+
+    /// The stream's drop guard holds `registration` from its generation check on. A worker that
+    /// reconnects while the guard waits, to resume its job, registers first: the guard then finds
+    /// the new generation and leaves the job running, rather than failing it from what it saw of
+    /// the old connection.
+    #[tokio::test]
+    async fn test_drop_guard_waits_for_a_registration_in_flight() {
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Contributions, |_| {}).await;
+        let coordinator = Arc::new(coordinator);
+        let w0 = workers[0].0.clone();
+        let old = coordinator.workers_pool.connection_generation(&w0).await.unwrap();
+        let running = || async {
+            let job = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+            let state = job.read().await.state.clone();
+            state == JobState::Running(JobPhase::Contributions)
+        };
+
+        let registering = coordinator.registration.lock().await;
+        let guard = tokio::spawn({
+            let coordinator = Arc::clone(&coordinator);
+            let w0 = w0.clone();
+            async move { coordinator.disconnect_worker_if_generation(&w0, old).await }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(running().await, "the guard waits before it fails anything");
+
+        // The worker comes back to resume its job, as the reconnection handler registers it.
+        let (sender, _msgs) = MockMessageSender::new();
+        let computing = WorkerState::Computing((job_id.clone(), JobPhase::Contributions));
+        coordinator
+            .workers_pool
+            .register_worker(w0.clone(), 1u32, Box::new(sender), computing)
+            .await
+            .unwrap();
+        drop(registering);
+
+        guard.await.unwrap().unwrap();
+        assert!(running().await, "the job of the new connection is not failed");
+        assert!(matches!(
+            coordinator.workers_pool.worker_state(&w0).await,
+            Some(WorkerState::Computing(_))
+        ));
+    }
+
+    /// A stale-heartbeat disconnect holds `registration` until it has pruned the
+    /// setups the worker owed, so a reconnection of that worker cannot land in
+    /// between and be pruned from a setup it was never sent.
+    #[tokio::test]
+    async fn test_stale_disconnect_waits_for_a_registration_in_flight() {
+        let coordinator = Arc::new(Coordinator::new(test_config_with(|_| {})));
+        let w0 = WorkerId::from("w0".to_string());
+        let (sender, _msgs) = MockMessageSender::new();
+        coordinator
+            .workers_pool
+            .register_worker(w0.clone(), 1u32, Box::new(sender), WorkerState::Ready)
+            .await
+            .unwrap();
+        let old = Utc::now() - chrono::Duration::seconds(100);
+        coordinator.workers_pool.set_last_heartbeat(&w0, old).await.unwrap();
+        // Another worker still owes the setup, so pruning w0 does not finish it.
+        let setup_job = JobId::new();
+        coordinator.setup_pending.write().await.insert(
+            setup_job.clone(),
+            SetupPendingState {
+                pending: HashSet::from([w0.clone(), WorkerId::from("w1".to_string())]),
+                vks: Vec::new(),
+                hash_id: "hash".to_string(),
+                program_name: "program".to_string(),
+                with_hints: false,
+                emulator_only: false,
+            },
+        );
+        let registering = coordinator.registration.lock().await;
+        let disconnect = tokio::spawn({
+            let coordinator = Arc::clone(&coordinator);
+            async move { coordinator.disconnect_stale_workers(chrono::Duration::seconds(90)).await }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+        assert!(coordinator.setup_pending.read().await[&setup_job].pending.contains(&w0));
+
+        drop(registering);
+        assert_eq!(disconnect.await.unwrap(), vec![w0.clone()]);
+        assert_eq!(
+            coordinator.workers_pool.worker_state(&w0).await,
+            Some(WorkerState::Disconnected)
+        );
+        assert!(!coordinator.setup_pending.read().await[&setup_job].pending.contains(&w0));
     }
 
     /// Fresh entries in `pending_recovery` (within the threshold) survive the
@@ -3228,12 +3706,19 @@ mod tests {
         let hash_id = coordinator.register_guest_program(elf_bytes).unwrap();
         assert!(fs::metadata(zisk_common::ZiskPaths::global().elf_cache(&hash_id)).is_ok());
 
+        // The proof is of another program, set up earlier: the two race for the worker only.
+        let proven = "proven-hash".to_string();
+        coordinator.active_setups.write().await.insert(
+            SetupKey::new(proven.clone(), false, false),
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+        );
+
         let coord_a = coordinator.clone();
         let coord_b = coordinator.clone();
         let hash_id_a = hash_id.clone();
         let prove_req = LaunchProofRequestDto {
             data_id: "data".to_string().into(),
-            hash_id,
+            hash_id: proven,
             compute_capacity: Some(1),
             minimal_compute_capacity: Some(1),
             inputs_mode: zisk_cluster_common::InputsModeDto::InputsNone,
@@ -3242,6 +3727,7 @@ mod tests {
             metadata: None,
             execution_only: false,
             proof_type: zisk_cluster_common::ProofKind::VadcopFinal,
+            snark_protocol: None,
             random_seed: None,
         };
 
@@ -3408,13 +3894,60 @@ mod tests {
             worker_id: w0.clone(),
             success: true,
             error_message: None,
-            proof: bincode::serde::encode_to_vec(Proof::default(), bincode::config::standard())
-                .unwrap(),
+            proof: saveable_proof().to_bincode().unwrap(),
         };
         coordinator.handle_stream_run_aggregate_proofs_ack(ack).await.unwrap();
 
         let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
         assert!(entry.read().await.proof.is_some(), "aggregate ack must store the decoded proof");
+    }
+
+    /// A proof that cannot be saved fails the job rather than completing it with no proof for
+    /// its webhook.
+    #[tokio::test]
+    async fn test_aggregate_ack_with_an_unsaveable_proof_fails_the_job() {
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Recurse, |_| {}).await;
+        let ack = RunAggregateProofsAckDto {
+            job_id: job_id.as_string(),
+            worker_id: workers[0].0.clone(),
+            success: true,
+            error_message: None,
+            proof: Proof::default().to_bincode().unwrap(),
+        };
+        coordinator.handle_stream_run_aggregate_proofs_ack(ack).await.unwrap();
+
+        let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        let job = entry.read().await;
+        assert_eq!(job.state, JobState::Failed);
+        assert!(job.proof.is_none());
+    }
+
+    /// A wrap result that does not decode fails the job rather than leaving it unresolved.
+    #[tokio::test]
+    async fn test_wrap_completion_with_an_undecodable_proof_fails_the_job() {
+        use zisk_cluster_common::{
+            ExecuteTaskResponseDto, ExecuteTaskResponseResultDataDto, WrapResultDto,
+        };
+
+        let (coordinator, workers, job_id) =
+            setup_coordinator_with_job(1, JobPhase::Recurse, |_| {}).await;
+        let response = ExecuteTaskResponseDto {
+            job_id: job_id.clone(),
+            worker_id: workers[0].0.clone(),
+            success: true,
+            error_message: None,
+            result_data: Some(ExecuteTaskResponseResultDataDto::WrapResult(WrapResultDto {
+                proof_data: vec![1, 2, 3],
+            })),
+            worker_in_recovery: false,
+        };
+        assert!(coordinator.handle_wrap_completion(response).await.is_err());
+
+        let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        let job = entry.read().await;
+        assert_eq!(job.state, JobState::Failed);
+        assert!(job.proof.is_none());
     }
 
     /// Regression: `handle_wrap_completion` must not flip the worker
@@ -3531,9 +4064,11 @@ mod tests {
         let req = WorkerRegisterRequestDto {
             worker_id: worker_id.clone(),
             aggregation_arity: 2,
+            snark_protocol: None,
             compute_capacity: 1u32.into(),
+            previous_exit: None,
         };
-        let (accepted, _msg, _setup) =
+        let (accepted, _msg, _setup, _generation) =
             coordinator.handle_stream_registration(req, Box::new(sender)).await;
         assert!(accepted, "fresh register must succeed");
 
@@ -3770,12 +4305,14 @@ mod tests {
             .await
             .unwrap();
 
-        let req_a = LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0 };
-        let req_b = LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0 };
+        let req_a =
+            LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0, snark_protocol: None };
+        let req_b =
+            LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0, snark_protocol: None };
         let coord_a = coordinator.clone();
         let coord_b = coordinator.clone();
-        let task_a = tokio::spawn(async move { coord_a.launch_wrap(req_a).await });
-        let task_b = tokio::spawn(async move { coord_b.launch_wrap(req_b).await });
+        let task_a = tokio::spawn(async move { coord_a.launch_wrap(req_a, None).await });
+        let task_b = tokio::spawn(async move { coord_b.launch_wrap(req_b, None).await });
         let (ra, rb) = tokio::join!(task_a, task_b);
         let ra = ra.unwrap();
         let rb = rb.unwrap();
@@ -4311,7 +4848,10 @@ mod tests {
             .unwrap();
 
         let response = coordinator
-            .launch_wrap(LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0 })
+            .launch_wrap(
+                LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0, snark_protocol: None },
+                None,
+            )
             .await
             .unwrap();
         let job_id = response.job_id;
@@ -4752,6 +5292,46 @@ mod tests {
         assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready),);
     }
 
+    /// Success ack: job → Completed with its terminal event, worker → Ready.
+    #[tokio::test]
+    async fn test_run_aggregate_proofs_success_ack_completes_job() {
+        let (coordinator, workers) = coordinator_with_idle_workers(1).await;
+        let w0 = workers[0].0.clone();
+
+        let mut job = create_test_job(std::slice::from_ref(&w0));
+        job.change_state(JobState::Running(JobPhase::Recurse));
+        let job_id = job.job_id.clone();
+        coordinator.jobs.write().await.insert(job_id.clone(), Arc::new(RwLock::new(job)));
+        coordinator.alloc_job_events(&job_id).await;
+        coordinator
+            .workers_pool
+            .mark_worker_with_state(
+                &w0,
+                WorkerState::Computing((job_id.clone(), JobPhase::Recurse)),
+            )
+            .await
+            .unwrap();
+
+        let ack = RunAggregateProofsAckDto {
+            job_id: job_id.as_string(),
+            worker_id: w0.clone(),
+            success: true,
+            error_message: None,
+            proof: saveable_proof().to_bincode().unwrap(),
+        };
+        coordinator.handle_stream_run_aggregate_proofs_ack(ack).await.unwrap();
+
+        let entry = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        assert_eq!(entry.read().await.state, JobState::Completed);
+        assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+        assert!(matches!(
+            coordinator.get_terminal_event(&job_id).await,
+            Some(CoordinatorJobEvent::Completed(
+                crate::job_events::CoordinatorJobResult::AggregateProofs { .. }
+            ))
+        ));
+    }
+
     /// Failure ack: job → Failed, worker → Ready, error message preserved verbatim.
     #[tokio::test]
     async fn test_run_aggregate_proofs_failure_ack_fails_job() {
@@ -4838,11 +5418,12 @@ mod tests {
         coordinator.workers_pool.disconnect_worker(&w0_id).await.unwrap();
 
         let (sender, _msgs) = MockMessageSender::new();
-        let (accepted, _msg, directive, _setup) = coordinator
+        let (accepted, _msg, directive, _setup, _generation) = coordinator
             .handle_stream_reconnection(
                 WorkerReconnectRequestDto {
                     worker_id: w0_id.clone(),
                     aggregation_arity: 2,
+                    snark_protocol: None,
                     compute_capacity: ComputeCapacity::from(1u32),
                     last_known_job_id: Some(job_id),
                 },
@@ -4866,11 +5447,12 @@ mod tests {
         coordinator.pending_recovery.write().await.insert(w0_id.clone(), Utc::now());
 
         let (sender, _msgs) = MockMessageSender::new();
-        let (accepted, _msg, directive, _setup) = coordinator
+        let (accepted, _msg, directive, _setup, _generation) = coordinator
             .handle_stream_reconnection(
                 WorkerReconnectRequestDto {
                     worker_id: w0_id.clone(),
                     aggregation_arity: 2,
+                    snark_protocol: None,
                     compute_capacity: ComputeCapacity::from(1u32),
                     last_known_job_id: Some(job_id),
                 },
@@ -4902,11 +5484,12 @@ mod tests {
         coordinator.workers_pool.disconnect_worker(&w0_id).await.unwrap();
 
         let (sender, _msgs) = MockMessageSender::new();
-        let (accepted, _msg, _directive, _setup) = coordinator
+        let (accepted, _msg, _directive, _setup, _generation) = coordinator
             .handle_stream_reconnection(
                 WorkerReconnectRequestDto {
                     worker_id: w0_id.clone(),
                     aggregation_arity: 2,
+                    snark_protocol: None,
                     compute_capacity: ComputeCapacity::from(1u32),
                     last_known_job_id: Some(job_id),
                 },
@@ -4970,6 +5553,164 @@ mod tests {
         );
     }
 
+    // --- admit_job_metadata ---------------------------------------------------------
+
+    fn job_metadata() -> std::collections::BTreeMap<String, String> {
+        std::collections::BTreeMap::from([("team".to_string(), "zkvm".to_string())])
+    }
+
+    #[tokio::test]
+    async fn admit_job_metadata_keeps_metadata_by_default() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert_eq!(
+            coordinator.admit_job_metadata(Some(job_metadata())).unwrap(),
+            Some(job_metadata())
+        );
+    }
+
+    #[tokio::test]
+    async fn admit_job_metadata_reads_an_empty_map_as_none() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert_eq!(coordinator.admit_job_metadata(Some(Default::default())).unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn admit_job_metadata_rejects_metadata_when_not_allowed() {
+        let coordinator =
+            Coordinator::new(test_config_with(|c| c.coordinator.allow_job_metadata = false));
+        assert!(matches!(
+            coordinator.admit_job_metadata(Some(job_metadata())),
+            Err(CoordinatorError::JobMetadataNotAllowed)
+        ));
+        // A job without metadata is unaffected by the policy.
+        assert_eq!(coordinator.admit_job_metadata(Some(Default::default())).unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn launch_wrap_keeps_the_job_metadata() {
+        use zisk_cluster_common::LaunchWrapRequestDto;
+
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let worker_id = WorkerId::from("w-wrap".to_string());
+        let (sender, _messages) = MockMessageSender::new();
+        coordinator
+            .workers_pool
+            .register_worker(worker_id, 1u32, Box::new(sender), WorkerState::Ready)
+            .await
+            .unwrap();
+
+        let job_id = coordinator
+            .launch_wrap(
+                LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0, snark_protocol: None },
+                Some(job_metadata()),
+            )
+            .await
+            .unwrap()
+            .job_id;
+
+        let job = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        assert_eq!(job.read().await.metadata, Some(job_metadata()));
+    }
+
+    /// A rejected wrap must not hold the worker it would have run on.
+    #[tokio::test]
+    async fn launch_wrap_rejects_metadata_when_not_allowed_without_reserving_a_worker() {
+        use zisk_cluster_common::LaunchWrapRequestDto;
+
+        let coordinator =
+            Coordinator::new(test_config_with(|c| c.coordinator.allow_job_metadata = false));
+        let worker_id = WorkerId::from("w-wrap".to_string());
+        let (sender, _messages) = MockMessageSender::new();
+        coordinator
+            .workers_pool
+            .register_worker(worker_id.clone(), 1u32, Box::new(sender), WorkerState::Ready)
+            .await
+            .unwrap();
+
+        let result = coordinator
+            .launch_wrap(
+                LaunchWrapRequestDto { proof_data: vec![], proof_dest: 0, snark_protocol: None },
+                Some(job_metadata()),
+            )
+            .await;
+
+        assert!(matches!(result, Err(CoordinatorError::JobMetadataNotAllowed)));
+        assert_eq!(
+            coordinator.workers_pool.worker_state(&worker_id).await,
+            Some(WorkerState::Ready)
+        );
+    }
+
+    /// A coordinator with a registered recurser spec and one Ready worker to run it.
+    async fn recurser_coordinator(overrides: impl FnOnce(&mut Config)) -> Coordinator {
+        let coordinator = Coordinator::new(test_config_with(overrides));
+        coordinator
+            .register_aggregation_program(
+                "recurser".to_string(),
+                AggregationProgramSpecDto {
+                    normalize: None,
+                    aggregate_publics_body: String::new(),
+                    n_free: 0,
+                    n_publics_agg: 0,
+                    program_vks: vec![],
+                },
+            )
+            .await
+            .unwrap();
+        let (sender, _messages) = MockMessageSender::new();
+        coordinator
+            .workers_pool
+            .register_worker(
+                WorkerId::from("w-recurser".to_string()),
+                1u32,
+                Box::new(sender),
+                WorkerState::Ready,
+            )
+            .await
+            .unwrap();
+        coordinator
+    }
+
+    async fn launch_test_aggregate_proofs(
+        coordinator: &Coordinator,
+    ) -> CoordinatorResult<LaunchProofResponseDto> {
+        coordinator
+            .launch_aggregate_proofs(
+                "recurser".to_string(),
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                None,
+                Some(job_metadata()),
+            )
+            .await
+    }
+
+    #[tokio::test]
+    async fn launch_aggregate_proofs_keeps_the_job_metadata() {
+        let coordinator = recurser_coordinator(|_| {}).await;
+
+        let job_id = launch_test_aggregate_proofs(&coordinator).await.unwrap().job_id;
+
+        let job = coordinator.jobs.read().await.get(&job_id).cloned().unwrap();
+        assert_eq!(job.read().await.metadata, Some(job_metadata()));
+    }
+
+    /// A rejected aggregation must not hold the worker it would have run on.
+    #[tokio::test]
+    async fn launch_aggregate_proofs_rejects_metadata_when_not_allowed_without_reserving_a_worker()
+    {
+        let coordinator = recurser_coordinator(|c| c.coordinator.allow_job_metadata = false).await;
+
+        let result = launch_test_aggregate_proofs(&coordinator).await;
+
+        assert!(matches!(result, Err(CoordinatorError::JobMetadataNotAllowed)));
+        let worker = WorkerId::from("w-recurser".to_string());
+        assert_eq!(coordinator.workers_pool.worker_state(&worker).await, Some(WorkerState::Ready));
+        assert!(coordinator.jobs.read().await.is_empty());
+    }
+
     /// Every worker re-executes the whole program, so all must get the job's one seed.
     #[tokio::test]
     async fn contributions_carry_the_job_seed_to_every_worker() {
@@ -5017,6 +5758,356 @@ mod tests {
         assert!(coordinator.jobs.read().await.is_empty());
     }
 
+    /// Like a random seed, metadata is checked before capacity is reserved.
+    #[tokio::test]
+    async fn launch_proof_rejects_metadata_when_not_allowed_before_reserving_workers() {
+        let coordinator = Arc::new(Coordinator::new(test_config_with(|c| {
+            c.coordinator.allow_job_metadata = false
+        })));
+        add_worker(&coordinator, "w0", 1, WorkerState::Ready).await;
+        let mut request = capacity_request(None, None);
+        request.metadata = Some(job_metadata());
+
+        let result = coordinator.launch_proof(request).await;
+
+        assert!(matches!(result, Err(CoordinatorError::JobMetadataNotAllowed)));
+        let w0 = WorkerId::from("w0".to_string());
+        assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+        assert!(coordinator.jobs.read().await.is_empty());
+    }
+
+    /// A worker has only the programs set up on it; a job for any other would fail on it.
+    #[tokio::test]
+    async fn launch_proof_refuses_a_program_that_is_not_set_up_before_reserving_workers() {
+        let coordinator = Arc::new(Coordinator::new(test_config_with(|_| {})));
+        add_worker(&coordinator, "w0", 1, WorkerState::Ready).await;
+        coordinator.active_setups.write().await.insert(
+            SetupKey::new("another-program".to_string(), false, false),
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+        );
+
+        let result = coordinator.launch_proof(capacity_request(None, None)).await;
+
+        assert!(matches!(result, Err(CoordinatorError::ProgramNotSetup(ref h)) if h == "hash"));
+        let w0 = WorkerId::from("w0".to_string());
+        assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+        assert!(coordinator.jobs.read().await.is_empty());
+    }
+
+    // --- SNARK protocol -------------------------------------------------------
+
+    const PLONK: Option<SnarkProtocol> = Some(SnarkProtocol::Plonk);
+    const PILFFLONK: Option<SnarkProtocol> = Some(SnarkProtocol::Pilfflonk);
+
+    /// Register worker `id`, with a SNARK proving key of `snark_protocol`, as its stream does.
+    async fn register_with_snark(
+        coordinator: &Coordinator,
+        id: &str,
+        snark_protocol: Option<SnarkProtocol>,
+    ) -> (bool, String) {
+        let (sender, _msgs) = MockMessageSender::new();
+        let req = zisk_cluster_common::WorkerRegisterRequestDto {
+            worker_id: WorkerId::from(id.to_string()),
+            compute_capacity: 1u32.into(),
+            aggregation_arity: 2,
+            snark_protocol,
+            previous_exit: None,
+        };
+        let (accepted, message, _setup, _generation) =
+            coordinator.handle_stream_registration(req, Box::new(sender)).await;
+        (accepted, message)
+    }
+
+    /// Any worker may wrap a job's SNARK: the first one sets the cluster's key, and the others
+    /// must have one of its protocol, or none when it has none.
+    #[tokio::test]
+    async fn workers_must_share_a_snark_proving_key() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w1", PLONK).await.0);
+
+        let (accepted, message) = register_with_snark(&coordinator, "w2", PILFFLONK).await;
+        assert!(!accepted);
+        assert!(message.contains("w2"), "{message}");
+        assert!(
+            message.contains(
+                "has a pilfflonk SNARK proving key but the cluster's workers have a PLONK SNARK \
+                 proving key; workers must share a SNARK proving key"
+            ),
+            "{message}"
+        );
+        let (accepted, message) = register_with_snark(&coordinator, "w3", None).await;
+        assert!(!accepted);
+        assert!(message.contains("w3"), "{message}");
+        assert!(message.contains("has no SNARK proving key but"), "{message}");
+        assert_eq!(coordinator.workers_pool.num_workers().await, 2);
+    }
+
+    #[tokio::test]
+    async fn a_reconnecting_worker_must_share_the_snark_proving_key() {
+        use zisk_cluster_common::WorkerReconnectRequestDto;
+
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert!(register_with_snark(&coordinator, "w0", None).await.0);
+
+        let (sender, _msgs) = MockMessageSender::new();
+        let req = WorkerReconnectRequestDto {
+            worker_id: WorkerId::from("w1".to_string()),
+            compute_capacity: 1u32.into(),
+            last_known_job_id: None,
+            aggregation_arity: 2,
+            snark_protocol: PLONK,
+        };
+        let (accepted, message, _directive, _setup, _generation) =
+            coordinator.handle_stream_reconnection(req, Box::new(sender)).await;
+
+        assert!(!accepted);
+        assert!(
+            message.contains("has a PLONK SNARK proving key but the cluster's workers have no"),
+            "{message}"
+        );
+    }
+
+    /// An emptied pool (the fleet cycled, maybe re-keyed) adopts the next worker's key, or its
+    /// lack of one.
+    #[tokio::test]
+    async fn an_emptied_pool_adopts_the_next_snark_proving_key() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
+        coordinator
+            .workers_pool
+            .unregister_worker(&WorkerId::from("w0".to_string()))
+            .await
+            .unwrap();
+
+        assert!(register_with_snark(&coordinator, "w1", None).await.0);
+        let (accepted, message) = register_with_snark(&coordinator, "w2", PLONK).await;
+        assert!(!accepted);
+        assert!(message.contains("the cluster's workers have no SNARK proving key"), "{message}");
+    }
+
+    /// A worker restarted with another SNARK proving key, or none, is taken at once: no entry
+    /// disconnected and waiting for the stale-disconnected sweep holds the cluster's key, its own
+    /// old one included.
+    #[tokio::test]
+    async fn a_worker_restarted_with_another_snark_key_is_taken_at_once() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let w0 = WorkerId::from("w0".to_string());
+        assert!(register_with_snark(&coordinator, "w0", None).await.0);
+        coordinator.workers_pool.disconnect_worker(&w0).await.unwrap();
+
+        let (accepted, message) = register_with_snark(&coordinator, "w0", PILFFLONK).await;
+        assert!(accepted, "its own old entry holds no key: {message}");
+        coordinator.workers_pool.disconnect_worker(&w0).await.unwrap();
+
+        let (accepted, message) = register_with_snark(&coordinator, "w1", None).await;
+        assert!(accepted, "another worker's disconnected entry holds none either: {message}");
+    }
+
+    /// A connected worker still holds the cluster's key: a worker restarted with another one
+    /// is refused while it is there.
+    #[tokio::test]
+    async fn a_connected_worker_keeps_the_snark_key_for_a_restarted_one() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w1", PLONK).await.0);
+        coordinator
+            .workers_pool
+            .disconnect_worker(&WorkerId::from("w0".to_string()))
+            .await
+            .unwrap();
+
+        let (accepted, message) = register_with_snark(&coordinator, "w0", None).await;
+        assert!(!accepted);
+        assert!(
+            message.contains("the cluster's workers have a PLONK SNARK proving key"),
+            "{message}"
+        );
+    }
+
+    /// The same for the aggregation arity: a worker restarted with a key of another arity is
+    /// taken at once when no other worker is connected.
+    #[tokio::test]
+    async fn a_worker_restarted_with_another_arity_is_taken_at_once() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        assert!(register_with_arity(&coordinator, "w0", 2).await.0);
+        coordinator
+            .workers_pool
+            .disconnect_worker(&WorkerId::from("w0".to_string()))
+            .await
+            .unwrap();
+
+        let (accepted, message) = register_with_arity(&coordinator, "w0", 4).await;
+        assert!(accepted, "{message}");
+        assert_eq!(coordinator.agg_arity().await.unwrap(), 4);
+    }
+
+    /// A worker's own entry still live counts: the pool refuses to replace a computing one, so a
+    /// registration beside it must not change the cluster's arity first.
+    #[tokio::test]
+    async fn a_registration_beside_its_own_live_entry_keeps_the_cluster_arity() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let w0 = WorkerId::from("w0".to_string());
+        assert!(register_with_arity(&coordinator, "w0", 2).await.0);
+        let computing = WorkerState::Computing((JobId::new(), JobPhase::Contributions));
+        coordinator.workers_pool.mark_worker_with_state(&w0, computing).await.unwrap();
+
+        let (accepted, _message) = register_with_arity(&coordinator, "w0", 4).await;
+        assert!(!accepted);
+        assert_eq!(coordinator.agg_arity().await.unwrap(), 2);
+    }
+
+    /// Registers worker `id` with aggregation arity `arity`. Reads the handler's result by field,
+    /// as it grows one when the stream keeps its generation.
+    async fn register_with_arity(
+        coordinator: &Coordinator,
+        id: &str,
+        arity: u32,
+    ) -> (bool, String) {
+        let (sender, _msgs) = MockMessageSender::new();
+        let req = zisk_cluster_common::WorkerRegisterRequestDto {
+            worker_id: WorkerId::from(id.to_string()),
+            compute_capacity: 1u32.into(),
+            aggregation_arity: arity,
+            snark_protocol: None,
+            previous_exit: None,
+        };
+        let registered = coordinator.handle_stream_registration(req, Box::new(sender)).await;
+        (registered.0, registered.1)
+    }
+
+    /// The connection limit counts only the other live workers: a worker that comes back with
+    /// `Register` (it had no job) is not refused for its own disconnected entry, nor for another
+    /// worker's.
+    #[tokio::test]
+    async fn the_connection_limit_counts_only_the_other_live_workers() {
+        let coordinator =
+            Coordinator::new(test_config_with(|c| c.coordinator.max_total_workers = 1));
+        let w0 = WorkerId::from("w0".to_string());
+        assert!(register_with_snark(&coordinator, "w0", None).await.0);
+        coordinator.workers_pool.disconnect_worker(&w0).await.unwrap();
+
+        let (accepted, message) = register_with_snark(&coordinator, "w0", None).await;
+        assert!(accepted, "its own disconnected entry takes no connection: {message}");
+        let (accepted, message) = register_with_snark(&coordinator, "w1", None).await;
+        assert!(!accepted, "w0 is live and holds the only connection");
+        assert!(message.contains("Maximum concurrent connections"), "{message}");
+
+        coordinator.workers_pool.disconnect_worker(&w0).await.unwrap();
+        let (accepted, message) = register_with_snark(&coordinator, "w1", None).await;
+        assert!(accepted, "another worker's disconnected entry takes none either: {message}");
+    }
+
+    /// A registration the connection limit refuses sets no cluster key: the limit is checked
+    /// before the key is adopted.
+    #[tokio::test]
+    async fn a_registration_refused_by_the_limit_sets_no_cluster_key() {
+        let coordinator =
+            Coordinator::new(test_config_with(|c| c.coordinator.max_total_workers = 0));
+        let (accepted, message) = register_with_snark(&coordinator, "w0", PLONK).await;
+        assert!(!accepted);
+        assert!(message.contains("Maximum concurrent connections"), "{message}");
+        assert_eq!(*coordinator.snark_protocol.lock().await, None);
+        assert_eq!(*coordinator.agg_arity.lock().await, 0);
+    }
+
+    /// A Ready worker `w0` for `hash`, on a cluster whose workers' SNARK proving key is of
+    /// `cluster` (`None`: they have none).
+    async fn coordinator_with_snark(cluster: Option<SnarkProtocol>) -> Arc<Coordinator> {
+        let coordinator = Arc::new(Coordinator::new(test_config_with(|_| {})));
+        add_worker(&coordinator, "w0", 1, WorkerState::Ready).await;
+        coordinator.active_setups.write().await.insert(
+            SetupKey::new("hash".to_string(), false, false),
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+        );
+        *coordinator.snark_protocol.lock().await = Some(cluster);
+        coordinator
+    }
+
+    /// The SNARK would fail on the worker that wraps it, after the whole proof; refused up front,
+    /// it leaves no trace.
+    #[tokio::test]
+    async fn launch_proof_refuses_a_snark_the_workers_cannot_prove_before_reserving_workers() {
+        for (cluster, asked, refusal) in [
+            (None, None, "the workers have no SNARK proving key"),
+            (None, PLONK, "the workers have no SNARK proving key"),
+            (
+                PLONK,
+                PILFFLONK,
+                "a pilfflonk final SNARK was asked for, but the workers' SNARK proving key is \
+                 set up for PLONK",
+            ),
+        ] {
+            let coordinator = coordinator_with_snark(cluster).await;
+            let mut request = capacity_request(None, None);
+            request.proof_type = ProofKind::Snark;
+            request.snark_protocol = asked;
+
+            let result = coordinator.launch_proof(request).await;
+
+            assert!(
+                matches!(result, Err(CoordinatorError::SnarkUnavailable(ref m)) if m == refusal),
+                "{cluster:?} asked {asked:?}: {:?}",
+                result.as_ref().err()
+            );
+            let w0 = WorkerId::from("w0".to_string());
+            assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+            assert!(coordinator.jobs.read().await.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn launch_wrap_refuses_a_snark_the_workers_cannot_prove_before_reserving_workers() {
+        use zisk_cluster_common::LaunchWrapRequestDto;
+
+        for (cluster, asked) in [(None, None), (PILFFLONK, PLONK)] {
+            let coordinator = coordinator_with_snark(cluster).await;
+            let request = LaunchWrapRequestDto {
+                proof_data: vec![],
+                proof_dest: ProofKind::Snark.into(),
+                snark_protocol: asked,
+            };
+
+            let result = coordinator.launch_wrap(request, None).await;
+
+            assert!(
+                matches!(result, Err(CoordinatorError::SnarkUnavailable(_))),
+                "{cluster:?} asked {asked:?}: {:?}",
+                result.as_ref().err()
+            );
+            let w0 = WorkerId::from("w0".to_string());
+            assert_eq!(coordinator.workers_pool.worker_state(&w0).await, Some(WorkerState::Ready));
+            assert!(coordinator.jobs.read().await.is_empty());
+        }
+    }
+
+    /// Only a final SNARK needs the key; one of the workers' protocol, or of any, runs.
+    #[tokio::test]
+    async fn launch_wrap_runs_what_the_workers_can_prove() {
+        use zisk_cluster_common::LaunchWrapRequestDto;
+
+        for (cluster, proof_dest, asked) in [
+            (None, ProofKind::VadcopFinalMinimal, None),
+            (PLONK, ProofKind::Snark, PLONK),
+            (PILFFLONK, ProofKind::Snark, None),
+        ] {
+            let coordinator = coordinator_with_snark(cluster).await;
+            let request = LaunchWrapRequestDto {
+                proof_data: vec![],
+                proof_dest: proof_dest.into(),
+                snark_protocol: asked,
+            };
+
+            let result = coordinator.launch_wrap(request, None).await;
+
+            assert!(
+                result.is_ok(),
+                "{cluster:?} {proof_dest:?} asked {asked:?}: {:?}",
+                result.as_ref().err()
+            );
+        }
+    }
+
     #[tokio::test]
     async fn contributions_are_not_dispatched_without_a_job_seed() {
         let (coordinator, workers, job_id) =
@@ -5044,8 +6135,7 @@ mod tests {
         job_entry.write().await.random_seed = Some(CLIENT_RANDOM_SEED);
         coordinator.alloc_job_events(&job_id).await;
         let mut events = coordinator.subscribe_job_events(&job_id).await.unwrap();
-        let seedless =
-            bincode::serde::encode_to_vec(Proof::default(), bincode::config::standard()).unwrap();
+        let seedless = saveable_proof().to_bincode().unwrap();
 
         coordinator
             .handle_stream_execute_task_response(final_proof_response(&job_id, &w0_id, seedless))
@@ -5064,7 +6154,7 @@ mod tests {
             }) => {
                 assert_eq!(seed, Some(CLIENT_RANDOM_SEED));
                 assert_eq!(
-                    Proof::from_bytes(&proof_bytes).unwrap().random_seed,
+                    Proof::from_bincode(&proof_bytes).unwrap().random_seed,
                     Some(CLIENT_RANDOM_SEED)
                 );
             }
@@ -5089,6 +6179,7 @@ mod tests {
             metadata: None,
             execution_only: false,
             proof_type: ProofKind::VadcopFinal,
+            snark_protocol: None,
             random_seed: None,
         }
     }
@@ -5181,6 +6272,25 @@ mod tests {
 
         let err = coordinator.resolve_capacity(&capacity_request(None, None)).await.unwrap_err();
         assert!(matches!(err, CoordinatorError::WorkersNotSetup), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn test_resolve_capacity_skips_a_worker_past_its_heartbeat() {
+        // A Ready worker that stopped heartbeating since the monitor last ran
+        // is not counted, so no job is planned on it.
+        let coordinator = Coordinator::new(test_config_with(|c| {
+            c.coordinator.heartbeat_interval_seconds = 10;
+            c.coordinator.heartbeat_max_missed = 3;
+        }));
+        add_worker(&coordinator, "fresh", 4, WorkerState::Ready).await;
+        add_worker(&coordinator, "hung", 4, WorkerState::Ready).await;
+        let hung = WorkerId::from("hung".to_string());
+        let old = Utc::now() - chrono::Duration::seconds(31);
+        coordinator.workers_pool.set_last_heartbeat(&hung, old).await.unwrap();
+
+        let (requested, _minimum) =
+            coordinator.resolve_capacity(&capacity_request(None, None)).await.unwrap();
+        assert_eq!(requested, ComputeCapacity::from(4u32));
     }
 
     #[tokio::test]

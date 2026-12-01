@@ -23,7 +23,7 @@ gcd/
     └── proof-formats/
         ├── stark.rs           # Plain STARK proof
         ├── minimal.rs         # Compact VadcopFinalMinimal proof
-        └── plonk.rs           # PLONK proof for on-chain verification
+        └── pilfflonk.rs       # pilfflonk proof, for on-chain verification
 ```
 
 ## Host
@@ -58,8 +58,8 @@ cargo run --release --bin stark-host -- 48 36 --asm
 # Compact (VadcopFinalMinimal)
 cargo run --release --bin minimal-host -- 48 36 --asm
 
-# PLONK (on-chain verification)
-cargo run --release --bin plonk-host -- 48 36 --asm
+# pilfflonk (on-chain verification)
+cargo run --release --bin pilfflonk-host -- 48 36 --asm
 ```
 
 ## Guest
@@ -85,8 +85,8 @@ cargo-zisk prove --release -i samples/example-input.bin --asm --gpu --verify-pro
 
 ## Key concepts
 
-- **`ProverClient::embedded()`** — runs the prover in-process; `EmbeddedOpts::minimal_memory()` reduces RAM usage.
+- **`ProverClient::embedded()`** — runs the prover in-process; `EmbeddedOpts` tunes it (keys, streams, `memory_margin`).
 - **`ProverClient::remote()`** — connects to a prover server over HTTP with configurable connect and request timeouts.
-- **`ProofKind::Stark`** — standard STARK proof with no additional wrapping.
+- **`ProofKind::VadcopFinal`** — standard STARK proof with no additional wrapping.
 - **`ProofKind::VadcopFinalMinimal`** — compact proof for efficient off-chain or on-chain verification.
-- **`ProofKind::Plonk`** — PLONK proof for EVM-compatible on-chain verification.
+- **`ProofKind::Snark`** — final SNARK for EVM-compatible on-chain verification: pilfflonk with the release key.

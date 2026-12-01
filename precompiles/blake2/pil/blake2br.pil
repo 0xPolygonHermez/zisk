@@ -130,6 +130,23 @@ airtemplate Blake2br(const int N = 2**20) {
     // Round index is constant within a round
     in_use * (1 - CLK_0) * (round_idx - 'round_idx) === 0;
 
+    // Chain mode, constant within a round: rd_chain = state and m come from the previous round of
+    // the call (not memory), wr_chain = they go to the next one; gap = Main steps back to that round
+    col witness bits(1) rd_chain;
+    col witness bits(1) wr_chain;
+    col witness bits(8) gap;
+    rd_chain * (1 - rd_chain) === 0;
+    wr_chain * (1 - wr_chain) === 0;
+    in_use * (1 - CLK_0) * (rd_chain - 'rd_chain) === 0;
+    in_use * (1 - CLK_0) * (wr_chain - 'wr_chain) === 0;
+    in_use * (1 - CLK_0) * (gap - 'gap) === 0;
+
+    // rd_chain = 0 -> gap = 0; rd_chain = 1 -> gap in [1, 256], so a round never reads its own step.
+    // Bounding gap also makes the extended_arg decomposition below unique: round_idx, the mode
+    // bits and gap are the ROM's, not any other split of the same field element
+    (1 - rd_chain) * gap === 0;
+    range_check(expression: gap - rd_chain, min: 0, max: P2_8 - 1, predefined: 1);
+
     // One-hot encoding for round index selection
     col witness bits(1) round_idx_sel[SIGMA_LENGTH];
 
@@ -192,6 +209,11 @@ airtemplate Blake2br(const int N = 2**20) {
 
     // Operation step and address
     col witness bits(40) step_addr;
+
+    // The high limb (bit 32) of each address held in step_addr lives in a free row of step_addr
+    // itself (the *_HI positions). The operation bus carries an operand as two 32-bit limbs and
+    // this machine is the one that joins them into a 33-bit address, so it is the one that checks
+    // the high limb is a bit: the address is then below 2^33 and cannot wrap the field.
 
     const int STEP_MAIN = 0;
 
@@ -355,6 +377,10 @@ airtemplate Blake2br(const int N = 2**20) {
 
     const int ADDR_STATE = STEP_MAIN + 1;   // main operand a
     const int ADDR_INPUT = ADDR_STATE + 1;  // main operand b
+    const int ADDR_STATE_HI = ADDR_INPUT + 1; // bit 32 of the state address
+    const int ADDR_INPUT_HI = ADDR_STATE_HI + 1; // bit 32 of the input address
+    CLK_0 * step_addr'(ADDR_STATE_HI) * (1 - step_addr'(ADDR_STATE_HI)) === 0;
+    CLK_0 * step_addr'(ADDR_INPUT_HI) * (1 - step_addr'(ADDR_INPUT_HI)) === 0;
 
     // Memory operation counts
     const int NUM_STATE_WORDS = 16;
@@ -416,11 +442,15 @@ airtemplate Blake2br(const int N = 2**20) {
 
         precompiled_mem_op(
             is_write: clks_write_state,
-            sel: (clks_read_state + clks_write_state) * in_use,
+            sel: (clks_read_state * (1 - rd_chain) + clks_write_state * (1 - wr_chain)) * in_use,
             main_step: op_step,
             addr: mem_addr,
             value: mem_value
         );
+
+        // Chained state: the producer's step in the key ties each round to its only predecessor
+        permutation(BLAKE2B_CHAIN_ID, [op_step - clks_read_state * gap, mem_addr, ...mem_value],
+                    sel: (clks_write_state * wr_chain - clks_read_state * rd_chain) * in_use, sel_is_ternary: 1);
     }
 
     // ── Message ports ──
@@ -444,11 +474,15 @@ airtemplate Blake2br(const int N = 2**20) {
 
         precompiled_mem_op(
             is_write: 0,
-            sel: clks_read_input * in_use,
+            sel: clks_read_input * in_use * (1 - rd_chain),
             main_step: op_step,
             addr: mem_addr,
             value: mem_value
         );
+
+        // Chained message: taken from the previous round and handed on to the next one
+        permutation_assumes(BLAKE2B_CHAIN_ID, [op_step - gap, mem_addr, ...mem_value], sel: in_use * rd_chain, sel_is_binary: 1);
+        permutation_proves(BLAKE2B_CHAIN_ID, [op_step, mem_addr, ...mem_value], sel: in_use * wr_chain, sel_is_binary: 1);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -457,10 +491,12 @@ airtemplate Blake2br(const int N = 2**20) {
     col witness bits(1) in_use_clk_0; // 1 at the first clock cycle of the Blake2br operation, 0 otherwise
     in_use_clk_0 <== CLK_0 * in_use;
 
-    // The round index is the static argument of the instruction (extended_arg); round_idx is
-    // latched over the cycle, so its value at the first clock is the one the main processor sent.
-    proves_operation(op: OP_BLAKE2B, a: [step_addr'(ADDR_STATE), 0], b: [step_addr'(ADDR_INPUT), 0],
-                     main_step: step_addr'(STEP_MAIN), extended_arg: round_idx, mul: in_use_clk_0);
+    // The round index and chain mode are the static argument of the instruction (extended_arg),
+    // latched over the cycle, so their values at the first clock are the ones Main sent.
+    proves_operation(op: OP_BLAKE2B, a: [step_addr'(ADDR_STATE) - 2**32 * step_addr'(ADDR_STATE_HI), step_addr'(ADDR_STATE_HI)],
+                     b: [step_addr'(ADDR_INPUT) - 2**32 * step_addr'(ADDR_INPUT_HI), step_addr'(ADDR_INPUT_HI)],
+                     main_step: step_addr'(STEP_MAIN), extended_arg: round_idx + 16 * rd_chain + 32 * wr_chain + 64 * gap,
+                     mul: in_use_clk_0);
 
     function pack(const expr a[], const int s): expr {
         const int len = length(a);

@@ -181,13 +181,14 @@ impl ProverClientBuilder<EmuB> {
         }
 
         let emu = EmuProver::new(
-            self.prover_options.plonk,
-            self.prover_options.preload_plonk,
+            self.prover_options.snark,
+            self.prover_options.preload_snark,
             proving_key,
             proving_key_snark,
             true,
             options,
             self.logging_config,
+            self.prover_options.memory_margin,
         )?;
 
         Ok(ZiskProver::<Emu>::new(emu, self.prover_options))
@@ -261,8 +262,8 @@ impl ProverClientBuilder<AsmB> {
         }
 
         let asm = AsmProver::new(
-            self.prover_options.plonk,
-            self.prover_options.preload_plonk,
+            self.prover_options.snark,
+            self.prover_options.preload_snark,
             proving_key,
             proving_key_snark,
             true,
@@ -273,6 +274,7 @@ impl ProverClientBuilder<AsmB> {
             self.prover_options.asm_options.is_distributed,
             self.logging_config,
             self.prover_options.cpu_mops,
+            self.prover_options.memory_margin,
         )?;
 
         Ok(ZiskProver::<Asm>::new(asm, self.prover_options))

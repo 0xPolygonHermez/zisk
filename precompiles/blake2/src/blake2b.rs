@@ -7,6 +7,7 @@ use std::sync::Arc;
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
 use zisk_common::OperationBlake2bData;
+use zisk_core::{BLAKE2B_GAP_SHIFT, BLAKE2B_RD_CHAIN, BLAKE2B_ROUND_MASK, BLAKE2B_WR_CHAIN};
 use zisk_pil::{Blake2brTraceRowOps, ZISK_AIRGROUP_ID};
 
 use super::blake2b_constants::{CLOCKS, R1_G, R2_G, R3_G, R4_G, SIGMA};
@@ -28,12 +29,12 @@ const G_INDICES: [(usize, usize, usize, usize); CLOCKS] = [
 #[derive(Debug)]
 pub struct Blake2bInput {
     pub step_main: u64,
-    /// Round index, the static argument of the instruction (first word of the payload).
+    /// Static argument of the instruction (first word of the payload): round index and chain mode.
     pub index: u64,
     /// Main operand a: the state address (the result overwrites it).
-    pub state_addr: u32,
+    pub state_addr: u64,
     /// Main operand b: the input block address.
-    pub input_addr: u32,
+    pub input_addr: u64,
     pub state: [u64; 16],
     pub input: [u64; 16],
 }
@@ -44,8 +45,8 @@ impl Blake2bInput {
         Self {
             step_main: values[4],
             index: values[5],
-            state_addr: values[2] as u32,
-            input_addr: values[3] as u32,
+            state_addr: values[2],
+            input_addr: values[3],
             state: values[6..22].try_into().unwrap(),
             input: values[22..38].try_into().unwrap(),
         }
@@ -78,13 +79,18 @@ impl<F: PrimeField64> Blake2bSM<F> {
     /// * `trace` - The CLOCKS-row chunk of the trace assigned to this operation.
     #[inline(always)]
     pub fn process_input<R: Blake2brTraceRowOps<F>>(&self, input: &Blake2bInput, trace: &mut [R]) {
-        let idx_usize = input.index as usize;
+        let idx_usize = (input.index & BLAKE2B_ROUND_MASK) as usize;
         let s = &SIGMA[idx_usize];
+        let rd_chain = input.index & BLAKE2B_RD_CHAIN != 0;
+        let wr_chain = input.index & BLAKE2B_WR_CHAIN != 0;
+        let gap = (input.index >> BLAKE2B_GAP_SHIFT) as u8;
 
         // Fill the step_addr
         trace[0].set_step_addr(input.step_main); // STEP_MAIN
-        trace[1].set_step_addr(input.state_addr as u64); // ADDR_STATE (main operand a)
-        trace[2].set_step_addr(input.input_addr as u64); // ADDR_INPUT (main operand b)
+        trace[1].set_step_addr(input.state_addr); // ADDR_STATE (main operand a)
+        trace[2].set_step_addr(input.input_addr); // ADDR_INPUT (main operand b)
+        trace[3].set_step_addr(zisk_core::addr_hi(input.state_addr)); // ADDR_STATE_HI
+        trace[4].set_step_addr(zisk_core::addr_hi(input.input_addr)); // ADDR_INPUT_HI
 
         // Running state: each row's G function reads and writes 4 words of it
         let mut v = input.state;
@@ -92,6 +98,9 @@ impl<F: PrimeField64> Blake2bSM<F> {
         for (k, row) in trace.iter_mut().enumerate().take(CLOCKS) {
             row.set_in_use(true);
             row.set_round_idx_sel(idx_usize, true);
+            row.set_rd_chain(rd_chain);
+            row.set_wr_chain(wr_chain);
+            row.set_gap(gap);
 
             // Memory-ordered message words bound by the x/y memory ports at this clock
             let x_limbs = u64_to_limbs16(input.input[2 * k]);

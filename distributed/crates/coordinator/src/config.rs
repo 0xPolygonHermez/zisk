@@ -52,7 +52,7 @@ pub struct ServiceConfig {
 ///
 /// | Job phase                              | Config field                    | Default |
 /// |----------------------------------------|---------------------------------|---------|
-/// | `Execution`                            | `execution_timeout_seconds`     | 300 s   |
+/// | An execution-only job                  | `execution_timeout_seconds`     | 300 s   |
 /// | `Contributions` / `ContributionsInputsStream` / `ContributionsHintsStream` | `phase1_timeout_seconds` | 300 s |
 /// | `Prove`                                | `phase2_timeout_seconds`        | 600 s   |
 /// | `Aggregate`                            | `phase3_timeout_seconds`        | 100 s   |
@@ -63,8 +63,19 @@ pub struct ServiceConfig {
 ///
 /// Workers send periodic heartbeats. A worker is considered dead when
 /// `heartbeat_interval_seconds × heartbeat_max_missed` seconds elapse with no
-/// heartbeat while the worker is in `Computing` state. Dead workers cause their
-/// job to be aborted.
+/// heartbeat, whatever its state. A dead worker's job is aborted, and the worker
+/// is disconnected and its stream closed, so it reconnects if it was only stalled.
+/// The monitor checks every `job_monitor_interval_seconds`, so a hung worker is
+/// dropped within the threshold plus one interval: 35 s by default.
+///
+/// A worker heartbeats every 5 s, and under a full proving load no gap between two
+/// of its heartbeats has been seen past 5.5 s. Keep the threshold at least 3× the
+/// longest gap, so a busy worker is never taken for a hung one: the default 30 s
+/// leaves more than 5×. Older workers heartbeat every 10 s, or every 30 s without
+/// telemetry, and not at all while they wrap a proof, so this threshold can drop
+/// them over and over. Upgrade the workers before the coordinator, since a newer
+/// worker is fine with an older coordinator's 90 s, or keep a threshold of 90 s
+/// (30 s × 3) while older workers run.
 ///
 /// ## Stale worker cleanup
 ///
@@ -84,7 +95,8 @@ pub struct CoordinatorConfig {
     pub max_workers_per_job: u32,
     /// Maximum number of workers the coordinator will accept (across all jobs).
     pub max_total_workers: u32,
-    /// Timeout for the Execution phase. Default: 300s.
+    /// Timeout for an execution-only job, which runs in the Contributions phase.
+    /// Default: 300s.
     pub execution_timeout_seconds: u64,
     /// Timeout for Phase 1: Contributions. Default: 300s.
     pub phase1_timeout_seconds: u64,
@@ -94,12 +106,12 @@ pub struct CoordinatorConfig {
     pub phase3_timeout_seconds: u64,
     /// Spread the phase-3 fold tree across the job's workers; false keeps it on one. Default true.
     pub distributed_aggregation: bool,
-    /// Expected interval between worker heartbeats. Default: 30s.
+    /// Expected interval between worker heartbeats: the workers'. Default: 5s.
     pub heartbeat_interval_seconds: u64,
-    /// Number of missed heartbeats before a computing worker is considered dead.
-    /// Dead threshold = `heartbeat_interval_seconds × heartbeat_max_missed`. Default: 3.
+    /// Number of missed heartbeats before a worker is considered dead.
+    /// Dead threshold = `heartbeat_interval_seconds × heartbeat_max_missed`. Default: 6.
     pub heartbeat_max_missed: u32,
-    /// How often the background monitor sweeps for timeouts and stale heartbeats. Default: 10s.
+    /// How often the background monitor sweeps for timeouts and stale heartbeats. Default: 5s.
     pub job_monitor_interval_seconds: u64,
     /// Seconds a worker can remain in `Disconnected` state before being removed from
     /// the pool entirely. Default: 300s.
@@ -130,6 +142,10 @@ pub struct CoordinatorConfig {
     /// craft worst-case inputs (e.g. hash collisions). Keep it off when clients are not trusted;
     /// jobs that carry a seed are then rejected. Default: false.
     pub allow_client_random_seed: bool,
+    /// Accept caller-defined metadata (key/value labels) on job requests. Turn it off on
+    /// installations that must not take it; jobs that carry metadata are then rejected.
+    /// Default: true.
+    pub allow_job_metadata: bool,
 }
 
 impl Config {
@@ -163,16 +179,17 @@ impl Config {
             .set_default("coordinator.phase2_timeout_seconds", 600)?
             .set_default("coordinator.phase3_timeout_seconds", 100)?
             .set_default("coordinator.distributed_aggregation", true)?
-            .set_default("coordinator.heartbeat_interval_seconds", 30)?
-            .set_default("coordinator.heartbeat_max_missed", 3)?
-            .set_default("coordinator.job_monitor_interval_seconds", 10)?
+            .set_default("coordinator.heartbeat_interval_seconds", 5)?
+            .set_default("coordinator.heartbeat_max_missed", 6)?
+            .set_default("coordinator.job_monitor_interval_seconds", 5)?
             .set_default("coordinator.stale_disconnected_threshold_seconds", 300)?
             .set_default("coordinator.stuck_recovery_threshold_seconds", 600)?
             .set_default("coordinator.job_ttl_seconds", 3600)?
             .set_default("coordinator.default_compute_units", 0)?
             .set_default("coordinator.min_compute_units", 0)?
             .set_default("coordinator.reconnect_grace_period_ms", 500_u64)?
-            .set_default("coordinator.allow_client_random_seed", false)?;
+            .set_default("coordinator.allow_client_random_seed", false)?
+            .set_default("coordinator.allow_job_metadata", true)?;
 
         if let Some(path) = config_file {
             builder = builder.add_source(config::File::with_name(&path));

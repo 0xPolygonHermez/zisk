@@ -11,7 +11,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use proofman_common::{AirInstance, ProofCtx, ProofmanResult, SetupCtx};
+use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 use zisk_common::{
     BusDevice, BusDeviceMetrics, BusDeviceMode, BusId, CheckPoint, ChunkId, CollectCounter,
@@ -131,7 +131,7 @@ impl<F: PrimeField64> ArithEqCounterInputGen<F> {
         }
 
         let step_main = data[STEP];
-        let addr_main = data[B] as u32;
+        let addr_main = data[B];
 
         match self.mode {
             BusDeviceMode::Counter => {
@@ -462,6 +462,12 @@ impl<F: PrimeField64> ArithEqInstance<F> {
 }
 
 impl<F: PrimeField64> Instance<F> for ArithEqInstance<F> {
+    /// Its collectors reserve their window's operations ([`ArithEqCollector::new`]).
+    fn collector_capacity_bytes(&self) -> u64 {
+        let operations: u64 = self.checkpoint.0.iter().map(|window| window.count() as u64).sum();
+        operations * std::mem::size_of::<ArithEqInput>() as u64
+    }
+
     fn compute_witness(
         &self,
         _pctx: &ProofCtx<F>,
@@ -469,7 +475,7 @@ impl<F: PrimeField64> Instance<F> for ArithEqInstance<F> {
         collectors: Vec<(usize, Box<dyn BusDevice<PayloadType>>)>,
         trace_buffer: Vec<F>,
         packed: bool,
-    ) -> ProofmanResult<Option<AirInstance<F>>> {
+    ) -> zisk_common::WitnessResult<F> {
         let inputs: Vec<Vec<ArithEqInput>> = collectors
             .into_iter()
             .map(|(_, collector)| collector.as_any().downcast::<ArithEqCollector>().unwrap().inputs)

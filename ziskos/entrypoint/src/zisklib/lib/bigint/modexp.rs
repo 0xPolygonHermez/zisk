@@ -208,37 +208,48 @@ fn modexp_long(
     // Scratch space
     let mut scratch = LongScratch::new(len_m);
 
+    // The guest heap is a bump allocator that never frees, so the loop must not allocate:
+    // each step writes its result into `next`, which then swaps places with `out`
+    let mut out = vec![U256::ZERO; len_m];
+    let mut next = vec![U256::ZERO; len_m];
+
     // Initialize out = base
-    let mut out = base.clone();
+    let mut out_len = base.len();
+    out[..out_len].copy_from_slice(&base);
     for &bit in bits.iter().skip(1) {
-        if out.len() == 1 && out[0].is_zero() {
+        if out_len == 1 && out[0].is_zero() {
             // Exit with out = 0 if the result is already zero,
             // since it will remain zero regardless of the remaining bits
             break;
         }
 
         // Compute out = out² (mod modulus)
-        out = square_and_reduce_long(
-            &out,
+        out_len = square_and_reduce_long(
+            &out[..out_len],
             modulus,
             &mut scratch,
+            &mut next,
             #[cfg(feature = "hints")]
             hints,
         );
+        core::mem::swap(&mut out, &mut next);
 
         if bit == 1 {
             // Compute out = (out * base) (mod modulus)
-            out = mul_and_reduce_long(
-                &out,
+            out_len = mul_and_reduce_long(
+                &out[..out_len],
                 &base,
                 modulus,
                 &mut scratch,
+                &mut next,
                 #[cfg(feature = "hints")]
                 hints,
             );
+            core::mem::swap(&mut out, &mut next);
         }
     }
 
+    out.truncate(out_len);
     out
 }
 
@@ -302,6 +313,8 @@ pub(crate) unsafe fn modexp_bytes_c(
 /// # Safety
 /// - `base_ptr` points to `base_len` u64s (little-endian), `base_len` non-zero
 /// - `exp_ptr` points to `exp_len` u64s (little-endian), `exp_len` non-zero
+/// - `base` has no leading zero words (zero is one word), or the call may panic; `exp` and
+///   the modulus may have them
 /// - `modulus_ptr` points to `modulus_len` u64s (little-endian)
 /// - `result_ptr` points to a writable region of at least `modulus_len` u64s
 ///
@@ -343,6 +356,11 @@ pub unsafe extern "C" fn modexp_u64_c(
 
     let base = U256::flat_to_slice(&base_padded);
     let modulus = U256::flat_to_slice(&modulus_padded);
+    // Drop the modulus' leading zero limbs (keeping one): the division checks compare lengths
+    // first, so a zero-padded modulus would let an unreduced remainder hint pass.
+    let modulus = &modulus[..modulus.iter().rposition(|l| !l.is_zero()).map_or(1, |top| top + 1)];
+    // `modexp` also takes the exponent without leading zero words.
+    let exp = &exp[..exp.iter().rposition(|w| *w != 0).map_or(1, |top| top + 1)];
 
     let result_u256 = modexp(
         base,

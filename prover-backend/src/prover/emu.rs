@@ -3,7 +3,7 @@ use crate::guest::ProgramId;
 use crate::GuestProgram;
 use crate::{
     check_paths_exist,
-    prover::{ProverBackend, ProverEngine, ZiskBackend, ZiskProver},
+    prover::{ProverBackend, ProverEngine, ProverJob, ZiskBackend, ZiskProver},
     ExecuteOutput, ProveOutput, VerifyConstraintsOutput, ZiskAggPhaseResult, ZiskPhaseResult,
 };
 use crate::{ensure_program_vk, get_rom_bin_path, BackendProverOpts};
@@ -23,7 +23,7 @@ use zisk_common::{
     StatsCostPerType, VadcopKind, ZiskExecutorTime,
 };
 use zisk_core::ZiskRom;
-use zisk_executor::ZiskExecutor;
+use zisk_executor::{HostMemoryMargin, ZiskExecutor};
 use zisk_precomp_hints::HintsProcessor;
 use zisk_transpiler_common::ZiskTranspiler;
 
@@ -74,6 +74,7 @@ impl EmuProver {
         shared_tables: bool,
         options: ProofmanOptions,
         logging_config: Option<LoggingConfig>,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         let core_prover = EmuCoreProver::new(
             snark_wrapper,
@@ -83,6 +84,7 @@ impl EmuProver {
             shared_tables,
             options,
             logging_config,
+            memory_margin,
         )?;
 
         let program_cache = Arc::new(RwLock::new(HashMap::new()));
@@ -104,6 +106,7 @@ impl ProverEngine for EmuProver {
         _with_hints: bool,
         _emulator_only: bool,
     ) -> Result<ProgramVK> {
+        self.core_prover.backend.forget_registered_program();
         let pctx = self.core_prover.backend.get_pctx()?;
 
         let program_vk = ensure_program_vk(&pctx, elf)?;
@@ -133,7 +136,7 @@ impl ProverEngine for EmuProver {
         self.core_prover.backend.set_stdin_and_random_seed(stdin, seed)
     }
 
-    fn register_program(&self, program_id: &ProgramId, _with_hints: bool) -> Result<()> {
+    fn begin_job_for(&self, program_id: &ProgramId, _with_hints: bool) -> Result<ProverJob> {
         let rom = self
             .program_cache
             .read()
@@ -144,7 +147,8 @@ impl ProverEngine for EmuProver {
         })?;
         let pctx = self.core_prover.backend.get_pctx()?;
         let rom_bin_path = get_rom_bin_path(&pctx, program_id)?;
-        self.core_prover.backend.register_program(rom, &rom_bin_path, false)
+        self.core_prover.backend.register_program(rom, &rom_bin_path, false)?;
+        Ok(ProverJob::new(program_id.clone(), false, None))
     }
 
     fn executed_steps(&self) -> u64 {
@@ -175,27 +179,28 @@ impl ProverEngine for EmuProver {
         self.core_prover.backend.get_execution_info()
     }
 
+    fn begin_job(&self, program: &GuestProgram) -> Result<ProverJob> {
+        self.begin_job_for(&program.program_id, false)
+    }
+
     fn execute(
         &self,
-        program: &GuestProgram,
+        _job: &ProverJob,
         stdin: ZiskStdin,
         seed: RandomSeed,
     ) -> Result<ExecuteOutput> {
-        self.register_program(&program.program_id, false)?;
         self.core_prover.backend.execute(stdin, seed)
     }
 
     fn stats(
         &self,
-        program: &GuestProgram,
+        _job: &ProverJob,
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)> {
-        self.register_program(&program.program_id, false)?;
-        self.core_prover.backend.stats(stdin, seed, debug_info, minimal_memory, mpi_node)
+        self.core_prover.backend.stats(stdin, seed, debug_info, mpi_node)
     }
 
     fn get_instance_trace(
@@ -224,24 +229,22 @@ impl ProverEngine for EmuProver {
 
     fn verify_constraints(
         &self,
-        program: &GuestProgram,
+        _job: &ProverJob,
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
     ) -> Result<VerifyConstraintsOutput> {
-        self.register_program(&program.program_id, false)?;
         self.core_prover.backend.verify_constraints(stdin, seed, debug_info)
     }
 
     fn prove(
         &self,
-        program: &GuestProgram,
+        _job: &ProverJob,
         stdin: ZiskStdin,
         seed: RandomSeed,
         proof_kind: ProofKind,
         prover_options: BackendProverOpts,
     ) -> Result<ProveOutput> {
-        self.register_program(&program.program_id, false)?;
         self.core_prover.backend.prove(stdin, seed, proof_kind, prover_options)
     }
 
@@ -257,8 +260,8 @@ impl ProverEngine for EmuProver {
             ProofKind::VadcopFinalMinimal => {
                 self.core_prover.backend.minimal(proof, publics_full, source_kind, seed)
             }
-            ProofKind::Plonk => {
-                self.core_prover.backend.plonk(proof, publics_full, source_kind, seed)
+            ProofKind::Snark => {
+                self.core_prover.backend.snark(proof, publics_full, source_kind, seed)
             }
             _ => Err(anyhow::anyhow!("Unsupported proof mode for wrap: {:?}", proof_kind)),
         }
@@ -366,6 +369,22 @@ impl ProverEngine for EmuProver {
     fn wait_until_proofman_ready(&self) {
         self.core_prover.backend.wait_until_proofman_ready();
     }
+
+    fn abort_cluster(&self, code: i32) -> ! {
+        self.core_prover.backend.abort_cluster(code)
+    }
+
+    fn cluster_all_ok(&self, ok: bool) -> bool {
+        self.core_prover.backend.cluster_all_ok(ok)
+    }
+
+    fn mpi_send(&self, dest: i32, tag: i32, data: &[u8]) {
+        self.core_prover.backend.mpi_send(dest, tag, data);
+    }
+
+    fn mpi_try_receive(&self, tag: i32) -> Option<(i32, Vec<u8>)> {
+        self.core_prover.backend.mpi_try_receive(tag)
+    }
 }
 
 /// Low-level EMU prover holding the initialized `ProofMan` backend and this
@@ -388,6 +407,7 @@ impl EmuCoreProver {
         shared_tables: bool,
         options: ProofmanOptions,
         logging_config: Option<LoggingConfig>,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         check_paths_exist(&proving_key)?;
         zisk_setup::check_setup_version(&proving_key)?;
@@ -426,6 +446,7 @@ impl EmuCoreProver {
             shared_tables,
             false,
             options.packed,
+            memory_margin,
         )?;
 
         // No ROM-histogram assembly here, so the collectors own the column. The executor would

@@ -15,13 +15,13 @@
 use zisk_common::ComponentBuilder;
 use zisk_core::{
     ARITH_EQ_384_OP_TYPE_ID, ARITH_EQ_OP_TYPE_ID, BIG_INT_OP_TYPE_ID, BLAKE2B_OP_TYPE_ID,
-    BLAKE2S_OP_TYPE_ID, BLAKE3_OP_TYPE_ID, KECCAK_OP_TYPE_ID, POSEIDON_OP_TYPE_ID,
-    SHA256_OP_TYPE_ID, TWISTED_EDWARDS_OP_TYPE_ID,
+    BLAKE2S_OP_TYPE_ID, BLAKE3_OP_TYPE_ID, KECCAK_OP_TYPE_ID, POSEIDON2_KOALABEAR_OP_TYPE_ID,
+    POSEIDON_OP_TYPE_ID, SHA256_OP_TYPE_ID, TWISTED_EDWARDS_OP_TYPE_ID,
 };
 use zisk_pil::{
     ADD_256_AIR_IDS, ARITH_EQ_384_AIR_IDS, ARITH_EQ_384_LARGE_AIR_IDS, BLAKE_2_BR_AIR_IDS,
-    BLAKE_2_S_AIR_IDS, BLAKE_3_F_AIR_IDS, KECCAKF_AIR_IDS, POSEIDON_AIR_IDS, SHA_256_F_AIR_IDS,
-    TWISTED_EDWARDS_AIR_IDS,
+    BLAKE_2_S_AIR_IDS, BLAKE_3_F_AIR_IDS, POSEIDON_2_KOALA_BEAR_AIR_IDS, POSEIDON_AIR_IDS,
+    SHA_256_F_AIR_IDS, TWISTED_EDWARDS_AIR_IDS,
 };
 
 /// Every height of the `ArithEq384` air, which the planner sizes as one ladder. Keep in step with
@@ -44,9 +44,12 @@ use zisk_precomp_blake2::{
 use zisk_precomp_blake3::{Blake3Collector, Blake3CounterInputGen, Blake3Instance, Blake3Manager};
 use zisk_precomp_keccakf::{
     KeccakfCollector, KeccakfCounterInputGen, KeccakfInstance, KeccakfManager,
+    KECCAKF_FAMILY_AIR_IDS,
 };
 use zisk_precomp_poseidon::{
-    PoseidonCollector, PoseidonCounterInputGen, PoseidonInstance, PoseidonManager,
+    Poseidon2KoalaBearCollector, Poseidon2KoalaBearCounterInputGen, Poseidon2KoalaBearInstance,
+    Poseidon2KoalaBearManager, PoseidonCollector, PoseidonCounterInputGen, PoseidonInstance,
+    PoseidonManager,
 };
 use zisk_precomp_sha256f::{
     Sha256fCollector, Sha256fCounterInputGen, Sha256fInstance, Sha256fManager,
@@ -59,7 +62,7 @@ use zisk_precomp_twisted_edwards::{
 crate::register_precompiles! {
     Keccakf [
         op: KECCAK_OP_TYPE_ID,
-        air: KECCAKF_AIR_IDS,
+        air: KECCAKF_FAMILY_AIR_IDS,
         rank_assign: true,
     ] => KeccakfManager<F>,
     Sha256f [
@@ -87,6 +90,11 @@ crate::register_precompiles! {
         air: BLAKE_2_S_AIR_IDS,
         rank_assign: false,
     ] => Blake2sManager<F>,
+    Poseidon2KoalaBear [
+        op: POSEIDON2_KOALABEAR_OP_TYPE_ID,
+        air: POSEIDON_2_KOALA_BEAR_AIR_IDS,
+        rank_assign: false,
+    ] => Poseidon2KoalaBearManager<F>,
     ArithEq [
         op: ARITH_EQ_OP_TYPE_ID,
         air: ARITH_EQ_CONFIG_AIR_IDS,
@@ -136,6 +144,15 @@ mod tests {
             registered,
             family(|n| n.starts_with("Arith") && n != "Arith" && !n.starts_with("ArithEq384"))
         );
+    }
+
+    /// Same pin for the Keccak-f family: `Keccakf` proves the permutations and `KeccakfProxy` the
+    /// invocations, and one manager builds the instances of both. The table airs are virtual.
+    #[test]
+    fn every_keccakf_air_in_the_pilout_has_a_state_machine() {
+        let mut registered = KECCAKF_FAMILY_AIR_IDS.to_vec();
+        registered.sort_unstable();
+        assert_eq!(registered, family(|n| n.starts_with("Keccakf") && !n.ends_with("Table")));
     }
 
     #[test]

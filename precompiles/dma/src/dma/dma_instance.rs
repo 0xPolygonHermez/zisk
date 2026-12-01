@@ -10,7 +10,7 @@ use crate::save_dma_collectors;
 #[cfg(feature = "save_dma_inputs")]
 use crate::DmaInput;
 use crate::{DmaCheckPoint, DmaModule};
-use proofman_common::{AirInstance, ProofCtx, ProofmanResult, SetupCtx};
+use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 use std::sync::Arc;
 use zisk_common::{
@@ -61,6 +61,11 @@ impl<F: PrimeField64> DmaInstance<F> {
 }
 
 impl<F: PrimeField64> Instance<F> for DmaInstance<F> {
+    /// Its collectors reserve their chunk's inputs, fixed-size values.
+    fn collector_capacity_bytes(&self) -> u64 {
+        DmaCheckPoint::of(&self.ictx).inputs() * std::mem::size_of::<crate::DmaInput>() as u64
+    }
+
     /// Computes the witness for the Dma execution plan.
     ///
     /// This method leverages the `DmaSM` to generate an `AirInstance` using the collected
@@ -78,7 +83,7 @@ impl<F: PrimeField64> Instance<F> for DmaInstance<F> {
         collectors: Vec<(usize, Box<dyn BusDevice<PayloadType>>)>,
         trace_buffer: Vec<F>,
         packed: bool,
-    ) -> ProofmanResult<Option<AirInstance<F>>> {
+    ) -> zisk_common::WitnessResult<F> {
         #[cfg(feature = "save_dma_collectors")]
         let (debug, inputs): (Vec<_>, Vec<_>) = collectors
             .into_iter()

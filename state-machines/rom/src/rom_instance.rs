@@ -4,7 +4,7 @@ use std::sync::{atomic::AtomicU64, Arc};
 
 use crate::rom_counter::RomCounter;
 use crate::{RomError, RomResult};
-use proofman_common::{AirInstance, ProofCtx, ProofmanError, ProofmanResult, SetupCtx, TraceInfo};
+use proofman_common::{AirInstance, ProofCtx, ProofmanError, SetupCtx, TraceInfo};
 use proofman_fields::PrimeField64;
 use rayon::prelude::*;
 use zisk_asm_runner::{AsmRHData, AsmRunnerRH};
@@ -255,6 +255,12 @@ impl RomInstance {
 }
 
 impl<F: PrimeField64> Instance<F> for RomInstance {
+    /// Its collectors count into the instance's own per-instruction counters, which exist before
+    /// any collect, and on the assembly path there are none: they hold nothing of their own.
+    fn collector_capacity_bytes(&self) -> u64 {
+        0
+    }
+
     fn compute_witness(
         &self,
         _pctx: &ProofCtx<F>,
@@ -262,7 +268,7 @@ impl<F: PrimeField64> Instance<F> for RomInstance {
         collectors: Vec<(usize, Box<dyn BusDevice<PayloadType>>)>,
         trace_buffer: Vec<F>,
         _packed: bool,
-    ) -> ProofmanResult<Option<AirInstance<F>>> {
+    ) -> zisk_common::WitnessResult<F> {
         tracing::debug!("··· Creating Rom instance [{} rows]", RomTrace::<F>::NUM_ROWS);
 
         // The ASM arm is where this execution's histogram runner is finally joined, if
@@ -493,8 +499,8 @@ mod tests {
 
         let air = RomInstance::compute_witness_from_rust::<F>(&rom, &stats, buf);
 
-        for i in 0..10 {
-            assert_eq!(air.trace[i], sentinel);
+        for &value in &air.trace[..10] {
+            assert_eq!(value, sentinel);
         }
     }
 

@@ -3,9 +3,9 @@ name = "zisk-cluster-common"
 description = "Shared types and utilities for the ZisK distributed proving cluster"
 version = { workspace = true }
 edition = { workspace = true }
+rust-version = { workspace = true }
 license = { workspace = true }
 keywords = { workspace = true }
-homepage = { workspace = true }
 repository = { workspace = true }
 documentation = { workspace = true }
 categories = { workspace = true }
@@ -24,3 +24,4 @@ serde = { workspace = true, features = ["derive"] }
 uuid = { version = "1.0", features = ["v4"] }
 anyhow = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
+sysinfo = { workspace = true }

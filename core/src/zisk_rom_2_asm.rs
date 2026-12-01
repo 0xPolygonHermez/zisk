@@ -6,12 +6,18 @@ use std::path::Path;
 
 use ziskos::zisklib::{FCALL_INPUT_READY_ID, FCALL_RANDOM_SEED_ID};
 
+#[cfg(feature = "sp")]
+use crate::SRC_SP;
 use crate::{
     frops_asm::{self, FropsCallSite, FropsOperand, FropsSpec},
     zisk_ops::ZiskOp,
     ZiskInst, ZiskRom, EXTRA_PARAMS_ADDR, FLOAT_LIB_ROM_ADDR, FREE_INPUT_ADDR, INPUT_ADDR, M64,
-    REGS_IN_MAIN_TO, ROM_ADDR, ROM_ENTRY, SRC_C, SRC_IMM, SRC_IND, SRC_MEM, SRC_REG, SRC_STEP,
-    STORE_IND, STORE_MEM, STORE_NONE, STORE_REG, UART_ADDR, ZISKLIB_ROM_ADDR,
+    REGS_IN_MAIN_TO, ROM_ADDR, ROM_ENTRY, SRC_C, SRC_IMM, SRC_IND, SRC_MEM, SRC_REG, STORE_IND,
+    STORE_MEM, STORE_NONE, STORE_REG, UART_ADDR, ZISKLIB_ROM_ADDR,
+};
+use crate::{
+    zisk_ops::blake2b_gap_is_provable, BLAKE2B_RD_CHAIN, BLAKE2B_ROUND_MASK, BLAKE2B_WR_CHAIN,
+    KECCAKF_XOR_LANES,
 };
 
 /// Last register held in the main trace; the asm keeps a `reg_N` slot for r0..=LAST_REG.
@@ -65,8 +71,21 @@ const REG_PC: &str = "r8";
 //   - rsi
 //   - rsp
 
-// Only used to calculate histogram position for every rom pc
-const TRACE_ADDR_NUMBER: u64 = 0xd0000000 + 0x20;
+// Only used to calculate histogram position for every rom pc. TRACE_ADDR in
+// emulator-asm/src/constants.hpp: above the end of the RAM (0x1_4000_0000).
+const TRACE_ADDR_NUMBER: u64 = 0x2_0000_0000 + 0x20;
+
+// Control input and output shared memory pages, mapped by the emulator at these fixed addresses.
+// They must match CONTROL_INPUT_ADDR and CONTROL_OUTPUT_ADDR in emulator-asm/src/constants.hpp.
+// The generated code accesses them as absolute 32-bit displacements, which are sign-extended, so
+// they must lie below 2GB; and they must lie outside the guest data regions, so they sit just
+// below INPUT_ADDR, at the top of the BIOS ROM span, which the guest never accesses as data.
+const CONTROL_INPUT_ADDR: u64 = 0x0FF0_0000;
+const CONTROL_OUTPUT_ADDR: u64 = 0x0FF0_1000;
+const _: () = {
+    assert!(CONTROL_INPUT_ADDR < 0x8000_0000 && CONTROL_OUTPUT_ADDR < 0x8000_0000);
+    assert!(CONTROL_OUTPUT_ADDR + 0x1000 <= INPUT_ADDR);
+};
 
 // Fcall params and result lengths
 // NOTE: if these parameters are update, review dma_constants.inc
@@ -87,26 +106,52 @@ const FCALL_LENGTH: u64 = FCALL_RESULT_GOT + 1;
 const XMM_MAPPED_REGS: [u64; 16] = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 //const XMM_MAPPED_REGS: [u64; 0] = []; // Used for debugging
 
-const F_MOPS_CLEAR_WRITE_BYTE: u64 = 1 << 37;
+const F_MOPS_CLEAR_WRITE_BYTE: u64 = 0x20 << F_MOPS_MODE_SHIFT;
 
-const F_MOPS_BLOCK_READ: u64 = 0x0000_000A_0000_0000;
-const F_MOPS_BLOCK_WRITE: u64 = 0x0000_000B_0000_0000;
+// Memory-ops records are tagged 8-byte words: bit 63 set on the header word, clear on payload
+// words, so a consumer finds record boundaries in parallel. A read is one header word; a write
+// adds the value with its bit 63 moved to header bit 62; a block read adds the step field. The
+// light form (no values, no steps: header bits 59 and 62) is one word per record. The byte
+// address takes bits 0-32 (addresses are 33 bits wide) and the mode starts at bit 33. Layout:
+// state-machines/mem-cpp/cpp/mops_format.hpp.
+const F_MOPS_TAG: u64 = 1 << 63;
+const F_MOPS_MODE_SHIFT: u64 = 33;
 
-const F_MOPS_READ_8: u64 = 0x0000_0008_0000_0000;
-const F_MOPS_READ_4: u64 = 0x0000_0004_0000_0000;
-const F_MOPS_READ_2: u64 = 0x0000_0002_0000_0000;
-const F_MOPS_READ_1: u64 = 0x0000_0001_0000_0000;
+const F_MOPS_BLOCK_READ: u64 = (0x0A << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 
-const F_MOPS_WRITE_8: u64 = 0x0000_0018_0000_0000;
-const F_MOPS_WRITE_4: u64 = 0x0000_0014_0000_0000;
-const F_MOPS_WRITE_2: u64 = 0x0000_0012_0000_0000;
-const F_MOPS_WRITE_1: u64 = 0x0000_0011_0000_0000;
+const F_MOPS_READ_8: u64 = (0x08 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_READ_4: u64 = (0x04 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_READ_2: u64 = (0x02 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_READ_1: u64 = (0x01 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 
-const F_MOPS_ALIGNED_READ: u64 = 0x0000_000C_0000_0000;
-const F_MOPS_ALIGNED_WRITE: u64 = 0x0000_000D_0000_0000;
+const F_MOPS_WRITE_8: u64 = (0x18 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_WRITE_4: u64 = (0x14 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_WRITE_2: u64 = (0x12 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_WRITE_1: u64 = (0x11 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+
+const F_MOPS_ALIGNED_READ: u64 = (0x0C << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+/// An aligned 8-byte read with its value: the free-input word, whose reads are fcall results.
+const F_MOPS_READ_8_VALUE: u64 = (0x28 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+const F_MOPS_ALIGNED_WRITE: u64 = (0x0D << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 // const F_MOPS_ALIGNED_BLOCK_READ: u64 = 0x0000_000E_0000_0000;
-// const F_MOPS_ALIGNED_BLOCK_WRITE: u64 = 0x0000_000F_0000_0000;
-const F_MOPS_BLOCK_LENGTH_SHIFT: u64 = 36;
+const F_MOPS_ALIGNED_BLOCK_WRITE: u64 = (0x0F << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+// Light form: a write header without a value word, a block header without a step word.
+const F_MOPS_NO_VALUE_BIT: u64 = 59;
+const F_MOPS_NO_PAYLOAD_BIT: u64 = 62;
+const F_MOPS_BLOCK_LENGTH_SHIFT: u64 = 37;
+/// The widest block one record holds (25 bits of count); the DMA recorders split longer blocks.
+const F_MOPS_BLOCK_LENGTH_MAX: u64 = (1 << 25) - 1;
+// Non-block headers: `(step_in_chunk << 2) | slot` at bits 39-58. Block records carry the same
+// field, at the same position, in their payload word.
+const F_MOPS_STEP_SHIFT: u64 = 39;
+/// Trace space the memory-ops runner keeps for the initialised-data records at the ROM entry,
+/// two words per data word (constants.hpp MAX_MO_INIT_DATA_MARGIN).
+pub const MAX_MO_INIT_DATA_MARGIN: u64 = 64 << 20;
+/// The most memory-ops bytes one step can write (constants.hpp TRACE_TARGET_MO mirrors it): the
+/// runner keeps that much room before the end of the mapped stream.
+pub const MAX_MO_BYTES_PER_STEP: u64 = 1024;
+// The step field of a record holds the step in its chunk and 2 slot bits in 20 bits.
+const _: () = assert!(crate::CHUNK_SIZE_BITS + 2 <= 20);
 
 // const PRECOMPILE_BUFFER_SIZE_IN_BYTES: u64 = 0x100000; // 1MB
 const PRECOMPILE_BUFFER_SIZE_IN_BYTES: u64 = 0x8000000; // 128MB
@@ -149,6 +194,8 @@ pub enum AsmGenerationMethod {
     AsmRomHistogram,
     /// Generate assembly code to compute the memory operations [w/r, width, address] trace
     AsmMemOp,
+    /// The memory operations trace in its light form: one word per record, no values, no steps
+    AsmMemOpLight,
 }
 
 #[derive(Default, Debug, Clone)]
@@ -160,8 +207,18 @@ pub struct ZiskAsmRegister {
                          // (e.g. "rax")
 }
 
+/// A precompile output block whose per-word write records are emitted once the precompile ran.
+#[derive(Debug, Clone)]
+struct MopsPendingWrite {
+    /// Parameter slot holding the block's address, or `None` when `mops_base` is the block.
+    param_index: Option<u64>,
+    words: u64,
+}
+
 #[derive(Default, Debug, Clone)]
 pub struct ZiskAsmContext {
+    mops_pending_writes: Vec<MopsPendingWrite>,
+    mem_mops_base: String,
     pc: u64,
     next_pc: u64,
     flag_is_always_one: bool,
@@ -194,7 +251,7 @@ pub struct ZiskAsmContext {
     mem_chunk_start_step: String,
     fcall_ctx: String,
     mem_rsp: String,        // Backup of rsp register value from caller
-    mem_free_input: String, // Free input address (0x40000000) used in free call operations, but stored in memory to allow sharing the input shared memory
+    mem_free_input: String, // Free input address (FREE_INPUT_ADDR) used in free call operations, but stored in memory to allow sharing the input shared memory
     mem_precompile_results_address: String, // Address where precompile results are read from
     mem_precompile_written_address: String, // Address where precompile written counter is stored
     mem_precompile_read_address: String, // Address where precompile read counter is stored
@@ -229,6 +286,10 @@ impl ZiskAsmContext {
     }
     pub fn mem_op(&self) -> bool {
         self.mode == AsmGenerationMethod::AsmMemOp
+            || self.mode == AsmGenerationMethod::AsmMemOpLight
+    }
+    pub fn light_mops(&self) -> bool {
+        self.mode == AsmGenerationMethod::AsmMemOpLight
     }
 
     // Creates a comment with the specified prefix and sufix, i.e. with the requested syntax
@@ -258,9 +319,11 @@ impl ZiskAsmContext {
         matches!(
             zisk_op,
             ZiskOp::Keccak
+                | ZiskOp::KeccakXor
                 | ZiskOp::Sha256
                 | ZiskOp::Poseidon2
                 | ZiskOp::Poseidon1
+                | ZiskOp::Poseidon2KoalaBear
                 | ZiskOp::Arith256
                 | ZiskOp::Arith256Mod
                 | ZiskOp::Secp256k1Add
@@ -599,16 +662,20 @@ impl ZiskRom2Asm {
         ctx.mem_trace_address = format!("qword {}[MEM_TRACE_ADDRESS]", ctx.ptr);
         ctx.mem_chunk_address = format!("qword {}[MEM_CHUNK_ADDRESS]", ctx.ptr);
         ctx.mem_chunk_start_step = format!("qword {}[MEM_CHUNK_START_STEP]", ctx.ptr);
+        ctx.mem_mops_base = format!("qword {}[MEM_MOPS_BASE]", ctx.ptr);
         ctx.fcall_ctx = "fcall_ctx".to_string();
         ctx.mem_rsp = format!("qword {}[MEM_RSP]", ctx.ptr);
         ctx.mem_free_input = format!("qword {}[MEM_FREE_INPUT]", ctx.ptr);
         if ctx.precompile_results() {
             ctx.mem_precompile_results_address =
                 format!("qword {}[MEM_PRECOMPILE_RESULTS_ADDRESS]", ctx.ptr);
-            ctx.mem_precompile_written_address = format!("qword {}[0x70000000]", ctx.ptr);
-            ctx.mem_precompile_read_address = format!("qword {}[0x70001000]", ctx.ptr);
+            ctx.mem_precompile_written_address =
+                format!("qword {}[0x{CONTROL_INPUT_ADDR:x}]", ctx.ptr);
+            ctx.mem_precompile_read_address =
+                format!("qword {}[0x{CONTROL_OUTPUT_ADDR:x}]", ctx.ptr);
         }
-        ctx.mem_input_written_address = format!("qword {}[0x70000010]", ctx.ptr);
+        ctx.mem_input_written_address =
+            format!("qword {}[0x{:x}]", ctx.ptr, CONTROL_INPUT_ADDR + 0x10);
 
         // Preamble
         *code += ".intel_syntax noprefix\n";
@@ -622,8 +689,10 @@ impl ZiskRom2Asm {
         *code += ".comm MEM_END, 8, 8\n";
         *code += ".comm MEM_ERROR, 8, 8\n";
         *code += ".comm MEM_TRACE_ADDRESS, 8, 8\n";
+        *code += ".comm MEM_MOPS_BASE, 8, 8\n";
         *code += ".comm MEM_CHUNK_ADDRESS, 8, 8\n";
         *code += ".comm MEM_CHUNK_START_STEP, 8, 8\n";
+        *code += ".comm MEM_BLAKE2B_CHAIN, 8, 8\n";
         *code += ".comm MEM_RSP, 8, 8\n";
         *code += ".comm MEM_FREE_INPUT, 8, 8\n";
         if ctx.precompile_results() {
@@ -660,6 +729,9 @@ impl ZiskRom2Asm {
         *code += ".extern print_char\n";
         *code += ".extern print_step\n";
         *code += ".extern opcode_keccak\n";
+        *code += ".extern opcode_keccak_mt\n";
+        *code += ".extern opcode_keccak_xor\n";
+        *code += ".extern opcode_keccak_xor_mt\n";
         *code += ".extern opcode_sha256\n";
         *code += ".extern opcode_poseidon2\n";
         *code += ".extern opcode_poseidon1\n";
@@ -1068,13 +1140,9 @@ impl ZiskRom2Asm {
         Self::push_external_registers(&mut ctx, code);
 
         // Initialize ROM data from rom.ro_data
-        for i in 0..rom.ro_data_64.len() {
-            for (j, value) in rom.ro_data_64[i].data.iter().enumerate() {
-                *code += &format!(
-                    "\tmov {}, 0x{:x}\n",
-                    REG_ADDRESS,
-                    rom.ro_data_64[i].addr + (j as u64) * 8
-                );
+        for section in &rom.ro_data_64 {
+            for (j, value) in section.data.iter().enumerate() {
+                *code += &format!("\tmov {}, 0x{:x}\n", REG_ADDRESS, section.addr + (j as u64) * 8);
                 *code += &format!("\tmov {}, 0x{:x}\n", REG_VALUE, value);
                 *code += &format!("\tmov qword {}[{}], {}\n", ctx.ptr, REG_ADDRESS, REG_VALUE);
             }
@@ -1094,13 +1162,9 @@ impl ZiskRom2Asm {
         Self::push_external_registers(&mut ctx, code);
 
         // Initialize ROM data from rom.rw_data_64
-        for i in 0..rom.rw_data_64.len() {
-            for (j, value) in rom.rw_data_64[i].data.iter().enumerate() {
-                *code += &format!(
-                    "\tmov {}, 0x{:x}\n",
-                    REG_ADDRESS,
-                    rom.rw_data_64[i].addr + (j as u64) * 8
-                );
+        for section in &rom.rw_data_64 {
+            for (j, value) in section.data.iter().enumerate() {
+                *code += &format!("\tmov {}, 0x{:x}\n", REG_ADDRESS, section.addr + (j as u64) * 8);
                 *code += &format!("\tmov {}, 0x{:x}\n", REG_VALUE, value);
                 *code += &format!("\tmov qword {}[{}], {}\n", ctx.ptr, REG_ADDRESS, REG_VALUE);
             }
@@ -1496,7 +1560,7 @@ impl ZiskRom2Asm {
                 }
 
                 if ctx.mem_op() {
-                    Self::src_read_mops(ctx, code);
+                    Self::src_read_mops(ctx, code, 0);
                 }
 
                 ctx.a.is_saved = true;
@@ -1529,34 +1593,33 @@ impl ZiskRom2Asm {
                 // DEBUG: Used only to get register traces:
                 //*s += &format!("\tmov {}, {} {}\n", REG_A, ctx.a.string_value, ctx.commit_str("a = a_value"));
             }
-            SRC_STEP => {
-                *code += &ctx.full_line_comment("a=SRC_STEP".to_string());
+            #[cfg(feature = "sp")]
+            SRC_SP => {
+                *code += &ctx.full_line_comment("a=SRC_SP".to_string());
                 let store_a_reg = if ctx.store_a_in_c { REG_C } else { REG_A };
                 let store_a_reg_name = if ctx.store_a_in_c { "c" } else { "a" };
                 *code += &format!(
                     "\tmov {}, {} {}\n",
                     store_a_reg,
-                    ctx.mem_step,
-                    ctx.comment(format!("{store_a_reg_name} = step"))
+                    ctx.mem_sp,
+                    ctx.comment(format!("{store_a_reg_name} = sp"))
                 );
-                if ctx.minimal_trace() {
-                    *code += &format!(
-                        "\tadd {}, chunk_size {}\n",
-                        store_a_reg,
-                        ctx.comment(format!("{store_a_reg_name} += chunk_size"))
-                    );
-                    *code += &format!(
-                        "\tsub {}, {} {}\n",
-                        store_a_reg,
-                        REG_STEP,
-                        ctx.comment(format!("{store_a_reg_name} -= step_count_down"))
-                    );
-                }
                 ctx.a.is_saved = !ctx.store_a_in_c;
             }
             _ => {
                 panic!("ZiskRom::source_a() Invalid a_src={} pc={}", instruction.a_src, ctx.pc)
             }
+        }
+
+        // With the store_a_in_c hint, a non-constant `a` was read into REG_C only, but a b
+        // indirection and an indirect store both form their address from REG_A, so copy it
+        // there too (a constant `a` is materialized from its value by those paths instead).
+        if ctx.store_a_in_c
+            && !ctx.a.is_constant
+            && (instruction.b_src == SRC_IND || instruction.store == STORE_IND)
+        {
+            *code += &format!("\tmov {}, {} {}\n", REG_A, REG_C, ctx.comment_str("a = c"));
+            ctx.a.is_saved = true;
         }
 
         /************/
@@ -1664,7 +1727,7 @@ impl ZiskRom2Asm {
                 ctx.b.is_saved = !ctx.store_b_in_c;
 
                 if ctx.mem_op() {
-                    Self::src_read_mops(ctx, code);
+                    Self::src_read_mops(ctx, code, 1);
                 }
             }
             SRC_IMM => {
@@ -1738,6 +1801,13 @@ impl ZiskRom2Asm {
 
                 // Calculate memory address
                 if instruction.b_offset_imm0 != 0 {
+                    // `add reg, imm` takes a sign-extended 32-bit immediate only
+                    assert!(
+                        (instruction.b_offset_imm0 as i64)
+                            == (instruction.b_offset_imm0 as i32 as i64),
+                        "b_offset_imm0 0x{:x} does not fit in an imm32",
+                        instruction.b_offset_imm0
+                    );
                     *code += &format!(
                         "\tadd {}, 0x{:x} {}\n",
                         reg_address,
@@ -2182,7 +2252,7 @@ impl ZiskRom2Asm {
                 // Check if address is constant and calculate it if so, to optimize code and get alignment info
                 let address_is_constant = ctx.a.is_constant && !instruction.store_use_sp;
                 let address_constant_value = if address_is_constant {
-                    (ctx.a.constant_value as i64 + instruction.store_offset) as u64
+                    ctx.a.constant_value.wrapping_add_signed(instruction.store_offset)
                 } else {
                     0
                 };
@@ -2207,10 +2277,16 @@ impl ZiskRom2Asm {
                         *code += &format!(
                             "\tmov {}, 0x{:x} {}\n",
                             reg_address,
-                            ctx.a.constant_value + instruction.store_offset as u64,
+                            ctx.a.constant_value.wrapping_add(instruction.store_offset as u64),
                             ctx.comment_str("a(address) = imm + offset")
                         );
                     } else if instruction.store_offset != 0 {
+                        // `add reg, imm` takes a sign-extended 32-bit immediate only
+                        assert!(
+                            instruction.store_offset == (instruction.store_offset as i32 as i64),
+                            "store_offset 0x{:x} does not fit in an imm32",
+                            instruction.store_offset
+                        );
                         *code += &format!(
                             "\tadd {}, 0x{:x} {}\n",
                             reg_address,
@@ -2593,6 +2669,45 @@ impl ZiskRom2Asm {
         // *code += &format!("\tmov rsi, {}\n", REG_C);
         // *code += &format!("\tcall _print_pc\n");
         // Self::pop_internal_registers(ctx, code, false);
+
+        /******/
+        /* SP */
+        /******/
+
+        // Update sp after the store: sp = (set_sp ? c : sp) + inc_sp. It is done before the
+        // step accounting, so that a chunk starting at the next step records the new sp.
+        #[cfg(feature = "sp")]
+        if instruction.set_sp || instruction.inc_sp != 0 {
+            *code += &ctx.full_line_comment("SP".to_string());
+            if instruction.set_sp {
+                if ctx.c.is_constant {
+                    *code += &format!(
+                        "\tmov {}, 0x{:x} {}\n",
+                        REG_VALUE,
+                        ctx.c.constant_value.wrapping_add_signed(instruction.inc_sp),
+                        ctx.comment_str("value = c(const) + inc_sp")
+                    );
+                } else {
+                    *code += &format!(
+                        "\tmov {}, {} {}\n",
+                        REG_VALUE,
+                        ctx.c.string_value,
+                        ctx.comment_str("value = c")
+                    );
+                    Self::add_inc_sp(ctx, code, instruction.inc_sp);
+                }
+            } else {
+                *code += &format!(
+                    "\tmov {}, {} {}\n",
+                    REG_VALUE,
+                    ctx.mem_sp,
+                    ctx.comment_str("value = sp")
+                );
+                Self::add_inc_sp(ctx, code, instruction.inc_sp);
+            }
+            *code +=
+                &format!("\tmov {}, {} {}\n", ctx.mem_sp, REG_VALUE, ctx.comment_str("sp = value"));
+        }
 
         /********/
         /* STEP */
@@ -5148,7 +5263,33 @@ impl ZiskRom2Asm {
 
                 // Get result from precompile results data
                 if ctx.precompile_results_keccak() {
+                    // The minimal trace carries the dedup word of every Keccak-f, which only
+                    // _opcode_keccak_mt() computes
+                    assert!(
+                        !ctx.minimal_trace(),
+                        "Keccak-f precompile results are not supported by the minimal trace"
+                    );
                     Self::precompile_results_array(ctx, code, unusual_code, "rdi", 25);
+                } else if ctx.minimal_trace() {
+                    // Call the keccak function, which returns the dedup word of this Keccak-f:
+                    // the index of its unique permutation and whether it repeats an earlier one
+                    Self::push_internal_registers(ctx, code, false);
+                    *code += "\tcall _opcode_keccak_mt\n";
+
+                    // Append the dedup word to the 25 input words already in mem_reads. The
+                    // mem_reads registers are callee-saved, and rax is restored by the pop below
+                    *code += &format!(
+                        "\tmov [{} + {}*8], rax {}\n",
+                        REG_MEM_READS_ADDRESS,
+                        REG_MEM_READS_SIZE,
+                        ctx.comment_str("mem_reads[25] = keccak dedup word")
+                    );
+                    *code += &format!(
+                        "\tinc {} {}\n",
+                        REG_MEM_READS_SIZE,
+                        ctx.comment_str("mem_reads_size++")
+                    );
+                    Self::pop_internal_registers(ctx, code, false);
                 } else {
                     // Call the keccak function
                     Self::push_internal_registers(ctx, code, false);
@@ -5158,9 +5299,77 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code +=
                     &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("Keccak: c = 0"));
+                ctx.c.is_saved = true;
+                ctx.flag_is_always_zero = true;
+            }
+            ZiskOp::KeccakXor => {
+                // Two direct operands: a = state address (receives the result), b = block address
+                *code += &ctx.full_line_comment("KeccakXor: rdi = a, rsi = b".to_string());
+
+                *code += &format!(
+                    "\tmov rdi, {} {}\n",
+                    ctx.a.string_value,
+                    ctx.comment_str("rdi = a = state address")
+                );
+                *code += &format!(
+                    "\tmov rsi, {} {}\n",
+                    ctx.b.string_value,
+                    ctx.comment_str("rsi = b = block address")
+                );
+
+                // Save the state, as it is before the XOR, and the block into mem_reads
+                if ctx.minimal_trace() {
+                    Self::precompiled_save_ab_mem_reads(ctx, code, 25, KECCAKF_XOR_LANES as u64);
+                }
+
+                // Save memory operations into mem_reads
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_ab_read_and_write(
+                        ctx,
+                        code,
+                        25,
+                        KECCAKF_XOR_LANES as u64,
+                        25,
+                    );
+                }
+
+                // There are no precompile results for a keccak_xor: it is always computed here
+                Self::push_internal_registers(ctx, code, false);
+                if ctx.minimal_trace() {
+                    // Returns the dedup word of the permutation, as _opcode_keccak_mt()
+                    *code += "\tcall _opcode_keccak_xor_mt\n";
+                    *code += &format!(
+                        "\tmov [{} + {}*8], rax {}\n",
+                        REG_MEM_READS_ADDRESS,
+                        REG_MEM_READS_SIZE,
+                        ctx.comment_str("mem_reads[42] = keccak dedup word")
+                    );
+                    *code += &format!(
+                        "\tinc {} {}\n",
+                        REG_MEM_READS_SIZE,
+                        ctx.comment_str("mem_reads_size++")
+                    );
+                } else {
+                    *code += "\tcall _opcode_keccak_xor\n";
+                }
+                Self::pop_internal_registers(ctx, code, false);
+
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
+                // Set result
+                *code += &format!(
+                    "\txor {}, {} {}\n",
+                    REG_C,
+                    REG_C,
+                    ctx.comment_str("KeccakXor: c = 0")
+                );
                 ctx.c.is_saved = true;
                 ctx.flag_is_always_zero = true;
             }
@@ -5201,6 +5410,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code +=
                     &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("SHA256: c = 0"));
@@ -5223,21 +5435,49 @@ impl ZiskRom2Asm {
                     ctx.b.string_value,
                     ctx.comment_str("rsi = b = input address")
                 );
-                *code += &format!(
-                    "\tmov rdx, {} {}\n",
+                // The Rust path asserts this per execution; generated code would run it unchecked
+                assert!(
+                    blake2b_gap_is_provable(inst.jmp_offset1 as u64),
+                    "[blake2b] static argument 0x{:x} has an unprovable gap at PC:0x{:08X}",
                     inst.jmp_offset1,
-                    ctx.comment(format!("rdx = index = {}", inst.jmp_offset1))
+                    ctx.pc
                 );
+                let round = inst.jmp_offset1 as u64 & BLAKE2B_ROUND_MASK;
+                *code += &format!(
+                    "\tmov rdx, {round} {}\n",
+                    ctx.comment(format!("rdx = index = {round}"))
+                );
+
+                // A chained round neither reads nor writes its state and m (they come from the
+                // previous round and go to the next one); the minimal trace logs its input only
+                // until the chunk has it, i.e. until a round that hands its state on
+                let rd_chain = inst.jmp_offset1 as u64 & BLAKE2B_RD_CHAIN != 0;
+                let wr_chain = inst.jmp_offset1 as u64 & BLAKE2B_WR_CHAIN != 0;
 
                 // Save data into mem_reads: the index first, then the state and the input
                 if ctx.minimal_trace() {
+                    let logged = format!("pc_{:x}_blake2b_chain_cached", ctx.pc);
+                    if rd_chain {
+                        *code += "\tcmp qword ptr [MEM_BLAKE2B_CHAIN], 0\n";
+                        *code += &format!("\tjne {logged}\n");
+                    }
                     Self::precompiled_save_static_arg_mem_reads(ctx, code, inst.jmp_offset1);
                     Self::precompiled_save_ab_mem_reads(ctx, code, 16, 16);
+                    if rd_chain {
+                        *code += &format!("{logged}:\n");
+                    }
+                    if wr_chain {
+                        *code += "\tmov qword ptr [MEM_BLAKE2B_CHAIN], 1\n";
+                    }
                 }
 
                 // Save memory operations into mem_reads
-                if ctx.mem_op() {
-                    Self::mem_op_precompiled_ab_read_and_write(ctx, code, 16, 16, 16);
+                if ctx.mem_op() && !rd_chain {
+                    Self::mem_op_array(ctx, code, "rdi", false, 16);
+                    Self::mem_op_array(ctx, code, "rsi", false, 16);
+                }
+                if ctx.mem_op() && !wr_chain {
+                    Self::mem_op_array(ctx, code, "rdi", true, 16);
                 }
 
                 // Get result from precompile results data
@@ -5252,6 +5492,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code +=
                     &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("Blake2b: c = 0"));
@@ -5295,6 +5538,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code +=
                     &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("Blake3: c = 0"));
@@ -5338,15 +5584,85 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code +=
                     &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("Blake2s: c = 0"));
                 ctx.c.is_saved = true;
                 ctx.flag_is_always_zero = true;
             }
-            ZiskOp::Poseidon2 | ZiskOp::Poseidon1 => {
-                let pname =
-                    if matches!(zisk_op, ZiskOp::Poseidon1) { "poseidon1" } else { "poseidon2" };
+            ZiskOp::DotF8 => {
+                // Experimental: b = address of the parameter block (see
+                // core/src/operations/dot_f8.rs). emulator-asm/src/dot_f8/ computes the result,
+                // writes the block sums and, for the minimal trace, appends the parameter block,
+                // the result and both vectors. It clobbers rax (b), rcx, rdx (flag), rsi, rdi
+                // and r9.
+                *code += &ctx.full_line_comment("DotF8: rdi = b".to_string());
+                *code += &format!(
+                    "\tmov rdi, {} {}\n",
+                    ctx.b.string_value,
+                    ctx.comment_str("rdi = b = parameter block address")
+                );
+                match ctx.mode {
+                    AsmGenerationMethod::AsmMinimalTraces => {
+                        assert_eq!(REG_MEM_READS_ADDRESS, "r12");
+                        assert_eq!(REG_MEM_READS_SIZE, "r13");
+                        assert_eq!(REG_STEP, "r14");
+                        *code += "\tcall dot_f8_mtrace\n";
+                    }
+                    AsmGenerationMethod::AsmRomHistogram | AsmGenerationMethod::AsmFast => {
+                        *code += "\tcall dot_f8_fast\n";
+                    }
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
+                        panic!(
+                            "dot_f8 is experimental: the assembly emulator supports it only in the \
+                             fast, minimal trace and ROM histogram modes"
+                        );
+                    }
+                }
+                *code += &format!("\tmov {}, rax {}\n", REG_C, ctx.comment_str("c = rax"));
+                ctx.c.is_saved = true;
+                ctx.flag_is_always_zero = true;
+            }
+            ZiskOp::DotBf16 => {
+                // Experimental: b = address of the parameter block (see
+                // core/src/operations/dot_bf16.rs). emulator-asm/src/dot_bf16/ computes the result,
+                // writes the block results and, for the minimal trace, appends the parameter
+                // block, the result and both vectors. It clobbers rax (b), rcx, rdx (flag), rsi,
+                // rdi and r9.
+                *code += &ctx.full_line_comment("DotBf16: rdi = b".to_string());
+                *code += &format!(
+                    "\tmov rdi, {} {}\n",
+                    ctx.b.string_value,
+                    ctx.comment_str("rdi = b = parameter block address")
+                );
+                match ctx.mode {
+                    AsmGenerationMethod::AsmMinimalTraces => {
+                        assert_eq!(REG_MEM_READS_ADDRESS, "r12");
+                        assert_eq!(REG_MEM_READS_SIZE, "r13");
+                        assert_eq!(REG_STEP, "r14");
+                        *code += "\tcall dot_bf16_mtrace\n";
+                    }
+                    AsmGenerationMethod::AsmRomHistogram | AsmGenerationMethod::AsmFast => {
+                        *code += "\tcall dot_bf16_fast\n";
+                    }
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
+                        panic!(
+                            "dot_bf16 is experimental: the assembly emulator supports it only in \
+                             the fast, minimal trace and ROM histogram modes"
+                        );
+                    }
+                }
+                *code += &format!("\tmov {}, rax {}\n", REG_C, ctx.comment_str("c = rax"));
+                ctx.c.is_saved = true;
+                ctx.flag_is_always_zero = true;
+            }
+            ZiskOp::Poseidon2 | ZiskOp::Poseidon1 | ZiskOp::Poseidon2KoalaBear => {
+                // In-place state of input_size bytes, handled by _opcode_<name>
+                let pname = zisk_op.name();
+                let words = zisk_op.input_size() / 8;
                 *code += &ctx.full_line_comment(format!("{pname}: rdi = A0"));
 
                 // Generate mem reads
@@ -5361,7 +5677,7 @@ impl ZiskRom2Asm {
                 // Copy read data into mem_reads_address and advance it
                 if ctx.minimal_trace() {
                     *code += &format!("\tmov {REG_ADDRESS}, rdi\n");
-                    for k in 0..16 {
+                    for k in 0..words {
                         *code += &format!(
                             "\tmov {}, [{} + {}] {}\n",
                             REG_VALUE,
@@ -5379,19 +5695,20 @@ impl ZiskRom2Asm {
                         );
                     }
 
-                    // Increment chunk.steps.mem_reads_size in 16 units
+                    // Increment chunk.steps.mem_reads_size in `words` units
                     *code += &format!(
-                        "\tadd {}, 16 {}\n",
+                        "\tadd {}, {} {}\n",
                         REG_MEM_READS_SIZE,
-                        ctx.comment_str("mem_reads_size += 16")
+                        words,
+                        ctx.comment(format!("mem_reads_size += {words}"))
                     );
                 }
 
-                // Trace 16 memory read operations
+                // Trace the memory read and write operations
                 if ctx.mem_op() {
                     *code += &format!("\tmov {REG_ADDRESS}, rdi\n");
-                    Self::mem_op_array(ctx, code, REG_ADDRESS, false, 16);
-                    Self::mem_op_array(ctx, code, REG_ADDRESS, true, 16);
+                    Self::mem_op_array(ctx, code, REG_ADDRESS, false, words);
+                    Self::mem_op_array(ctx, code, REG_ADDRESS, true, words);
                 }
 
                 // Call the poseidon function for the selected family
@@ -5401,6 +5718,9 @@ impl ZiskRom2Asm {
                 Self::pop_internal_registers(ctx, code, false);
                 //Self::assert_rsp_is_aligned(ctx, code);
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!(
                     "\txor {}, {} {}\n",
@@ -5454,6 +5774,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5518,6 +5841,9 @@ impl ZiskRom2Asm {
                     // *code += "\tpop rax\n";
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5560,6 +5886,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5622,6 +5951,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5664,6 +5996,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5726,6 +6061,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -5982,6 +6320,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6044,6 +6385,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6086,6 +6430,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6128,6 +6475,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6170,6 +6520,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6217,6 +6570,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6259,6 +6615,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6321,6 +6680,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6363,6 +6725,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6405,6 +6770,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6447,6 +6815,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6492,6 +6863,9 @@ impl ZiskRom2Asm {
                 }
                 // Self::assert_rsp_is_aligned(ctx, code);
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 ctx.c.is_saved = true;
                 ctx.flag_is_always_zero = true;
@@ -6533,6 +6907,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6575,6 +6952,9 @@ impl ZiskRom2Asm {
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
 
+                if ctx.mem_op() {
+                    Self::mem_op_precompiled_flush_writes(ctx, code);
+                }
                 // Set result
                 *code += &format!("\txor {}, {} {}\n", REG_C, REG_C, ctx.comment_str("c = 0"));
                 ctx.c.is_saved = true;
@@ -6625,7 +7005,7 @@ impl ZiskRom2Asm {
                         // ROM hasn't a variable trace, only multiplicities
                         *code += "\tcall dma_memcpy_fast\n";
                     }
-                    AsmGenerationMethod::AsmMemOp => {
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
                         // the maximum number of mops of memcpy is limited because in case of range
                         // of address only send one address as block. The maximum number of mops
                         // generated by memcpy is 6, means that no need check size.
@@ -6693,7 +7073,7 @@ impl ZiskRom2Asm {
                         // ROM hasn't a variable trace, only multiplicities
                         *code += "\tcall fast_memcmp\n";
                     }
-                    AsmGenerationMethod::AsmMemOp => {
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
                         // the maximum number of mops of memcpy is limited because in case of range
                         // of address only send one address as block. The maximum number of mops
                         // generated by memcmp is 6, means that no need check size.
@@ -6744,7 +7124,7 @@ impl ZiskRom2Asm {
                         // ROM hasn't a variable trace, only multiplicities
                         *code += "\tcall fast_inputcpy\n";
                     }
-                    AsmGenerationMethod::AsmMemOp => {
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
                         // the maximum number of mops of memcpy is limited because in case of range
                         // of address only send one address as block. The maximum number of mops
                         // generated by memcpy is 6, means that no need check size.
@@ -6796,7 +7176,7 @@ impl ZiskRom2Asm {
                         // ROM hasn't a variable trace, only multiplicities
                         *code += "\tcall fast_memset\n";
                     }
-                    AsmGenerationMethod::AsmMemOp => {
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
                         // the maximum number of mops of memcpy is limited because in case of range
                         // of address only send one address as block. The maximum number of mops
                         // generated by memcpy is 6, means that no need check size.
@@ -6848,7 +7228,7 @@ impl ZiskRom2Asm {
                         // ROM hasn't a variable trace, only multiplicities
                         *code += "\tcall jump_dest_fast\n";
                     }
-                    AsmGenerationMethod::AsmMemOp => {
+                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
                         // Unlike the DMA ops, the mops count is not bounded by a
                         // constant: loads can alternate word on / word off, so the
                         // reads cost up to ceil(count/16) entries on top of the
@@ -6881,6 +7261,11 @@ impl ZiskRom2Asm {
                 panic!("B extension opcode {:?} not supported in assembly emulator", inst.op);
             }
         }
+        assert!(
+            ctx.mops_pending_writes.is_empty(),
+            "{:?}: precompile output writes not flushed to the memory-ops stream",
+            inst.op
+        );
     }
 
     /// Materialize the result of a comparison operation branchlessly using `setcc`.
@@ -6931,6 +7316,32 @@ impl ZiskRom2Asm {
     /**********/
     /* SET PC */
     /**********/
+
+    /// Adds the signed `inc_sp` to REG_VALUE, as an immediate when it fits in 32 bits (what
+    /// x86 `add` sign-extends) or through REG_AUX otherwise
+    #[cfg(feature = "sp")]
+    fn add_inc_sp(ctx: &mut ZiskAsmContext, code: &mut String, inc_sp: i64) {
+        if inc_sp == 0 {
+            return;
+        }
+        if i32::try_from(inc_sp).is_ok() {
+            *code += &format!(
+                "\tadd {}, {} {}\n",
+                REG_VALUE,
+                inc_sp,
+                ctx.comment_str("value += inc_sp")
+            );
+        } else {
+            *code += &format!(
+                "\tmov {}, 0x{:x} {}\n",
+                REG_AUX,
+                inc_sp as u64,
+                ctx.comment_str("aux = inc_sp")
+            );
+            *code +=
+                &format!("\tadd {}, {} {}\n", REG_VALUE, REG_AUX, ctx.comment_str("value += aux"));
+        }
+    }
 
     fn set_pc(
         ctx: &mut ZiskAsmContext,
@@ -7175,17 +7586,24 @@ impl ZiskRom2Asm {
                 ctx.pc < FLOAT_LIB_ROM_ADDR,
                 "Non-float build must not emit dynamic-jump code for float-lib PCs (ctx.pc must be < FLOAT_LIB_ROM_ADDR)"
             );
-            // The next assembly line is an optimization that depends on the ROM_ADDR being
-            // 0x8000_0000, so we assert it to ensure correctness.  If it wasn't, we should subtract
-            // ROM_ADDR from pc, but since it is, we can just clear the 31st bit of pc to get the
-            // correct index into the map.
-            const {
-                assert!(ROM_ADDR == 0x8000_0000, "ROM_ADDR must be 0x8000_0000");
-            }
-            *code += &format!("\tbtr {}, 31 {}\n", REG_PC, ctx.comment_str("pc -= ROM_ADDR"));
+            // ROM_ADDR does not fit in a sign-extended 32-bit immediate, so it is loaded into
+            // a register to be subtracted from pc, giving the index into the map.
             *code += &format!(
-                "\tmov {}, [map_pc_80000000 + {}*8] {}\n",
+                "\tmov {}, 0x{:x} {}\n",
                 REG_ADDRESS,
+                ROM_ADDR,
+                ctx.comment_str("address = ROM_ADDR")
+            );
+            *code += &format!(
+                "\tsub {}, {} {}\n",
+                REG_PC,
+                REG_ADDRESS,
+                ctx.comment_str("pc -= ROM_ADDR")
+            );
+            *code += &format!(
+                "\tmov {}, [map_pc_{:x} + {}*8] {}\n",
+                REG_ADDRESS,
+                ROM_ADDR,
                 REG_PC,
                 ctx.comment_str("address = map[pc]")
             );
@@ -7616,116 +8034,188 @@ impl ZiskRom2Asm {
     /* MEMORY OPERATIONS */
     /*********************/
 
-    fn src_read_mops(ctx: &mut ZiskAsmContext, code: &mut String) {
-        // Calculate the trace value on top of the address
+    /// `reg = ((chunk_size - step_count_down) << 2 | slot) << F_MOPS_STEP_SHIFT`.
+    fn mops_step_bits(ctx: &mut ZiskAsmContext, code: &mut String, reg: &str, slot: u64) {
+        *code += &format!(
+            "\tmov {reg}, qword {}[chunk_size] {}\n",
+            ctx.ptr,
+            ctx.comment_str("step bits = chunk_size")
+        );
+        *code +=
+            &format!("\tsub {reg}, {REG_STEP} {}\n", ctx.comment_str("step bits -= count down"));
+        *code += &format!("\tshl {reg}, 2 {}\n", ctx.comment_str("step bits <<= 2"));
+        if slot != 0 {
+            *code += &format!("\tor {reg}, {slot} {}\n", ctx.comment_str("step bits |= slot"));
+        }
+        *code += &format!(
+            "\tshl {reg}, {F_MOPS_STEP_SHIFT} {}\n",
+            ctx.comment_str("step bits <<= F_MOPS_STEP_SHIFT")
+        );
+    }
+
+    /// Stores a read record (the header word only) or a block record (`payload` is a register
+    /// holding the step field, below 2^58). In the light form a block record is its header with
+    /// the no-payload bit.
+    fn mops_store_record(
+        ctx: &mut ZiskAsmContext,
+        code: &mut String,
+        reg_header: &str,
+        payload: Option<&str>,
+    ) {
+        let payload = if ctx.light_mops() && payload.is_some() {
+            *code += &format!(
+                "\tbts {reg_header}, {F_MOPS_NO_PAYLOAD_BIT} {}\n",
+                ctx.comment_str("header |= no payload")
+            );
+            None
+        } else {
+            payload
+        };
+        *code += &format!(
+            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {reg_header} {}\n",
+            ctx.comment_str("mem_reads[@+size*8] = mem op header")
+        );
+        if let Some(payload) = payload {
+            *code += &format!(
+                "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + 8], {payload} {}\n",
+                ctx.comment_str("mem_reads[@+size*8+8] = payload")
+            );
+            *code += &format!(
+                "\tadd {REG_MEM_READS_SIZE}, 2 {}\n",
+                ctx.comment_str("mem_reads_size += 2")
+            );
+        } else {
+            *code +=
+                &format!("\tinc {REG_MEM_READS_SIZE} {}\n", ctx.comment_str("mem_reads_size += 1"));
+        }
+    }
+
+    /// Stores a write record: the value's bit 63 moves to header bit 62 so the payload word
+    /// carries a clear tag. `reg_value` is kept; `scratch` is clobbered. In the light form the
+    /// record is the header with the no-value bit.
+    fn mops_store_write(
+        ctx: &mut ZiskAsmContext,
+        code: &mut String,
+        reg_header: &str,
+        reg_value: &str,
+        scratch: &str,
+    ) {
+        if ctx.light_mops() {
+            *code += &format!(
+                "\tbts {reg_header}, {F_MOPS_NO_VALUE_BIT} {}\n",
+                ctx.comment_str("header |= no value")
+            );
+            Self::mops_store_record(ctx, code, reg_header, None);
+            return;
+        }
+        *code += &format!("\tmov {scratch}, {reg_value} {}\n", ctx.comment_str("scratch = value"));
+        *code += &format!("\tshr {scratch}, 63 {}\n", ctx.comment_str("scratch = value bit 63"));
+        *code += &format!("\tshl {scratch}, 62 {}\n", ctx.comment_str("scratch <<= 62"));
+        *code += &format!(
+            "\tor {reg_header}, {scratch} {}\n",
+            ctx.comment_str("header |= value top bit")
+        );
+        *code += &format!(
+            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {reg_header} {}\n",
+            ctx.comment_str("mem_reads[@+size*8] = mem op header")
+        );
+        *code += &format!("\tmov {scratch}, {reg_value} {}\n", ctx.comment_str("scratch = value"));
+        *code += &format!("\tbtr {scratch}, 63 {}\n", ctx.comment_str("payload tag clear"));
+        *code += &format!(
+            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + 8], {scratch} {}\n",
+            ctx.comment_str("mem_reads[@+size*8+8] = value")
+        );
+        *code +=
+            &format!("\tadd {REG_MEM_READS_SIZE}, 2 {}\n", ctx.comment_str("mem_reads_size += 2"));
+    }
+
+    /// Header of a non-block record for `mops_mask` at the address in `reg_address`, step bits
+    /// included. Uses `REG_AUX` as scratch.
+    fn mops_header(
+        ctx: &mut ZiskAsmContext,
+        code: &mut String,
+        reg_address: &str,
+        mops_mask: u64,
+        slot: u64,
+    ) {
         if ctx.address_is_constant {
             *code += &format!(
-                "\tmov {REG_ADDRESS}, 0x{:x} {}\n",
-                if ctx.address_constant_value & 0x07 == 0 {
-                    F_MOPS_ALIGNED_READ
-                } else {
-                    F_MOPS_READ_8
-                } + ctx.address_constant_value,
-                ctx.comment_str("aux = constant mem op")
+                "\tmov {reg_address}, 0x{:x} {}\n",
+                mops_mask + ctx.address_constant_value,
+                ctx.comment_str("header = constant mem op")
             );
         } else {
             *code += &format!(
-                "\tmov {REG_AUX}, 0x{F_MOPS_READ_8:x} {}\n",
+                "\tmov {REG_AUX}, 0x{mops_mask:x} {}\n",
                 ctx.comment_str("aux = mem op mask")
             );
             *code += &format!(
-                "\tor {REG_ADDRESS}, {REG_AUX} {}\n",
-                ctx.comment_str("address |= mem op mask")
+                "\tor {reg_address}, {REG_AUX} {}\n",
+                ctx.comment_str("header |= mem op mask")
             );
         }
-
-        // Copy read data into mem_reads_address and increment it
-        *code += &format!(
-            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {REG_ADDRESS} {}\n",
-            ctx.comment_str("mem_reads[@+size*8] = mem op")
-        );
-
-        // Increment chunk.steps.mem_reads_size
-        *code += &format!("\tinc {} {}\n", REG_MEM_READS_SIZE, ctx.comment_str("mem_reads_size++"));
+        if !ctx.light_mops() {
+            Self::mops_step_bits(ctx, code, REG_AUX, slot);
+            *code += &format!(
+                "\tor {reg_address}, {REG_AUX} {}\n",
+                ctx.comment_str("header |= step bits")
+            );
+        }
     }
 
-    fn b_src_ind_mops(ctx: &mut ZiskAsmContext, code: &mut String, reg_address: &str, width: u64) {
-        if ctx.address_is_constant {
-            let mops = if width == 8 && ctx.address_constant_value & 0x07 == 0 {
-                F_MOPS_ALIGNED_READ + ctx.address_constant_value
-            } else {
-                ctx.address_constant_value
-                    + match width {
-                        1 => F_MOPS_READ_1,
-                        2 => F_MOPS_READ_2,
-                        4 => F_MOPS_READ_4,
-                        8 => F_MOPS_READ_8,
-                        _ => panic!("Invalid width"),
-                    }
-            };
-            *code += &format!(
-                "\tmov {reg_address}, 0x{mops:x} {}\n",
-                ctx.comment_str("aux = constant mem op")
-            );
+    fn read_mops_mask(ctx: &ZiskAsmContext, width: u64) -> u64 {
+        if width == 8 && ctx.address_is_constant && ctx.address_constant_value & 0x07 == 0 {
+            F_MOPS_ALIGNED_READ
         } else {
-            // Calculate the trace value on top of the address
-            let mops = match width {
+            match width {
                 1 => F_MOPS_READ_1,
                 2 => F_MOPS_READ_2,
                 4 => F_MOPS_READ_4,
                 8 => F_MOPS_READ_8,
                 _ => panic!("Invalid width"),
-            };
-
-            *code +=
-                &format!("\tmov {REG_AUX}, 0x{mops:x} {}\n", ctx.comment_str("aux = mem op mask"));
-            *code += &format!(
-                "\tor {reg_address}, {REG_AUX} {}\n",
-                ctx.comment_str("address |= mem op mask")
-            );
+            }
         }
+    }
 
-        // Copy read data into mem_reads_address and increment it
-        *code += &format!(
-            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {reg_address} {}\n",
-            ctx.comment_str("mem_reads[@+size*8] = mem op")
-        );
+    fn write_mops_mask(ctx: &ZiskAsmContext, width: u64) -> u64 {
+        if width == 8 && ctx.address_is_constant && ctx.address_constant_value & 0x07 == 0 {
+            F_MOPS_ALIGNED_WRITE
+        } else {
+            match width {
+                1 => F_MOPS_WRITE_1,
+                2 => F_MOPS_WRITE_2,
+                4 => F_MOPS_WRITE_4,
+                8 => F_MOPS_WRITE_8,
+                _ => panic!("Invalid width"),
+            }
+        }
+    }
 
-        // Increment chunk.steps.mem_reads_size
-        *code += &format!("\tinc {REG_MEM_READS_SIZE} {}\n", ctx.comment_str("mem_reads_size++"));
+    /// Source read of a whole word; `slot` is 0 for `a` and 1 for `b`.
+    fn src_read_mops(ctx: &mut ZiskAsmContext, code: &mut String, slot: u64) {
+        // The free-input word returns a different fcall result on every read, so the record
+        // carries the value just loaded (b, or c when b is stored there).
+        if ctx.address_is_constant && ctx.address_constant_value == FREE_INPUT_ADDR {
+            Self::mops_header(ctx, code, REG_ADDRESS, F_MOPS_READ_8_VALUE, slot);
+            let reg_value = if ctx.store_b_in_c { REG_C } else { REG_B };
+            Self::mops_store_write(ctx, code, REG_ADDRESS, reg_value, REG_AUX);
+            return;
+        }
+        let mask = Self::read_mops_mask(ctx, 8);
+        Self::mops_header(ctx, code, REG_ADDRESS, mask, slot);
+        Self::mops_store_record(ctx, code, REG_ADDRESS, None);
+    }
+
+    fn b_src_ind_mops(ctx: &mut ZiskAsmContext, code: &mut String, reg_address: &str, width: u64) {
+        let mask = Self::read_mops_mask(ctx, width);
+        Self::mops_header(ctx, code, reg_address, mask, 1);
+        Self::mops_store_record(ctx, code, reg_address, None);
     }
 
     fn c_store_mem_mem_op(ctx: &mut ZiskAsmContext, code: &mut String) {
-        // Calculate the trace value on top of the address
-        if ctx.address_is_constant {
-            *code += &format!(
-                "\tmov {REG_ADDRESS}, 0x{:x} {}\n",
-                if ctx.address_constant_value & 0x07 == 0 {
-                    F_MOPS_ALIGNED_WRITE
-                } else {
-                    F_MOPS_WRITE_8
-                } + ctx.address_constant_value,
-                ctx.comment_str("aux = constant mem op")
-            );
-        } else {
-            *code += &format!(
-                "\tmov {REG_AUX}, 0x{F_MOPS_WRITE_8:x} {}\n",
-                ctx.comment_str("aux = mem op mask")
-            );
-            *code += &format!(
-                "\tor {REG_ADDRESS}, {REG_AUX} {}\n",
-                ctx.comment_str("address |= mem op mask")
-            );
-        }
-
-        // Copy read data into mem_reads_address and increment it
-        *code += &format!(
-            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {REG_ADDRESS} {}\n",
-            ctx.comment_str("mem_reads[@+size*8] = mem op")
-        );
-
-        // Increment chunk.steps.mem_reads_size
-        *code += &format!("\tinc {REG_MEM_READS_SIZE} {}\n", ctx.comment_str("mem_reads_size++"));
+        let mask = Self::write_mops_mask(ctx, 8);
+        Self::mops_header(ctx, code, REG_ADDRESS, mask, 2);
+        Self::mops_store_write(ctx, code, REG_ADDRESS, REG_C, REG_AUX);
     }
 
     fn c_store_ind_mem_op(
@@ -7743,38 +8233,8 @@ impl ZiskRom2Asm {
 
         // Calculate the fixed trace value adding write (bit 36) and width (bits 32-35) on top of
         // the address
-        if ctx.address_is_constant {
-            let mops = if width == 8 && ctx.address_constant_value & 0x07 == 0 {
-                F_MOPS_ALIGNED_WRITE + ctx.address_constant_value
-            } else {
-                ctx.address_constant_value
-                    + match width {
-                        1 => F_MOPS_WRITE_1,
-                        2 => F_MOPS_WRITE_2,
-                        4 => F_MOPS_WRITE_4,
-                        8 => F_MOPS_WRITE_8,
-                        _ => panic!("Invalid width"),
-                    }
-            };
-            *code += &format!(
-                "\tmov {reg_address}, 0x{mops:x} {}\n",
-                ctx.comment_str("address = constant mem op")
-            );
-        } else {
-            let mops = match width {
-                1 => F_MOPS_WRITE_1,
-                2 => F_MOPS_WRITE_2,
-                4 => F_MOPS_WRITE_4,
-                8 => F_MOPS_WRITE_8,
-                _ => panic!("Invalid width"),
-            };
-            *code +=
-                &format!("\tmov {REG_AUX}, 0x{mops:x} {}\n", ctx.comment_str("aux = mem op mask"));
-            *code += &format!(
-                "\tor {reg_address}, {REG_AUX} {}\n",
-                ctx.comment_str("address |= mem op mask")
-            );
-        }
+        let mask = Self::write_mops_mask(ctx, width);
+        Self::mops_header(ctx, code, reg_address, mask, 2);
 
         // Dynamic trace value: if rest of bytes were zero, set flag on bit F_MEM_CLEAR_WRITE_BYTE
         if width == 1 {
@@ -7795,17 +8255,12 @@ impl ZiskRom2Asm {
             );
             *code += &format!("\npc_{}_rest_of_bytes_not_zero:\n", ctx.pc);
         }
-
-        // Copy read data into mem_reads_address and increment it
-        *code += &format!(
-            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {reg_address} {}\n",
-            ctx.comment_str("mem_reads[@+size*8] = mem op")
-        );
-
-        // Increment chunk.steps.mem_reads_size
-        *code += &format!("\tinc {REG_MEM_READS_SIZE} {}\n", ctx.comment_str("mem_reads_size++"));
+        Self::mops_store_write(ctx, code, reg_address, REG_C, REG_AUX);
     }
 
+    /// Records `length` words at the address in `reg_address`. Reads are one block record with the
+    /// step in the payload. Writes are deferred: the values exist only after the precompile runs,
+    /// so they are emitted per word by `mem_op_precompiled_flush_writes`.
     fn mem_op_array(
         ctx: &mut ZiskAsmContext,
         code: &mut String,
@@ -7813,96 +8268,123 @@ impl ZiskRom2Asm {
         write: bool,
         length: u64,
     ) {
+        if write {
+            *code += &format!(
+                "\tmov {}, {reg_address} {}\n",
+                ctx.mem_mops_base,
+                ctx.comment_str("mops_base = address of the precompile data")
+            );
+            ctx.mops_pending_writes.push(MopsPendingWrite { param_index: None, words: length });
+            return;
+        }
+        debug_assert!(
+            length <= F_MOPS_BLOCK_LENGTH_MAX,
+            "block of {length} words does not fit a record"
+        );
         let mops_mask: u64 = if length > 1 {
-            // compress operation in one single block
-            (if write { F_MOPS_BLOCK_WRITE } else { F_MOPS_BLOCK_READ })
-                | (length << F_MOPS_BLOCK_LENGTH_SHIFT)
-        } else if write {
-            F_MOPS_WRITE_8
+            F_MOPS_BLOCK_READ | (length << F_MOPS_BLOCK_LENGTH_SHIFT)
         } else {
             F_MOPS_READ_8
         };
-
-        // Load mask the mask
+        if !ctx.light_mops() {
+            Self::mops_step_bits(ctx, code, "rcx", 2);
+        }
         *code += &format!(
             "\tmov {REG_VALUE}, 0x{mops_mask:x} {}\n",
             ctx.comment_str("value = mem op mask")
         );
-
-        // Get a copy of the address register
         *code +=
-            &format!("\tadd {REG_VALUE}, {reg_address} {}\n", ctx.comment_str("value = address"));
-
-        *code += &format!(
-            "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8], {REG_VALUE} {}\n",
-            ctx.comment_str("mem_reads[@+size*8] = mem op")
-        );
-
-        // Increment chunk.steps.mem_reads_size
-        *code +=
-            &format!("\tinc {REG_MEM_READS_SIZE} {}\n", ctx.comment_str("mem_reads_size += 1"));
+            &format!("\tadd {REG_VALUE}, {reg_address} {}\n", ctx.comment_str("value += address"));
+        if length > 1 {
+            Self::mops_store_record(ctx, code, REG_VALUE, Some("rcx"));
+        } else {
+            *code += &format!("\tor {REG_VALUE}, rcx {}\n", ctx.comment_str("header |= step bits"));
+            Self::mops_store_record(ctx, code, REG_VALUE, None);
+        }
     }
 
+    /// One write record per word of every ROM and RAM data section, value included. Emitted at the
+    /// ROM entry: step 0, slot 2, which is the memory init step.
     fn mem_op_rom_init_data(ctx: &mut ZiskAsmContext, code: &mut String, rom: &ZiskRom) {
         *code += &ctx
             .full_line_comment("Trace ROM and RAM memory initialization operations".to_string());
 
-        // Skip if there is no data to load
-        let sections_count = rom.ro_data_64.len() + rom.rw_data_64.len();
-        if sections_count == 0 {
+        let sections: Vec<(u64, u64)> = rom
+            .ro_data_64
+            .iter()
+            .chain(rom.rw_data_64.iter())
+            .filter(|s| !s.data.is_empty())
+            .map(|s| (s.addr, s.data.len() as u64))
+            .collect();
+        if sections.is_empty() {
             return;
         }
-
-        for (i, section) in rom.ro_data_64.iter().chain(rom.rw_data_64.iter()).enumerate() {
-            let address = section.addr;
-            let length = section.data.len() as u64;
-            let write = true;
-
-            let mops_mask: u64 = if length > 1 {
-                // compress operation in one single block
-                (if write { F_MOPS_BLOCK_WRITE } else { F_MOPS_BLOCK_READ })
-                    | (length << F_MOPS_BLOCK_LENGTH_SHIFT)
-            } else if write {
-                F_MOPS_WRITE_8
-            } else {
-                F_MOPS_READ_8
-            };
-
-            // Load mask the mask
-            *code += &format!(
-                "\tmov {REG_VALUE}, 0x{:x} {}\n",
-                mops_mask + address,
-                ctx.comment_str("value = mem op mask + address")
-            );
-
-            // Copy read data into mem_reads_address and increment it
-            *code += &format!(
-                "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {i}*8], {REG_VALUE} {}\n",
-                ctx.comment_str("mem_reads[@+size*8] = mem op")
-            );
-        }
-
-        // Increment mem_reads_size
-        *code += &format!(
-            "\tadd {REG_MEM_READS_SIZE}, {} {}\n",
-            sections_count,
-            ctx.comment_str(&format!("mem_reads_size += {}", sections_count))
+        let init_words: u64 = sections.iter().map(|(_, len)| len).sum();
+        assert!(
+            init_words * 16 <= MAX_MO_INIT_DATA_MARGIN,
+            "initialised data of {init_words} words needs {} bytes of memory-ops trace, more than the \
+             {MAX_MO_INIT_DATA_MARGIN} reserved for it",
+            init_words * 16
         );
+        if ctx.light_mops() {
+            for (address, length) in &sections {
+                assert!(
+                    *length <= F_MOPS_BLOCK_LENGTH_MAX,
+                    "initialised data section of {length} words exceeds a block header"
+                );
+                *code += &format!(
+                    "\tmov {REG_AUX}, 0x{:x} {}\n",
+                    F_MOPS_ALIGNED_BLOCK_WRITE
+                        | (length << F_MOPS_BLOCK_LENGTH_SHIFT)
+                        | (1u64 << F_MOPS_NO_PAYLOAD_BIT)
+                        | address,
+                    ctx.comment(format!("aux = init block write of {length} words, no payload"))
+                );
+                Self::mops_store_record(ctx, code, REG_AUX, None);
+            }
+            return;
+        }
+        let mask = F_MOPS_ALIGNED_WRITE | (2u64 << F_MOPS_STEP_SHIFT);
+        *code +=
+            &format!("\tmov {REG_AUX}, 0x{mask:x} {}\n", ctx.comment_str("aux = init write mask"));
+        for (i, (address, length)) in sections.iter().enumerate() {
+            *code += &format!(
+                "\tmov {REG_ADDRESS}, 0x{address:x} {}\n",
+                ctx.comment_str("address = section")
+            );
+            *code += &format!("\tmov rcx, {length} {}\n", ctx.comment_str("rcx = section words"));
+            *code += &format!("mops_init_section_{i}:\n");
+            *code += &format!(
+                "\tmov {REG_VALUE}, [{REG_ADDRESS}] {}\n",
+                ctx.comment_str("value = mem[address]")
+            );
+            *code += &format!("\tmov rsi, {REG_ADDRESS} {}\n", ctx.comment_str("header = address"));
+            *code +=
+                &format!("\tor rsi, {REG_AUX} {}\n", ctx.comment_str("header |= init write mask"));
+            Self::mops_store_write(ctx, code, "rsi", REG_VALUE, "rdi");
+            *code += &format!("\tadd {REG_ADDRESS}, 8 {}\n", ctx.comment_str("address += 8"));
+            *code += "\tdec rcx\n";
+            *code += &format!("\tjnz mops_init_section_{i}\n");
+        }
     }
 
+    /// Block read records for a precompile's parameters: `params_count` words at `rdi`, then the
+    /// blocks the non-zero `load_sizes` point to. Saves `rdi` for the deferred writes.
     fn internal_mem_op_precompiled_read(
         ctx: &mut ZiskAsmContext,
         code: &mut String,
         params_count: u64,
         load_sizes: &[usize],
-        update_index: bool,
-    ) -> u64 {
-        // This index will be incremented as we insert data into mem_reads
-        let mut mem_reads_index: u64 = 0;
-
-        // We get a copy of the precompiled data address
+    ) {
         *code += &format!("\tmov {REG_ADDRESS}, rdi {}\n", ctx.comment_str("address = rdi"));
-
+        *code += &format!(
+            "\tmov {}, {REG_ADDRESS} {}\n",
+            ctx.mem_mops_base,
+            ctx.comment_str("mops_base = address of the precompile params")
+        );
+        if !ctx.light_mops() {
+            Self::mops_step_bits(ctx, code, "rcx", 2);
+        }
         if params_count > 0 {
             *code += &format!(
                 "\tmov {REG_AUX}, 0x{:x} {}\n",
@@ -7915,26 +8397,17 @@ impl ZiskRom2Asm {
                 &format!("\tadd {REG_AUX}, {REG_ADDRESS} {}\n", ctx.comment_str("aux += address"));
 
             // Store it in the trace
-            *code += &format!(
-                "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {mem_reads_index}*8], {REG_AUX} {}\n",
-                ctx.comment_str("mem_reads[@+size*8+ind*8] = mem_op")
-            );
-            mem_reads_index += 1;
+            Self::mops_store_record(ctx, code, REG_AUX, Some("rcx"));
         }
-
         let mut previous_size = 0;
-
         for (i, size) in load_sizes.iter().enumerate() {
             if *size == 0 {
                 continue;
             }
-
-            // Store next aligned address value in mem_reads, and advance it
             *code += &format!(
                 "\tmov {REG_VALUE}, [{REG_ADDRESS} + {i}*8] {}\n",
                 ctx.comment(format!("value = mem[address+{i}]"))
             );
-
             // if previous_size = size, means that REG_AUX has the correct value
             // and not need to generate again
             if previous_size != *size {
@@ -7946,39 +8419,18 @@ impl ZiskRom2Asm {
                 previous_size = *size;
             }
 
-            // Store a block with all consecutive mem_reads
-
             // Add the mask over the reg_value to reuse mops_mask (reg_aux) if width is the
             // same of last previous parameter
-
             *code +=
                 &format!("\tadd {REG_VALUE}, {REG_AUX} {}\n", ctx.comment_str("value += aux "));
 
             // Store it in the trace
-            *code += &format!(
-                "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {mem_reads_index}*8], {REG_VALUE} {}\n",
-                ctx.comment_str("mem_reads[@+size*8+ind*8] = mops")
-            );
-
-            mem_reads_index += 1;
+            Self::mops_store_record(ctx, code, REG_VALUE, Some("rcx"));
         }
-        if update_index && mem_reads_index > 0 {
-            // Increment chunk.steps.mem_reads_size
-            if mem_reads_index == 1 {
-                *code += &format!(
-                    "\tinc {REG_MEM_READS_SIZE}, {}\n",
-                    ctx.comment_str("mem_reads_size+=1")
-                );
-            } else {
-                *code += &format!(
-                    "\tadd {REG_MEM_READS_SIZE}, {mem_reads_index} {}\n",
-                    ctx.comment(format!("mem_reads_size+={mem_reads_index}"))
-                );
-            }
-        }
-        mem_reads_index
     }
 
+    /// Reads now, writes deferred to `mem_op_precompiled_flush_writes`: parameters `begin..=end`
+    /// each point to a block of `write_size` words the precompile writes.
     fn mem_op_precompiled_read_and_write(
         ctx: &mut ZiskAsmContext,
         code: &mut String,
@@ -7988,9 +8440,11 @@ impl ZiskRom2Asm {
         end: u64,
         write_size: u64,
     ) {
-        let mem_reads_index =
-            Self::internal_mem_op_precompiled_read(ctx, code, params_count, load_sizes, false);
-        Self::internal_mem_op_precompiled_write(ctx, code, begin, end, write_size, mem_reads_index);
+        Self::internal_mem_op_precompiled_read(ctx, code, params_count, load_sizes);
+        for i in begin..=end {
+            ctx.mops_pending_writes
+                .push(MopsPendingWrite { param_index: Some(i), words: write_size });
+        }
     }
 
     /// Memory operations of a precompile called with two direct operands: a block read of `read_a`
@@ -8008,64 +8462,106 @@ impl ZiskRom2Asm {
         Self::mem_op_array(ctx, code, "rdi", true, write_a);
     }
 
-    #[inline(always)]
-    fn internal_mem_op_precompiled_write(
-        ctx: &mut ZiskAsmContext,
-        code: &mut String,
-        begin: u64,
-        end: u64,
-        load_size: u64,
-        initial_mem_reads_index: u64,
-    ) {
-        // This index will be incremented as we insert data into mem_reads
-        let mut mem_reads_index: u64 = initial_mem_reads_index;
-
-        if initial_mem_reads_index == 0 {
-            // We get a copy of the precompiled data address
-            *code += &format!("\tmov {REG_ADDRESS}, rdi {}\n", ctx.comment_str("address = rdi"));
+    /// One write record per word of every pending precompile output, value read back from memory.
+    /// Runs after the precompile, so the values are final. Uses `rcx` and `rsi` as scratch.
+    fn mem_op_precompiled_flush_writes(ctx: &mut ZiskAsmContext, code: &mut String) {
+        let pending = std::mem::take(&mut ctx.mops_pending_writes);
+        if pending.is_empty() {
+            return;
         }
-        if begin <= end {
-            // Load the mask + offset
+        if ctx.light_mops() {
+            *code += &ctx.full_line_comment("Precompile output write blocks".to_string());
             *code += &format!(
-                "\tmov {REG_AUX}, 0x{:x} {}\n",
-                F_MOPS_BLOCK_WRITE | (load_size << F_MOPS_BLOCK_LENGTH_SHIFT),
-                ctx.comment(format!("aux = BLOCK_WRITE({})", load_size))
+                "\tmov {REG_ADDRESS}, {} {}\n",
+                ctx.mem_mops_base,
+                ctx.comment_str("address = mops_base")
             );
-        }
-
-        // For every parameter
-        for i in begin..=end {
-            // Store next aligned address value in mem_reads, and advance it
-            *code += &format!(
-                "\tmov {REG_VALUE}, [{REG_ADDRESS} + {i}*8] {}\n",
-                ctx.comment(format!("value = mem[address+{i}]"))
-            );
-
-            // Add the address
-            *code +=
-                &format!("\tadd {REG_VALUE}, {REG_AUX} {}\n", ctx.comment_str("value += address"));
-
-            // Store it in the trace
-            *code += &format!(
-                    "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {mem_reads_index}*8], {REG_VALUE} {}\n",
-                    ctx.comment_str("mem_reads[@+size*8+ind*8] = value (mops)")
-                );
-            mem_reads_index += 1;
-        }
-
-        // Increment chunk.steps.mem_reads_size
-        if mem_reads_index > 0 {
-            if mem_reads_index == 1 {
+            for pw in pending {
+                match pw.param_index {
+                    Some(i) => {
+                        *code += &format!(
+                            "\tmov rsi, [{REG_ADDRESS} + {i}*8] {}\n",
+                            ctx.comment(format!("header = mem[address+{i}] (output block)"))
+                        );
+                    }
+                    None => {
+                        *code += &format!(
+                            "\tmov rsi, {REG_ADDRESS} {}\n",
+                            ctx.comment_str("header = output block")
+                        );
+                    }
+                }
                 *code += &format!(
-                    "\tinc {REG_MEM_READS_SIZE} {}\n",
-                    ctx.comment_str("mem_reads_size+=1")
+                    "\tmov rdi, 0x{:x} {}\n",
+                    F_MOPS_ALIGNED_BLOCK_WRITE
+                        | (pw.words << F_MOPS_BLOCK_LENGTH_SHIFT)
+                        | (1u64 << F_MOPS_NO_PAYLOAD_BIT),
+                    ctx.comment(format!("rdi = block write of {} words, no payload", pw.words))
                 );
-            } else {
+                *code += &format!("\tor rsi, rdi {}\n", ctx.comment_str("header |= mask"));
+                Self::mops_store_record(ctx, code, "rsi", None);
+            }
+            return;
+        }
+        *code += &ctx.full_line_comment("Precompile output write records".to_string());
+        Self::mops_step_bits(ctx, code, "rcx", 3);
+        *code += &format!(
+            "\tmov rsi, 0x{F_MOPS_ALIGNED_WRITE:x} {}\n",
+            ctx.comment_str("rsi = aligned write mask | tag")
+        );
+        *code += &format!("\tor rcx, rsi {}\n", ctx.comment_str("rcx = mask | step bits"));
+        *code += &format!(
+            "\tmov {REG_ADDRESS}, {} {}\n",
+            ctx.mem_mops_base,
+            ctx.comment_str("address = mops_base")
+        );
+        for pw in pending {
+            match pw.param_index {
+                Some(i) => {
+                    *code += &format!(
+                        "\tmov {REG_AUX}, [{REG_ADDRESS} + {i}*8] {}\n",
+                        ctx.comment(format!("aux = mem[address+{i}] (output block)"))
+                    );
+                }
+                None => {
+                    *code += &format!(
+                        "\tmov {REG_AUX}, {REG_ADDRESS} {}\n",
+                        ctx.comment_str("aux = output block")
+                    );
+                }
+            }
+            for k in 0..pw.words {
                 *code += &format!(
-                    "\tadd {REG_MEM_READS_SIZE}, {mem_reads_index} {}\n",
-                    ctx.comment(format!("mem_reads_size+={mem_reads_index}"))
+                    "\tmov {REG_VALUE}, [{REG_AUX} + {k}*8] {}\n",
+                    ctx.comment(format!("value = block[{k}]"))
+                );
+                *code += &format!(
+                    "\tlea rsi, [{REG_AUX} + {k}*8] {}\n",
+                    ctx.comment_str("header = word address")
+                );
+                *code +=
+                    &format!("\tor rsi, rcx {}\n", ctx.comment_str("header |= mask | step bits"));
+                *code += &format!("\tmov rdi, {REG_VALUE} {}\n", ctx.comment_str("rdi = value"));
+                *code += "\tshr rdi, 63\n\tshl rdi, 62\n";
+                *code += &format!("\tor rsi, rdi {}\n", ctx.comment_str("header |= value top bit"));
+                *code +=
+                    &format!("\tbtr {REG_VALUE}, 63 {}\n", ctx.comment_str("payload tag clear"));
+                *code += &format!(
+                    "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {}], rsi {}\n",
+                    k * 16,
+                    ctx.comment_str("mem_reads[...] = header")
+                );
+                *code += &format!(
+                    "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {}], {REG_VALUE} {}\n",
+                    k * 16 + 8,
+                    ctx.comment_str("mem_reads[...] = value")
                 );
             }
+            *code += &format!(
+                "\tadd {REG_MEM_READS_SIZE}, {} {}\n",
+                pw.words * 2,
+                ctx.comment(format!("mem_reads_size += {}", pw.words * 2))
+            );
         }
     }
 
@@ -8460,6 +8956,7 @@ impl ZiskRom2Asm {
 
         if ctx.minimal_trace() {
             *code += &ctx.full_line_comment("Write chunk start data".to_string());
+            *code += "\tmov qword ptr [MEM_BLAKE2B_CHAIN], 0\n"; // the chunk has no chained state
 
             // Write chunk.start.pc
             *code += &format!(

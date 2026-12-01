@@ -87,13 +87,14 @@ OTHER_OBJS = $(BUILD_DIR)/alt_bn128.o \
              $(BUILD_DIR)/ed25519.o \
              $(BUILD_DIR)/bls12_381.o \
              $(BUILD_DIR)/fcall.o \
-             $(BUILD_DIR)/keccakf_cache.o \
+             $(BUILD_DIR)/keccakf_dedup.o \
              $(BUILD_DIR)/arith256.o \
              $(BUILD_DIR)/arith384.o \
              $(BUILD_DIR)/add256.o \
              $(BUILD_DIR)/globals.o \
              $(BUILD_DIR)/goldilocks_base_field.o \
              $(BUILD_DIR)/poseidon2_goldilocks.o \
+             $(BUILD_DIR)/poseidon2_non_native.o \
              $(BUILD_DIR)/poseidon1_goldilocks.o \
              $(BUILD_DIR)/blake2.o \
              $(BUILD_DIR)/blake3.o \
@@ -226,10 +227,10 @@ $(BUILD_DIR)/ed25519.o: $(SRC_DIR)/ed25519/ed25519.cpp $(SRC_DIR)/ed25519/ed2551
 $(BUILD_DIR)/bls12_381.o: $(SRC_DIR)/bls12_381/bls12_381.cpp $(SRC_DIR)/bls12_381/bls12_381.hpp $(SRC_DIR)/bls12_381/bls12_381_fe.hpp | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/fcall.o: $(SRC_DIR)/fcall/fcall.cpp $(SRC_DIR)/fcall/fcall.hpp $(SRC_DIR)/keccakf_cache/keccakf_cache.hpp | $(BUILD_DIR)
+$(BUILD_DIR)/fcall.o: $(SRC_DIR)/fcall/fcall.cpp $(SRC_DIR)/fcall/fcall.hpp | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/keccakf_cache.o: $(SRC_DIR)/keccakf_cache/keccakf_cache.cpp $(SRC_DIR)/keccakf_cache/keccakf_cache.hpp | $(BUILD_DIR)
+$(BUILD_DIR)/keccakf_dedup.o: $(SRC_DIR)/keccakf_dedup/keccakf_dedup.cpp $(SRC_DIR)/keccakf_dedup/keccakf_dedup.hpp $(SRC_DIR)/keccakf_dedup/keccakf_fingerprint.hpp | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 $(BUILD_DIR)/arith256.o: $(SRC_DIR)/arith256/arith256.cpp $(SRC_DIR)/arith256/arith256.hpp | $(BUILD_DIR)
@@ -244,13 +245,22 @@ $(BUILD_DIR)/add256.o: $(SRC_DIR)/bigint/add256.cpp $(SRC_DIR)/bigint/add256.hpp
 $(BUILD_DIR)/globals.o: $(SRC_DIR)/common/globals.cpp $(SRC_DIR)/common/globals.hpp | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/goldilocks_base_field.o: $(SRC_DIR)/poseidon2/goldilocks_base_field.cpp $(SRC_DIR)/poseidon2/goldilocks_base_field.hpp | $(BUILD_DIR)
+# Every header goldilocks_base_field.hpp pulls in: what includes it depends on all of them.
+GOLDILOCKS_FIELD_HDRS = $(SRC_DIR)/poseidon2/goldilocks_base_field.hpp \
+                        $(SRC_DIR)/poseidon2/goldilocks_base_field_scalar.hpp \
+                        $(SRC_DIR)/poseidon2/goldilocks_base_field_tools.hpp \
+                        $(SRC_DIR)/poseidon2/goldilocks_prime.h
+
+$(BUILD_DIR)/goldilocks_base_field.o: $(SRC_DIR)/poseidon2/goldilocks_base_field.cpp $(GOLDILOCKS_FIELD_HDRS) | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/poseidon2_goldilocks.o: $(SRC_DIR)/poseidon2/poseidon2_goldilocks.cpp $(SRC_DIR)/poseidon2/poseidon2_goldilocks.hpp $(SRC_DIR)/poseidon2/poseidon2_goldilocks_constants.hpp | $(BUILD_DIR)
+$(BUILD_DIR)/poseidon2_goldilocks.o: $(SRC_DIR)/poseidon2/poseidon2_goldilocks.cpp $(SRC_DIR)/poseidon2/poseidon2_goldilocks.hpp $(SRC_DIR)/poseidon2/poseidon2_goldilocks_constants.hpp $(GOLDILOCKS_FIELD_HDRS) | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/poseidon1_goldilocks.o: $(SRC_DIR)/poseidon1/poseidon1_goldilocks.cpp $(SRC_DIR)/poseidon1/poseidon1_goldilocks.hpp $(SRC_DIR)/poseidon1/poseidon1_goldilocks_constants.hpp | $(BUILD_DIR)
+$(BUILD_DIR)/poseidon2_non_native.o: $(SRC_DIR)/poseidon2/poseidon2_non_native.cpp $(SRC_DIR)/poseidon2/poseidon2_non_native.hpp | $(BUILD_DIR)
+	gcc $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUILD_DIR)/poseidon1_goldilocks.o: $(SRC_DIR)/poseidon1/poseidon1_goldilocks.cpp $(SRC_DIR)/poseidon1/poseidon1_goldilocks.hpp $(SRC_DIR)/poseidon1/poseidon1_goldilocks_constants.hpp $(GOLDILOCKS_FIELD_HDRS) | $(BUILD_DIR)
 	gcc $(CFLAGS) $(INCLUDES) -I$(SRC_DIR)/poseidon2 -c $< -o $@
 
 $(BUILD_DIR)/blake2.o: $(SRC_DIR)/blake2/blake2.cpp $(SRC_DIR)/blake2/blake2.hpp | $(BUILD_DIR)

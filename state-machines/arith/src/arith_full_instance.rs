@@ -6,7 +6,7 @@
 
 use crate::{ArithFrops, ArithFullSM};
 use pil2_std_lib::Std;
-use proofman_common::{AirInstance, ProofCtx, ProofmanResult, SetupCtx};
+use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 use std::{collections::HashMap, sync::Arc};
 use zisk_common::StatsType;
@@ -81,6 +81,12 @@ impl<F: PrimeField64> ArithFullInstance<F> {
 }
 
 impl<F: PrimeField64> Instance<F> for ArithFullInstance<F> {
+    /// Its collectors reserve their chunk's operations ([`ArithInstanceCollector::new`]).
+    fn collector_capacity_bytes(&self) -> u64 {
+        let operations: u64 = self.collect_info.values().map(|(operations, _, _)| operations).sum();
+        operations * std::mem::size_of::<OperationData<u64>>() as u64
+    }
+
     /// Computes the witness for the arithmetic execution plan.
     ///
     /// This method leverages the `ArithFullSM` to generate an `AirInstance` using the collected
@@ -100,7 +106,7 @@ impl<F: PrimeField64> Instance<F> for ArithFullInstance<F> {
         collectors: Vec<(usize, Box<dyn BusDevice<PayloadType>>)>,
         trace_buffer: Vec<F>,
         packed: bool,
-    ) -> ProofmanResult<Option<AirInstance<F>>> {
+    ) -> zisk_common::WitnessResult<F> {
         let inputs: Vec<_> = collectors
             .into_iter()
             .map(|(_, collector)| {

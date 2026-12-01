@@ -92,7 +92,7 @@ To update ZisK to the latest version, simply run:
 
 You can use the flags `--provingkey`, `--verifykey` or `--nokey` to specify the installation setup and skip the selection prompt.
 
-To install the PLONK proving key (provingKeySnark), run:
+To install the SNARK proving key (provingKeySnark, pilfflonk, of the hash mode of the installed key), run:
     ```bash
     ziskup setup_snark
     ```
@@ -114,6 +114,8 @@ To install the PLONK proving key (provingKeySnark), run:
     ```
 
     **Note**: The build process will automatically detect whether CUDA is available on your machine. If so, it will build the GPU-enabled binaries; otherwise, it will build the CPU version. To force the CPU version, use the `--features cpu-only` flag.
+
+    **Note**: By default the tools reserve 1 GB for the program input and 512 MB of RAM. To prove programs that need more, add the `input_2gb` and/or `ram_2gb` features (e.g. `cargo build --release --features input_2gb,ram_2gb`); a program that uses 2 GB of RAM must also be built with `cargo-zisk build --ram-2gb`. See [Building for 2 GB of input and/or 2 GB of RAM](./writing_programs.md#building-for-2-gb-of-input-andor-2-gb-of-ram).
 
     **Note**: By default, the build process auto-detects the GPU architecture of the host machine. Use the `CUDA_ARCHS` environment variable to control which architectures are compiled:
 
@@ -239,9 +241,10 @@ Please note that the process can be long, taking approximately 45-60 minutes dep
 
     Additionally, to generate the snark wrapper:
 
-    The BN128 wrap is Poseidon-only, so `setup-snark` refuses a Blake3 key. Rerun the
-    command above with `--stark-structs setup/starkstructs.poseidon.json --hash Poseidon1`
-    first.
+    The final SNARK is `pilfflonk` by default, for a Blake3 key too. PLONK and FFLONK need a
+    Poseidon key: rerun the command above with
+    `--stark-structs setup/starkstructs.poseidon.json --hash Poseidon1` first, and pass
+    `--final-snark plonk` (or `fflonk`) below.
 
     First, download the powers-of-tau file into the parent folder of `zisk`:
     ```bash

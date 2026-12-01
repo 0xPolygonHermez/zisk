@@ -36,8 +36,28 @@ const COMPLEX_OVER_384_BITS_SIZE: usize = 2 * DATA_384_BITS_SIZE;
 
 // use OPERATION_BUS_DATA_SIZE because a = step, b = addr
 
-/// Keccakf operation data size.
-pub const OPERATION_BUS_KECCAKF_DATA_SIZE: usize = OPERATION_PRECOMPILED_BUS_DATA_SIZE + 25;
+/// Keccakf operation data size, the same for `keccak` and `keccak_xor`: the 25 words of the
+/// state read from memory, the 17 words of the absorbed block (zeros for `keccak`) and the dedup
+/// word of the Keccak-f (see `zisk_core::keccakf_dedup`).
+pub const OPERATION_BUS_KECCAKF_DATA_SIZE: usize =
+    OPERATION_PRECOMPILED_BUS_DATA_SIZE + zisk_core::KECCAKF_XOR_MT_WORDS;
+
+/// Lays the minimal-trace words of a Keccak-f instruction out as its bus payload (see
+/// [`OPERATION_BUS_KECCAKF_DATA_SIZE`]). `keccak` has no block in the minimal trace: its dedup
+/// word follows the state there, and the block of the payload is left at zero.
+#[inline(always)]
+fn keccakf_payload(input_data: &[u64], payload: &mut [u64]) {
+    const STATE: usize = zisk_core::KECCAKF_DEDUP_STATE_WORDS;
+    debug_assert_eq!(payload.len(), zisk_core::KECCAKF_XOR_MT_WORDS);
+    if input_data.len() == zisk_core::KECCAKF_MT_WORDS {
+        payload[..STATE].copy_from_slice(&input_data[..STATE]);
+        payload[STATE..STATE + zisk_core::KECCAKF_XOR_LANES].fill(0);
+        payload[STATE + zisk_core::KECCAKF_XOR_LANES] = input_data[STATE];
+    } else {
+        payload.copy_from_slice(input_data);
+    }
+}
+
 /// Poseidon2 operation data size.
 pub const OPERATION_BUS_POSEIDON_DATA_SIZE: usize = OPERATION_PRECOMPILED_BUS_DATA_SIZE + 16;
 /// SHA256F operation data size.
@@ -104,6 +124,9 @@ pub const OPERATION_BUS_BLAKE3_DATA_SIZE: usize =
 /// Blake2s operation data size (state[8] + input[8]; their addresses travel in a and b).
 pub const OPERATION_BUS_BLAKE2S_DATA_SIZE: usize =
     OPERATION_PRECOMPILED_BUS_DATA_SIZE + 16 * DATA_64_BITS_SIZE;
+/// Poseidon2 KoalaBear operation data size (state[8], 16 lanes packed two per word; its address travels in b).
+pub const OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE: usize =
+    OPERATION_PRECOMPILED_BUS_DATA_SIZE + 8 * DATA_64_BITS_SIZE;
 /// BabyJubJub point-add operation data size (2 points; their addresses travel in a and b).
 pub const OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE: usize =
     OPERATION_PRECOMPILED_BUS_DATA_SIZE + 2 * POINT_256_BITS_SIZE;
@@ -134,7 +157,12 @@ pub const OPERATION_BUS_DMA_INPUTCPY_DATA_SIZE: usize = OPERATION_PRECOMPILED_BU
 pub const OPERATION_BUS_DMA_XMEMSET_DATA_SIZE: usize = OPERATION_PRECOMPILED_BUS_DATA_SIZE + 1;
 
 /// The maximum size of the operation data payload, which is determined by the largest precompiled operation data size.
-pub const MAX_OPERATION_DATA_SIZE: usize = OPERATION_BUS_BLAKE2B_DATA_SIZE;
+pub const MAX_OPERATION_DATA_SIZE: usize =
+    if OPERATION_BUS_KECCAKF_DATA_SIZE > OPERATION_BUS_BLAKE2B_DATA_SIZE {
+        OPERATION_BUS_KECCAKF_DATA_SIZE
+    } else {
+        OPERATION_BUS_BLAKE2B_DATA_SIZE
+    };
 
 /// Index of the operation value in the operation data payload.
 pub const OP: usize = 0;
@@ -215,6 +243,8 @@ pub type OperationBlake2bData<D> = [D; OPERATION_BUS_BLAKE2B_DATA_SIZE];
 pub type OperationBlake3Data<D> = [D; OPERATION_BUS_BLAKE3_DATA_SIZE];
 /// Blake2s operation data type alias.
 pub type OperationBlake2sData<D> = [D; OPERATION_BUS_BLAKE2S_DATA_SIZE];
+/// Poseidon2 KoalaBear operation data type alias.
+pub type OperationPoseidon2KoalaBearData<D> = [D; OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE];
 /// BabyJubJub point-add operation data type alias.
 pub type OperationBabyJubJubAddData<D> = [D; OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE];
 /// Ed25519 point-add operation data type alias.
@@ -288,6 +318,8 @@ pub enum ExtOperationData<D> {
     OperationBabyJubJubAddData(OperationBabyJubJubAddData<D>),
     /// Ed25519 point-add operation data.
     OperationEd25519AddData(OperationEd25519AddData<D>),
+    /// Poseidon2 KoalaBear operation data.
+    OperationPoseidon2KoalaBearData(OperationPoseidon2KoalaBearData<D>),
 }
 
 // impl<D: Copy + Into<u8>> TryFrom<&[D]> for ExtOperationData<D> {
@@ -300,7 +332,7 @@ impl<D: Copy + Into<u64>> TryFrom<&[D]> for ExtOperationData<D> {
         }
         let op = data[OP].into();
         match op as u8 {
-            ZiskOp::KECCAK => {
+            ZiskOp::KECCAK | ZiskOp::KECCAK_XOR => {
                 let array: OperationKeccakData<D> =
                     data.try_into().map_err(|_| "Invalid OperationKeccakData size")?;
                 Ok(ExtOperationData::OperationKeccakData(array))
@@ -329,6 +361,11 @@ impl<D: Copy + Into<u64>> TryFrom<&[D]> for ExtOperationData<D> {
                 let array: OperationBlake2sData<D> =
                     data.try_into().map_err(|_| "Invalid OperationBlake2sData size")?;
                 Ok(ExtOperationData::OperationBlake2sData(array))
+            }
+            ZiskOp::POSEIDON2_KOALABEAR => {
+                let array: OperationPoseidon2KoalaBearData<D> =
+                    data.try_into().map_err(|_| "Invalid OperationPoseidon2KoalaBearData size")?;
+                Ok(ExtOperationData::OperationPoseidon2KoalaBearData(array))
             }
             ZiskOp::ARITH256 => {
                 let array: OperationArith256Data<D> =
@@ -519,8 +556,10 @@ impl OperationBusData<u64> {
                 let mut data = [0u64; OPERATION_BUS_KECCAKF_DATA_SIZE];
                 data[0..OPERATION_PRECOMPILED_BUS_DATA_SIZE]
                     .copy_from_slice(&[op, op_type, a, b, step]);
-                data[OPERATION_PRECOMPILED_BUS_DATA_SIZE..]
-                    .copy_from_slice(&ctx.precompiled.input_data);
+                keccakf_payload(
+                    &ctx.precompiled.input_data,
+                    &mut data[OPERATION_PRECOMPILED_BUS_DATA_SIZE..],
+                );
                 ExtOperationData::OperationKeccakData(data)
             }
 
@@ -567,6 +606,15 @@ impl OperationBusData<u64> {
                 data[OPERATION_PRECOMPILED_BUS_DATA_SIZE..]
                     .copy_from_slice(&ctx.precompiled.input_data);
                 ExtOperationData::OperationBlake2sData(data)
+            }
+
+            ZiskOperationType::Poseidon2KoalaBear => {
+                let mut data = [0u64; OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE];
+                data[0..OPERATION_PRECOMPILED_BUS_DATA_SIZE]
+                    .copy_from_slice(&[op, op_type, a, b, step]);
+                data[OPERATION_PRECOMPILED_BUS_DATA_SIZE..]
+                    .copy_from_slice(&ctx.precompiled.input_data);
+                ExtOperationData::OperationPoseidon2KoalaBearData(data)
             }
 
             ZiskOperationType::ArithEq => match inst.op {
@@ -816,11 +864,13 @@ impl OperationBusData<u64> {
 
         match inst.op_type {
             ZiskOperationType::Keccak => {
-                debug_assert_eq!(ctx.precompiled.input_data.len(), 25);
                 buffer[0..OPERATION_PRECOMPILED_BUS_DATA_SIZE]
                     .copy_from_slice(&[op, op_type, a, b, step]);
-                buffer[OPERATION_PRECOMPILED_BUS_DATA_SIZE..OPERATION_BUS_KECCAKF_DATA_SIZE]
-                    .copy_from_slice(&ctx.precompiled.input_data);
+                keccakf_payload(
+                    &ctx.precompiled.input_data,
+                    &mut buffer
+                        [OPERATION_PRECOMPILED_BUS_DATA_SIZE..OPERATION_BUS_KECCAKF_DATA_SIZE],
+                );
                 &buffer[..OPERATION_BUS_KECCAKF_DATA_SIZE]
             }
 
@@ -867,6 +917,16 @@ impl OperationBusData<u64> {
                 buffer[OPERATION_PRECOMPILED_BUS_DATA_SIZE..OPERATION_BUS_BLAKE2S_DATA_SIZE]
                     .copy_from_slice(&ctx.precompiled.input_data);
                 &buffer[..OPERATION_BUS_BLAKE2S_DATA_SIZE]
+            }
+
+            ZiskOperationType::Poseidon2KoalaBear => {
+                debug_assert_eq!(ctx.precompiled.input_data.len(), 8);
+                buffer[0..OPERATION_PRECOMPILED_BUS_DATA_SIZE]
+                    .copy_from_slice(&[op, op_type, a, b, step]);
+                buffer[OPERATION_PRECOMPILED_BUS_DATA_SIZE
+                    ..OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE]
+                    .copy_from_slice(&ctx.precompiled.input_data);
+                &buffer[..OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE]
             }
 
             ZiskOperationType::ArithEq => match inst.op {
@@ -1155,6 +1215,7 @@ impl OperationBusData<u64> {
             ExtOperationData::OperationBlake2bData(d) => d[OP] as u8,
             ExtOperationData::OperationBlake3Data(d) => d[OP] as u8,
             ExtOperationData::OperationBlake2sData(d) => d[OP] as u8,
+            ExtOperationData::OperationPoseidon2KoalaBearData(d) => d[OP] as u8,
             ExtOperationData::OperationBabyJubJubAddData(d) => d[OP] as u8,
             ExtOperationData::OperationEd25519AddData(d) => d[OP] as u8,
         }
@@ -1201,6 +1262,7 @@ impl OperationBusData<u64> {
             ExtOperationData::OperationBlake2bData(d) => d[OP_TYPE],
             ExtOperationData::OperationBlake3Data(d) => d[OP_TYPE],
             ExtOperationData::OperationBlake2sData(d) => d[OP_TYPE],
+            ExtOperationData::OperationPoseidon2KoalaBearData(d) => d[OP_TYPE],
             ExtOperationData::OperationBabyJubJubAddData(d) => d[OP_TYPE],
             ExtOperationData::OperationEd25519AddData(d) => d[OP_TYPE],
         }
@@ -1247,6 +1309,7 @@ impl OperationBusData<u64> {
             ExtOperationData::OperationBlake2bData(d) => d[A],
             ExtOperationData::OperationBlake3Data(d) => d[A],
             ExtOperationData::OperationBlake2sData(d) => d[A],
+            ExtOperationData::OperationPoseidon2KoalaBearData(d) => d[A],
             ExtOperationData::OperationBabyJubJubAddData(d) => d[A],
             ExtOperationData::OperationEd25519AddData(d) => d[A],
         }
@@ -1293,6 +1356,7 @@ impl OperationBusData<u64> {
             ExtOperationData::OperationBlake2bData(d) => d[B],
             ExtOperationData::OperationBlake3Data(d) => d[B],
             ExtOperationData::OperationBlake2sData(d) => d[B],
+            ExtOperationData::OperationPoseidon2KoalaBearData(d) => d[B],
             ExtOperationData::OperationBabyJubJubAddData(d) => d[B],
             ExtOperationData::OperationEd25519AddData(d) => d[B],
         }

@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::Parser;
 use colored::Colorize;
 use std::path::PathBuf;
-use zisk_prover_backend::{Asm, Emu};
+use zisk_prover_backend::{Asm, Emu, HostMemoryMargin};
 use zisk_worker::{
     config::{ProverServiceConfigDto, WorkerServiceConfig},
     ProverConfig, WorkerNode,
@@ -24,6 +24,10 @@ struct Cli {
     /// Number of compute units to advertise (overrides config file)
     #[arg(long)]
     compute_capacity: Option<u32>,
+
+    /// Do not report host and process telemetry to the coordinator (overrides config file)
+    #[arg(long)]
+    no_telemetry: bool,
 
     /// Path to configuration file
     #[arg(
@@ -86,7 +90,14 @@ struct Cli {
     #[clap(short = 'x', long)]
     pub max_witness_stored: Option<usize>,
 
-    #[clap(short = 'm', long, default_value_t = false)]
+    /// Host memory left free for everything else while proving, out of what the witness phase
+    /// may use: a share of the total memory (`5%`) or a size (`4G`, `512M`). Default: the larger
+    /// of 2 GiB and 5 %
+    #[clap(long, value_name = "SHARE|SIZE")]
+    pub memory_margin: Option<HostMemoryMargin>,
+
+    /// Deprecated, no effect: the witness phase fits its work in the free memory by itself
+    #[clap(short = 'm', long, default_value_t = false, hide = true)]
     pub minimal_memory: bool,
 
     #[cfg(not(feature = "cpu-only"))]
@@ -98,15 +109,19 @@ struct Cli {
     #[clap(long, default_value_t = false)]
     pub cpu_mops: bool,
 
-    #[clap(short = 'p', long, default_value_t = false)]
-    pub plonk: bool,
+    /// Prove final SNARKs, of whichever protocol the SNARK proving key is set up for
+    #[clap(short = 'p', long, alias = "plonk", default_value_t = false)]
+    pub snark: bool,
 
-    #[clap(short = 'P', long, default_value_t = false)]
-    pub preload_plonk: bool,
+    /// Load the SNARK proving key at startup. Only with --snark
+    #[clap(short = 'P', long, alias = "preload-plonk", default_value_t = false)]
+    pub preload_snark: bool,
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    zisk_worker::telemetry::mark_process_start();
+    zisk_worker::stop::stop_on_signals()?;
     let cli = Cli::parse();
 
     let worker_config = WorkerServiceConfig::load(
@@ -114,10 +129,20 @@ async fn main() -> Result<()> {
         cli.coordinator_url,
         cli.worker_id,
         cli.compute_capacity,
+        cli.no_telemetry,
     )
     .await?;
 
     println!("ZisK Worker v{}", env!("CARGO_PKG_VERSION"));
+    if cli.minimal_memory {
+        eprintln!(
+            "{}",
+            "Warning: -m/--minimal-memory is deprecated and has no effect: the witness phase fits \
+             its work in the free memory by itself"
+                .yellow()
+                .bold()
+        );
+    }
 
     #[cfg(not(feature = "cpu-only"))]
     let gpu = cli.gpu;
@@ -142,11 +167,11 @@ async fn main() -> Result<()> {
         max_recursive_streams: cli.max_recursive_streams,
         number_threads_witness: cli.number_threads_witness,
         max_witness_stored: cli.max_witness_stored,
-        minimal_memory: cli.minimal_memory,
-        preload_plonk: cli.preload_plonk,
+        memory_margin: cli.memory_margin,
+        preload_snark: cli.preload_snark,
         gpu,
         cpu_mops,
-        plonk: cli.plonk,
+        snark: cli.snark,
     };
 
     let prover_config = ProverConfig::load(prover_config_dto)?;
@@ -155,26 +180,10 @@ async fn main() -> Result<()> {
 
     if prover_config.emulator {
         let mut worker = WorkerNode::<Emu>::new_emu(worker_config, prover_config).await?;
-        run_with_signals(worker.run()).await
+        worker.run().await
     } else {
         let mut worker = WorkerNode::<Asm>::new_asm(worker_config, prover_config).await?;
-        run_with_signals(worker.run()).await
-    }
-}
-
-async fn run_with_signals(fut: impl std::future::Future<Output = Result<()>>) -> Result<()> {
-    use tokio::signal::unix::{signal, SignalKind};
-    let mut sigterm = signal(SignalKind::terminate())?;
-    tokio::select! {
-        res = fut => res,
-        _ = tokio::signal::ctrl_c() => {
-            tracing::info!("Received SIGINT, shutting down gracefully");
-            Ok(())
-        }
-        _ = sigterm.recv() => {
-            tracing::info!("Received SIGTERM, shutting down gracefully");
-            Ok(())
-        }
+        worker.run().await
     }
 }
 
