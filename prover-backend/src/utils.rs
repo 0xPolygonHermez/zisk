@@ -49,7 +49,7 @@ pub fn get_rom_bin_path<F: PrimeField64>(
 pub fn get_asm_paths(elf: &GuestProgram, with_hints: bool) -> Result<(String, String)> {
     let hash = get_elf_data_hash(elf.elf());
     let [mt, rh, ..] =
-        zisk_rom_setup::get_assembly_file_paths_from_id(&hash, Path::new(""), with_hints);
+        zisk_rom_setup::get_assembly_file_paths_from_id(&hash, Path::new(""), with_hints)?;
     let file_name = |path: PathBuf| path.to_string_lossy().into_owned();
 
     Ok((file_name(mt), file_name(rh)))

@@ -128,7 +128,7 @@ impl AsmExecClient {
             program.hash(),
             &self.asm_cache_dir,
             with_hints,
-        );
+        )?;
 
         if mt.exists() && rh.exists() && mo.exists() && mol.exists() {
             tracing::debug!(

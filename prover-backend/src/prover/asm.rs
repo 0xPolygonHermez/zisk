@@ -160,7 +160,7 @@ impl AsmProver {
             &hash,
             &ZiskPaths::global().cache,
             with_hints,
-        );
+        )?;
 
         Ok((asm_mt_path, asm_rh_path))
     }
@@ -445,7 +445,7 @@ impl ProverEngine for AsmProver {
             &zisk_rom_setup::get_elf_data_hash(elf.elf()),
             &output_path,
             with_hints,
-        )
+        )?
         .iter()
         .all(|f| f.exists());
 

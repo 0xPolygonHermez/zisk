@@ -23,6 +23,9 @@ proofman-common = { workspace = true }
 anyhow = { workspace = true }
 blake3 = { workspace = true }
 
+[build-dependencies]
+blake3 = { workspace = true }
+
 [features]
 default = []
 # RISC-V C (compressed) extension decoding (see zisk-riscv's `compressed`). OFF by default.
