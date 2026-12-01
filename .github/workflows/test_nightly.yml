@@ -15,6 +15,12 @@ on:
     # 04:00 during summer time.
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      verify_with_release_keys:
+        description: "Verify proofs under the release keys (keys.rs), as users do, instead of the built setup's"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +46,7 @@ jobs:
       runner: '"rocket"'
       variant: cpu
       ref: ${{ (github.event_name == 'schedule' && vars.TEST_NIGHTLY_BRANCH) || github.ref_name }}
+      verify_with_release_keys: ${{ inputs.verify_with_release_keys || false }}
 
   quickstart-gpu:
     name: Test Quickstart (GPU)
@@ -48,6 +55,7 @@ jobs:
       runner: '{"group":"zisk-gpu"}'
       variant: gpu
       ref: ${{ (github.event_name == 'schedule' && vars.TEST_NIGHTLY_BRANCH) || github.ref_name }}
+      verify_with_release_keys: ${{ inputs.verify_with_release_keys || false }}
 
   msrv:
     name: MSRV (Rust ${{ matrix.rust }})
