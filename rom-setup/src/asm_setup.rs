@@ -193,8 +193,9 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
 const ASM_IMPL_SALT: &str = "06bce157e49cb823";
 
 /// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
-/// this binary, the `emulator-asm` and `lib-c` sources, and `ziskclib` (its sources in a
-/// workspace, the installed `.a` files otherwise). Computed once per process.
+/// this binary (its sources and features), the `emulator-asm` and `lib-c` sources, and
+/// `ziskclib` (its sources in a workspace, the installed `.a` files otherwise). Computed once
+/// per process.
 pub fn asm_impl_id() -> Result<String> {
     static ID: Mutex<Option<String>> = Mutex::new(None);
 
@@ -207,10 +208,13 @@ pub fn asm_impl_id() -> Result<String> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(ASM_IMPL_SALT.as_bytes());
     hasher.update(env!("ZISK_ASM_GENERATOR_HASH").as_bytes());
+    let features = format!("{:?}{:?}", zisk_core::BUILD_FEATURES, zisk_riscv::BUILD_FEATURES);
+    hasher.update(features.as_bytes());
 
     let mut sources = vec!["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"];
     if source == EmulatorAsmSource::Workspace {
         sources.extend([
+            "lib-c/c/Makefile",
             "lib-c/build.rs",
             "lib-c/Cargo.toml",
             "ziskclib/src",
