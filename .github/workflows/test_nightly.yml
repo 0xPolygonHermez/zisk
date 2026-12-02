@@ -1,4 +1,4 @@
-name: Test ZisK Quickstart
+name: Test ZisK Nightly
 
 # Checks that the branch this workflow is launched from passes the steps of the
 # quickstart guide: ZisK and its setup (proving key + pilfflonk setup) are built
