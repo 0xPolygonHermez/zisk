@@ -9,14 +9,6 @@ use zisk_prover_backend::{BackendProverOpts, HostMemoryMargin};
 /// ASM-specific options are configured via [`crate::EmbeddedClientBuilder::asm_options`].
 #[derive(Default, Clone)]
 pub struct EmbeddedOpts {
-    /// No effect any more: the witness phase fits what it collects in the memory free, and a proof
-    /// says when it ran short of it (`ProveOutput::get_collect_memory`).
-    #[deprecated(
-        note = "no effect: the witness phase fits its work in the free memory by itself; see \
-                `ProveOutput::get_collect_memory` and `memory_margin`"
-    )]
-    pub minimal_memory: bool,
-
     /// Path to the proving key directory.
     pub proving_key: Option<PathBuf>,
 
@@ -44,17 +36,6 @@ pub struct EmbeddedOpts {
 }
 
 impl EmbeddedOpts {
-    /// No effect any more: the witness phase fits what it collects in the memory free, and a proof
-    /// says when it ran short of it (`ProveOutput::get_collect_memory`).
-    #[deprecated(
-        note = "no effect: the witness phase fits its work in the free memory by itself; see \
-                `ProveOutput::get_collect_memory` and `memory_margin`"
-    )]
-    #[must_use]
-    pub fn minimal_memory(self) -> Self {
-        self
-    }
-
     /// Set the path to the proving key directory.
     #[must_use]
     pub fn proving_key(mut self, path: impl Into<PathBuf>) -> Self {
