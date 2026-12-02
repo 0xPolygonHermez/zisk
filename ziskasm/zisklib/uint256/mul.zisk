@@ -59,8 +59,9 @@ um_unal:
 ;     - if invertible, verify a*inv == 1 (mod 2^256) with the arith256 precompile
 ;       and copy the inverse to `result`.
 ;   Returns r10 = 1 and writes result[0..4] if invertible (a odd); r10 = 0
-;   otherwise (a even). Halts (like the reference `assert!`) if the hinted inverse
-;   fails verification — unreachable given a correct hint.
+;   otherwise (a even). Halts (like the reference `assert!`s) if the hinted inverse
+;   fails verification, or if the hint says an odd a is not invertible —
+;   unreachable given a correct hint.
 ;
 ;   Args: r10 = a, r11 = result. Leaf: touches only caller-saved registers (r5-r7,
 ;   r12-r15 scratch) and needs no stack frame. Neither argument register survives:
@@ -135,9 +136,15 @@ u2_ret1:
 	ret
 
 u2_noinv:
+	; The flag is prover-supplied: mod 2^256 every odd a is invertible, so "not
+	; invertible" holds only for an even a (r10 is still &a). Mirrors inv256's
+	; assert!(a[0] & 1 == 0) in mul.rs.
+	copyb(r10, 8[a + 0]) -> r5
+	and(r5, 1) -> r5
+	ltu(0, r5), j(u2_panic)
 	copyb(0, 0) -> r10
 	ret
 
 u2_panic:
-	; hinted inverse failed verification (unreachable with a correct hint): halt
+	; the hint failed verification (unreachable with a correct hint): halt
 	halt(0, 0), j(0, 0), end

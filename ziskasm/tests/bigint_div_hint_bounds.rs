@@ -24,19 +24,19 @@ fn bigint_div_with_table_hints(src: &str) -> String {
     let s = replace_exact(
         src,
         "\tfcall(FCALL_BIGINT_DIV, 0) -> r0\n\tcopyb(0, [FREE_INPUT]) -> r10\n",
-        &table_read("r10", "r7"),
+        &table_read("r10", "r5", "r7"),
         1,
     );
     let s = replace_exact(
         &s,
         "\tfcall_get(0, 0) -> r0\n\tcopyb(0, [FREE_INPUT]) -> r6\n",
-        &table_read("r6", "r7"),
+        &table_read("r6", "r5", "r7"),
         2,
     );
     let s = replace_exact(
         &s,
         "\tfcall_get(0, 0) -> r0\n\tcopyb(0, [FREE_INPUT]) -> r11\n",
-        &table_read("r11", "r7"),
+        &table_read("r11", "r5", "r7"),
         1,
     );
     let s = replace_exact(&s, "\tfcall_param(1, r11) -> r0\n", "\tcopyb(0, r11) -> r0\n", 1);

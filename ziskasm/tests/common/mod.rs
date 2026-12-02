@@ -13,13 +13,14 @@ use zisk_core::OUTPUT_ADDR;
 use ziskasm::{assemble_files_with_symbols, ZISK_LIBRARY};
 use ziskemu::{EmuOptions, ZiskEmulator, ZiskEmulatorErr};
 
-/// Reads the next table word into `reg` and advances the table cursor, using r5
-/// and `tmp` as scratch.
-pub fn table_read(reg: &str, tmp: &str) -> String {
+/// Reads the next table word into `reg` and advances the table cursor, using
+/// `ptr` and `tmp` as scratch (both distinct from `reg`).
+pub fn table_read(reg: &str, ptr: &str, tmp: &str) -> String {
+    assert!(reg != ptr && reg != tmp && ptr != tmp, "table_read registers must differ");
     format!(
-        "\tcopyb(0, T_HINT_POS) -> r5\n\tcopyb(r5, 8[a + 0]) -> {tmp}\n\
+        "\tcopyb(0, T_HINT_POS) -> {ptr}\n\tcopyb({ptr}, 8[a + 0]) -> {tmp}\n\
          \tcopyb({tmp}, 8[a + 0]) -> {reg}\n\tadd({tmp}, 8) -> {tmp}\n\
-         \tcopyb(r5, {tmp}) -> 8[a + 0]\n"
+         \tcopyb({ptr}, {tmp}) -> 8[a + 0]\n"
     )
 }
 

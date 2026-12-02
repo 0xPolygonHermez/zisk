@@ -29,13 +29,13 @@ fn modexp_with_table_hints(src: &str) -> String {
     let s = replace_exact(
         src,
         "\tfcall(FCALL_BIN_DECOMP, 0) -> r14\n\tcopyb(0, [FREE_INPUT]) -> r6\n",
-        &table_read("r6", "r14"),
+        &table_read("r6", "r5", "r14"),
         1,
     );
     let s = replace_exact(
         &s,
         "\tfcall_get(0, 0) -> r14\n\tcopyb(0, [FREE_INPUT]) -> r17\n",
-        &table_read("r17", "r14"),
+        &table_read("r17", "r5", "r14"),
         1,
     );
     let s = replace_exact(&s, "\tfcall_param(1, r11) -> r14\n", "\tcopyb(0, r11) -> r14\n", 1);
