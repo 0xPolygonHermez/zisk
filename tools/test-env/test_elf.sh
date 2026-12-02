@@ -63,6 +63,9 @@ print_proofs_result() {
 #   <PREFIX>_MPI         — non-empty → runs "cargo-zisk-dev prove" via mpirun
 # Leave any variable empty to skip that mode.
 #
+# With INCLUDE_SNARK=1 (pilfflonk setup installed), each single input is also proved
+# with --pilfflonk and verified as a pilfflonk proof, after its STARK proof.
+#
 # Example:
 #  test_elf "program.elf" "inputs" "BLOCK_INPUTS" "Ethereum blocks"
 test_elf() {
@@ -102,6 +105,7 @@ test_elf() {
     current_step=1
     steps_single=3
     steps_mpi=2
+    [[ "${INCLUDE_SNARK:-0}" == "1" ]] && steps_single=5
     if [[ "${DISABLE_PROVE}" == "1" ]]; then
         steps_single=1
         steps_mpi=0
@@ -195,6 +199,31 @@ test_elf() {
                 if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
                     err "verify proof failed for ${input_file}"
                     return 1
+                fi
+
+                if [[ "${INCLUDE_SNARK:-0}" == "1" ]]; then
+                    step "Proving pilfflonk (single) for ${input_file}..."
+                    rm -rf ${PROOF_DIR} proof.bin
+
+                    ensure cargo-zisk-dev prove \
+                        -e "${ELF_FILE}" \
+                        ${input_flag} \
+                        -o proof.bin $PROVE_FLAGS --pilfflonk \
+                        ${asm_flag} \
+                        ${gpu_flag} \
+                        2>&1 | tee "${LOGS_DIR}/single/prove_pilfflonk_${input_file}.log" || return 1
+                    if ! grep -F "Proof saved to proof.bin" "${LOGS_DIR}/single/prove_pilfflonk_${input_file}.log"; then
+                        err "pilfflonk prove failed for ${input_file}"
+                        return 1
+                    fi
+
+                    step "Verifying pilfflonk proof for ${input_file}..."
+                    verify_proof ./proof.bin --pilfflonk \
+                        2>&1 | tee "${LOGS_DIR}/single/verify_pilfflonk_${input_file}.log" || return 1
+                    if ! grep -F "PILFFLONK proof was verified" "${LOGS_DIR}/single/verify_pilfflonk_${input_file}.log"; then
+                        err "verify pilfflonk proof failed for ${input_file}"
+                        return 1
+                    fi
                 fi
             fi
         done

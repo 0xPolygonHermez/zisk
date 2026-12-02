@@ -123,7 +123,7 @@ main() {
 
     info "Loading environment variables..."
     # Load environment variables from .env file (only the ones used by this script)
-    load_env ZISK_REPO_DIR ONLY_CPU ONLY_GPU || return 1
+    load_env ZISK_REPO_DIR ONLY_CPU ONLY_GPU VERIFY_WITH_RELEASE_KEYS || return 1
 
     # The ASM backend is Linux-only, so its three combinations (prove, prove with
     # pilfflonk and run via the SDK) are skipped on macOS.
