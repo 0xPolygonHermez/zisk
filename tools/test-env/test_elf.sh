@@ -212,7 +212,8 @@ test_elf() {
                         ${asm_flag} \
                         ${gpu_flag} \
                         2>&1 | tee "${LOGS_DIR}/single/prove_pilfflonk_${input_file}.log" || return 1
-                    if ! grep -F "Proof saved to proof.bin" "${LOGS_DIR}/single/prove_pilfflonk_${input_file}.log"; then
+                    # cargo-zisk-dev saves proof.bin without logging it, so check the file
+                    if [[ ! -s proof.bin ]]; then
                         err "pilfflonk prove failed for ${input_file}"
                         return 1
                     fi
