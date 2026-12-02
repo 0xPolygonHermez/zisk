@@ -58,7 +58,8 @@ them in their headers. Some of their outputs were fixed by hand afterwards:
 
 - `bls12_381/verify.zisk`: canonical infinity-point checks;
 - `bigint/common.zisk` and `bigint/modexp.zisk`: the 132-word bit-decomposition
-  buffers and their length guards;
+  buffers and their length guards, including the bound of the hinted bit count
+  by the exponent length (`NBITS <= 64 * len_e`);
 - `bls12_381/hash.zisk`: a blank line.
 
 The bn254 and BLS12-381 outputs were also optimized by `pairing/` since. Each
