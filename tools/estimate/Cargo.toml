@@ -1,0 +1,49 @@
+[package]
+name = "zisk-estimate"
+description = "Proof-time estimator for ZisK blocks proved as coordinator jobs"
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+keywords = { workspace = true }
+repository = { workspace = true }
+documentation = { workspace = true }
+categories = { workspace = true }
+
+[[bin]]
+name = "zisk-estimate"
+path = "src/main.rs"
+
+[dependencies]
+zisk-cluster-common = { workspace = true }
+zisk-coordinator-api = { workspace = true }
+zisk-coordinator-client = { workspace = true }
+zisk-common = { workspace = true }
+zisk-prover-backend = { workspace = true }
+zisk-asm-runner = { workspace = true }
+zisk-core = { workspace = true }
+zisk-executor = { workspace = true }
+zisk-rom-setup = { workspace = true }
+zisk-transpiler-common = { workspace = true }
+
+proofman = { workspace = true }
+proofman-common = { workspace = true }
+proofman-fields = { workspace = true }
+
+anyhow = { workspace = true }
+clap = { workspace = true }
+colored = { workspace = true }
+libc = { workspace = true }
+sysinfo = { workspace = true }
+libm = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[features]
+default = []
+cpu-only = ["zisk-prover-backend/cpu-only"]
+# Memory the executors and the op-counts emulator reserve: the whole 2GB input / RAM window instead
+# of 1GB / 512MB (see the features of zisk-core).
+input_2gb = ["zisk-prover-backend/input_2gb"]
+ram_2gb = ["zisk-prover-backend/ram_2gb"]
