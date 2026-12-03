@@ -125,7 +125,12 @@ fn main() -> Result<()> {
         f.operation_ns.iter().map(|(op, ns)| format!("{op} {ns:.4}")).collect();
     println!("    ns per operation: {}", prices.join(", "));
     // The regressions of the execution have no pull, and c1, rho and c2 have none either
-    if f.inputs < f.fitted_terms[0] + EXECUTION_INPUTS_MARGIN {
+    if f.execution_kept {
+        println!(
+            "    (kept: {} measured inputs do not determine its {} terms)",
+            f.inputs, f.fitted_terms[0]
+        );
+    } else if f.inputs < f.fitted_terms[0] + EXECUTION_INPUTS_MARGIN {
         println!(
             "    WARNING: {} measured inputs for its {} terms: not to be trusted",
             f.inputs, f.fitted_terms[0]

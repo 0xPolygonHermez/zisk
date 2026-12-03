@@ -149,9 +149,15 @@ pub fn measure(
 ) -> Result<Vec<CoordinatorJob>> {
     let log = |name: &str| PathBuf::from(format!("{}.{name}.log", out.display()));
     let (coordinator_log, worker_log) = (log("coordinator"), log("worker"));
+    // its API and its metrics on this machine only; the port of the workers has no such setting
+    let config = PathBuf::from(format!("{}.coordinator.toml", out.display()));
+    std::fs::write(&config, "[server]\nhost = \"127.0.0.1\"\n\n[metrics]\nhost = \"127.0.0.1\"\n")
+        .with_context(|| format!("writing {}", config.display()))?;
     let coordinator = start(
         &sibling("zisk-coordinator")?,
         &[
+            "--config".into(),
+            config.display().to_string(),
             "--api-port".into(),
             API_PORT.to_string(),
             "--cluster-port".into(),

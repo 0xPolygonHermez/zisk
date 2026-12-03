@@ -232,6 +232,9 @@ pub struct Fit {
     pub call_ns: BTreeMap<String, f64>,
     /// The constant of the execution.
     pub exec_const_s: f64,
+    /// The terms of the execution keep their starting values: the rows have fewer different
+    /// executions than terms.
+    pub execution_kept: bool,
     /// The scale on the time of the calls; None when no row has a call with a price.
     pub call_scale: Option<f64>,
     /// The price of every operation of the starting file the rows have, ns.
@@ -377,7 +380,23 @@ fn fit_rows(corpora: &[Vec<Row>], start: &Coeffs, options: Options) -> Result<Fi
         .collect();
     let ye: Vec<f64> = all.iter().map(|r| r.exec_s).collect();
     let unpulled = vec![1.0; xe[0].len() - 1];
-    let ce = ridge_nonneg(&xe, &ye, 1, &unpulled, &unpulled, 0.0);
+    // without a pull, fewer different executions than terms leave the terms undetermined:
+    // they keep their starting values
+    let mut different: Vec<Vec<u64>> =
+        xe.iter().map(|x| x.iter().map(|v| v.to_bits()).collect()).collect();
+    different.sort_unstable();
+    different.dedup();
+    let execution_kept = different.len() < xe[0].len();
+    let ce = if execution_kept {
+        let operation = |op: &String| execution_costs.operation_ns[op];
+        [execution_costs.const_s]
+            .into_iter()
+            .chain(fit_call_scale.then_some(execution_costs.call_scale))
+            .chain(operations.iter().map(operation))
+            .collect()
+    } else {
+        ridge_nonneg(&xe, &ye, 1, &unpulled, &unpulled, 0.0)
+    };
     let first_operation = if fit_call_scale { 2 } else { 1 };
     let call_scale = fit_call_scale.then(|| ce[1]);
     let operation_ns: BTreeMap<String, f64> =
@@ -535,6 +554,7 @@ fn fit_rows(corpora: &[Vec<Row>], start: &Coeffs, options: Options) -> Result<Fi
     Ok(Fit {
         call_ns: BTreeMap::new(),
         exec_const_s: ce[0],
+        execution_kept,
         call_scale,
         operation_ns,
         phase1_const_s: c1[0],
@@ -1181,6 +1201,14 @@ mod tests {
         assert_eq!(ec.call_ns.len(), kept_ec.call_ns.len() + 1);
         assert_eq!(ec.call_scale, kept_ec.call_scale);
         assert_eq!(ec.operation_ns["mem_ops_words"], kept_ec.operation_ns["mem_ops_words"]);
+
+        // one input does not determine the constant and the price of a step: both are kept
+        let mut one = measured.clone();
+        one.executions.retain(|e| e.input == "a");
+        one.worker_measurements.retain(|m| m.input == "a");
+        let kept_execution = fit(&[one], &start, Options::default()).unwrap();
+        assert!(kept_execution.execution_kept && !f.execution_kept);
+        assert_eq!(kept_execution.apply(&start).execution_costs.const_s, kept_ec.const_s);
 
         // other measurements that name their inputs alike: a job is compared with the prover
         // of its own measurements
