@@ -13,6 +13,10 @@ categories = { workspace = true }
 name = "zisk-estimate"
 path = "src/main.rs"
 
+[[bin]]
+name = "zisk-estimate-measure"
+path = "src/measure.rs"
+
 [dependencies]
 zisk-cluster-common = { workspace = true }
 zisk-coordinator-api = { workspace = true }
