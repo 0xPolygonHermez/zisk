@@ -17,8 +17,8 @@ use zisk_common::{
 };
 use zisk_prover_backend::GuestProgram;
 use zisk_prover_backend::{
-    snark_protocol_of_key, Asm, AsmOptions, BackendProverOpts, Emu, ProverClientBuilder,
-    ProverEngine, ProverJob, ZiskBackend, ZiskProver,
+    snark_protocol_of_key, Asm, AsmOptions, BackendProverOpts, Emu, HostMemoryMargin,
+    ProverClientBuilder, ProverEngine, ProverJob, ZiskBackend, ZiskProver,
 };
 
 use crate::stream_ordering::StreamOrderingActor;
@@ -179,6 +179,24 @@ pub enum ComputationResult {
         /// The fully-formed ack message to forward to the coordinator.
         ack: zisk_cluster_api::WorkerMessage,
     },
+    /// Wrap result. As for [`Self::RecurserAck`], the blocking handler builds the
+    /// `ExecuteTaskResponse` itself and the event loop forwards it, so the wrap runs off
+    /// the message loop.
+    WrapResponse {
+        /// The job this response belongs to.
+        job_id: JobId,
+        /// The fully-formed response to forward to the coordinator.
+        response: zisk_cluster_api::WorkerMessage,
+    },
+    /// A prove job's final proof, wrapped into a SNARK off the message loop. The blocking
+    /// handler builds the job's final `ExecuteTaskResponse`; the event loop forwards it and
+    /// ends the job, if the job is still the worker's.
+    WrappedFinalProof {
+        /// The job this response belongs to.
+        job_id: JobId,
+        /// The fully-formed response to forward to the coordinator.
+        response: zisk_cluster_api::WorkerMessage,
+    },
     /// Guest-program setup finished off the message loop. The event loop does the
     /// `&mut self` registration (map inserts) and forwards the `SetupProgramAck`,
     /// so the heavy `setup_internal`/ELF write runs without blocking heartbeats.
@@ -259,7 +277,7 @@ pub struct ProverConfig {
     /// Path to the proving key
     pub proving_key: PathBuf,
 
-    /// Path to the PLONK proving key
+    /// Path to the SNARK proving key
     pub proving_key_snark: Option<PathBuf>,
 
     /// Protocol of the final SNARK the SNARK proving key is set up for, when there is one
@@ -280,20 +298,14 @@ pub struct ProverConfig {
     /// Flag to redirect ASM emulator output to file
     pub asm_out_file: bool,
 
-    /// Whether to use minimal memory mode
-    pub minimal_memory: bool,
-
     /// Enable GPU acceleration
     pub gpu: bool,
 
     /// Run mops planner on CPU even with GPU proving (leaves proof generation on GPU)
     pub cpu_mops: bool,
 
-    /// Enable PLONK proofs
-    pub plonk: bool,
-
-    /// Whether to preload PLONK proving key and verification key into the prover service on startup (only applies if `plonk` is true)
-    pub preload_plonk: bool,
+    /// Preload the SNARK proving key on startup (only with a `proving_key_snark`)
+    pub preload_snark: bool,
 
     /// Maximum number of GPU streams
     pub max_streams: Option<usize>,
@@ -306,6 +318,9 @@ pub struct ProverConfig {
 
     /// Maximum witness buffers stored in memory
     pub max_witness_stored: Option<usize>,
+
+    /// Host memory left free for everything else while proving; `None` for the default margin
+    pub memory_margin: Option<HostMemoryMargin>,
 }
 
 impl ProverConfig {
@@ -313,7 +328,7 @@ impl ProverConfig {
     /// paths, building the debug info, and forcing the emulator backend on macOS.
     pub fn load(prover_service_config: ProverServiceConfigDto) -> Result<Self> {
         let proving_key = ZiskPaths::get_proving_key(prover_service_config.proving_key.as_ref());
-        let proving_key_snark = if prover_service_config.plonk {
+        let proving_key_snark = if prover_service_config.snark {
             Some(ZiskPaths::get_proving_key_snark(prover_service_config.proving_key_snark.as_ref()))
         } else {
             None
@@ -324,7 +339,7 @@ impl ProverConfig {
             .as_deref()
             .map(snark_protocol_of_key)
             .transpose()
-            .map_err(|e| anyhow::anyhow!("--plonk needs a final SNARK proving key, but {e}"))?;
+            .map_err(|e| anyhow::anyhow!("--snark needs a final SNARK proving key, but {e}"))?;
         let debug_info = match &prover_service_config.debug {
             None => DebugInfo::default(),
             Some(None) => DebugInfo::new_debug(),
@@ -333,7 +348,7 @@ impl ProverConfig {
             }
         };
 
-        let preload_plonk = prover_service_config.plonk && prover_service_config.preload_plonk;
+        let preload_snark = prover_service_config.snark && prover_service_config.preload_snark;
 
         let emulator =
             if cfg!(target_os = "macos") { true } else { prover_service_config.emulator };
@@ -347,15 +362,14 @@ impl ProverConfig {
             debug_info,
             unlock_mapped_memory: prover_service_config.unlock_mapped_memory,
             asm_out_file: prover_service_config.asm_out_file,
-            minimal_memory: prover_service_config.minimal_memory,
             gpu: prover_service_config.gpu,
             cpu_mops: prover_service_config.cpu_mops,
             max_streams: prover_service_config.max_streams,
             max_recursive_streams: prover_service_config.max_recursive_streams,
             number_threads_witness: prover_service_config.number_threads_witness,
             max_witness_stored: prover_service_config.max_witness_stored,
-            plonk: prover_service_config.plonk,
-            preload_plonk,
+            memory_margin: prover_service_config.memory_margin,
+            preload_snark,
         })
     }
 }
@@ -433,20 +447,12 @@ impl<T: ZiskBackend + 'static> Worker<T> {
             .verbose(prover_config.verbose)
             .aggregation(true);
 
-        if prover_config.plonk {
-            if prover_config.proving_key_snark.is_none() {
-                return Err(anyhow::anyhow!(
-                    "PLONK proving key must be provided when PLONK is enabled"
-                ));
-            }
-            prover_options = prover_options
-                .proving_key_plonk(prover_config.proving_key_snark.clone().unwrap())
-                .plonk(prover_config.preload_plonk);
+        // `load` resolves a SNARK key exactly when --snark is set.
+        if let Some(pk) = &prover_config.proving_key_snark {
+            prover_options =
+                prover_options.proving_key_snark(pk.clone()).snark(prover_config.preload_snark);
         }
 
-        if prover_config.minimal_memory {
-            prover_options = prover_options.minimal_memory();
-        }
         if prover_config.gpu {
             prover_options = prover_options.gpu();
         }
@@ -464,6 +470,9 @@ impl<T: ZiskBackend + 'static> Worker<T> {
         }
         if let Some(max) = prover_config.max_witness_stored {
             prover_options = prover_options.max_witness_stored(max);
+        }
+        if let Some(margin) = prover_config.memory_margin {
+            prover_options = prover_options.memory_margin(margin);
         }
 
         let prover = Arc::new(
@@ -491,20 +500,12 @@ impl<T: ZiskBackend + 'static> Worker<T> {
             .verbose(prover_config.verbose)
             .aggregation(true);
 
-        if prover_config.plonk {
-            if prover_config.proving_key_snark.is_none() {
-                return Err(anyhow::anyhow!(
-                    "PLONK proving key must be provided when PLONK is enabled"
-                ));
-            }
-            prover_options = prover_options
-                .proving_key_plonk(prover_config.proving_key_snark.clone().unwrap())
-                .plonk(prover_config.preload_plonk);
+        // `load` resolves a SNARK key exactly when --snark is set.
+        if let Some(pk) = &prover_config.proving_key_snark {
+            prover_options =
+                prover_options.proving_key_snark(pk.clone()).snark(prover_config.preload_snark);
         }
 
-        if prover_config.minimal_memory {
-            prover_options = prover_options.minimal_memory();
-        }
         if prover_config.gpu {
             prover_options = prover_options.gpu();
         }
@@ -522,6 +523,9 @@ impl<T: ZiskBackend + 'static> Worker<T> {
         }
         if let Some(max) = prover_config.max_witness_stored {
             prover_options = prover_options.max_witness_stored(max);
+        }
+        if let Some(margin) = prover_config.memory_margin {
+            prover_options = prover_options.memory_margin(margin);
         }
 
         // ASM-specific options for distributed worker
@@ -1384,18 +1388,21 @@ impl<T: ZiskBackend + 'static> Worker<T> {
     ) -> Result<Vec<u8>> {
         let proof_kind = match proof_dest {
             1 => ProofKind::VadcopFinalMinimal,
-            2 => ProofKind::Plonk,
+            2 => ProofKind::Snark,
             _ => anyhow::bail!("Unsupported proof_dest for wrap: {}", proof_dest),
         };
 
-        let proof = Proof::from_bytes(&proof_data)
-            .map_err(|e| anyhow::anyhow!("Failed to deserialize proof for wrap: {}", e))?;
+        // from_bincode does not check the shape a saved proof has; the backend indexes into it.
+        let proof = Proof::from_bincode(&proof_data)
+            .and_then(|p| p.ensure_saveable().map(|()| p))
+            .map_err(|e| anyhow::anyhow!("Invalid proof for wrap: {}", e))?;
 
         let result = prover.wrap_proof(&proof, proof_kind).run()?;
 
         let wrapped = result.get_proof();
 
-        let result_bytes = bincode::serde::encode_to_vec(wrapped, bincode::config::standard())
+        let result_bytes = wrapped
+            .to_bincode()
             .map_err(|e| anyhow::anyhow!("Failed to serialize wrapped proof: {}", e))?;
 
         Ok(result_bytes)
@@ -1664,7 +1671,7 @@ impl<T: ZiskBackend + 'static> Worker<T> {
             aggregation: true,
             verify_proofs: false,
             rma: true,
-            minimal_memory: self.prover_config.minimal_memory,
+            minimal_memory: false,
             compressed: minimal,
         }
     }
@@ -1677,7 +1684,7 @@ impl<T: ZiskBackend + 'static> Worker<T> {
             aggregation: false,
             verify_proofs: false,
             rma: true,
-            minimal_memory: self.prover_config.minimal_memory,
+            minimal_memory: false,
             compressed: false,
         }
     }

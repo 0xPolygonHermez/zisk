@@ -363,18 +363,21 @@ impl Coordinator {
                 job.change_state(JobState::Failed);
                 Some(Err(ack.error_message.unwrap_or_else(|| "(no detail)".to_string())))
             } else {
-                job.change_state(JobState::Completed);
-                // The ack carries a bincode-encoded `Proof` (see the worker's
-                // handle_run_aggregate_proofs); decode it so the completed job owns
-                // its proof like every other completion path does.
-                match Proof::from_bytes(&ack.proof) {
-                    Ok(proof) => job.proof = Some(proof),
-                    Err(e) => warn!(
-                        "[Recurser] Failed to deserialize aggregate proof for job {}: {}",
-                        job_id, e
-                    ),
+                // The ack carries `Proof::to_bincode` (see the worker's handle_run_aggregate_proofs).
+                // A proof that does not decode, or cannot be saved, fails the job like a failed ack:
+                // a completed job must own its proof, as on every other completion path.
+                match Proof::from_bincode(&ack.proof).and_then(|p| p.ensure_saveable().map(|()| p))
+                {
+                    Ok(proof) => {
+                        job.change_state(JobState::Completed);
+                        job.proof = Some(proof);
+                        Some(Ok(Self::format_job_metadata(job.metadata.as_ref())))
+                    }
+                    Err(e) => {
+                        job.change_state(JobState::Failed);
+                        Some(Err(format!("its aggregate proof is malformed: {e}")))
+                    }
                 }
-                Some(Ok(Self::format_job_metadata(job.metadata.as_ref())))
             }
         };
 
@@ -477,29 +480,35 @@ impl Coordinator {
         }
     }
 
-    /// Handles new worker registration. Returns `(accepted, message)`.
+    /// Handles new worker registration. Returns `(accepted, message, setup, generation)`: the
+    /// connection generation of an accepted registration, which its stream keeps to tell itself
+    /// from a later connection of the same worker.
     pub async fn handle_stream_registration(
         &self,
         req: WorkerRegisterRequestDto,
         msg_sender: Box<dyn MessageSender + Send + Sync>,
-    ) -> (bool, String, Option<SetupProgramDto>) {
+    ) -> (bool, String, Option<SetupProgramDto>, Option<u64>) {
         self.registrations.fetch_add(1, Ordering::Relaxed);
 
         let registering = self.registration.lock().await;
-        if let Err(e) = self.observe_agg_arity(&req.worker_id, req.aggregation_arity).await {
-            return (false, e.to_string(), None);
-        }
-        if let Err(e) = self.observe_snark_protocol(&req.worker_id, req.snark_protocol).await {
-            return (false, e.to_string(), None);
-        }
-
+        // The limit counts the other live workers: a worker with no job comes back with
+        // `Register`, and its own disconnected entry, or another's, holds no connection. Checked
+        // before the arity and SNARK checks, so a refused worker does not set the cluster's key.
         let max_connections = self.config.coordinator.max_total_workers as usize;
-        if self.workers_pool.num_workers().await >= max_connections {
+        if self.workers_pool.live_workers_other_than(&req.worker_id).await >= max_connections {
             return (
                 false,
                 format!("Maximum concurrent connections reached: ({})", max_connections),
                 None,
+                None,
             );
+        }
+
+        if let Err(e) = self.observe_agg_arity(&req.worker_id, req.aggregation_arity).await {
+            return (false, e.to_string(), None, None);
+        }
+        if let Err(e) = self.observe_snark_protocol(&req.worker_id, req.snark_protocol).await {
+            return (false, e.to_string(), None, None);
         }
 
         // Read all known setups before registering so the initial state is set atomically —
@@ -533,7 +542,7 @@ impl Coordinator {
         drop(registering);
 
         match registered {
-            Ok(()) => {
+            Ok(generation) => {
                 if let Some(exit) = req.previous_exit {
                     self.record_worker_exit(&worker_id, exit);
                 }
@@ -559,9 +568,9 @@ impl Coordinator {
                         );
                     }
                 }
-                (true, "Registration successful".to_string(), first_setup)
+                (true, "Registration successful".to_string(), first_setup, Some(generation))
             }
-            Err(e) => (false, format!("Registration failed: {e}"), None),
+            Err(e) => (false, format!("Registration failed: {e}"), None, None),
         }
     }
 
@@ -578,24 +587,23 @@ impl Coordinator {
     /// | Some(X)             | Job X terminal             | CancelStaleJob           |
     /// | Some(X)             | Job X active, not assigned | CancelStaleJob           |
     /// | Some(X)             | Job X active, assigned     | ResumeComputing          |
+    ///
+    /// Also returns the connection generation of an accepted reconnection, as
+    /// [`Self::handle_stream_registration`] does.
     pub async fn handle_stream_reconnection(
         &self,
         req: WorkerReconnectRequestDto,
         msg_sender: Box<dyn MessageSender + Send + Sync>,
-    ) -> (bool, String, Option<ReconnectionDirectiveDto>, Option<SetupProgramDto>) {
+    ) -> (bool, String, Option<ReconnectionDirectiveDto>, Option<SetupProgramDto>, Option<u64>)
+    {
         self.reconnections.fetch_add(1, Ordering::Relaxed);
 
         let registering = self.registration.lock().await;
-        if let Err(e) = self.observe_agg_arity(&req.worker_id, req.aggregation_arity).await {
-            return (false, e.to_string(), None, None);
-        }
-        if let Err(e) = self.observe_snark_protocol(&req.worker_id, req.snark_protocol).await {
-            return (false, e.to_string(), None, None);
-        }
-
-        // Check max connections — but allow if the worker already exists (reconnection)
+        // Check max connections over the other live workers, as for a registration — but allow
+        // a worker that already exists, to resume its job. Checked before the arity and SNARK
+        // checks, so a refused worker does not set the cluster's key.
         let max_connections = self.config.coordinator.max_total_workers as usize;
-        if self.workers_pool.num_workers().await >= max_connections
+        if self.workers_pool.live_workers_other_than(&req.worker_id).await >= max_connections
             && self.workers_pool.worker_state(&req.worker_id).await.is_none()
         {
             return (
@@ -603,7 +611,15 @@ impl Coordinator {
                 format!("Maximum concurrent connections reached: ({})", max_connections),
                 None,
                 None,
+                None,
             );
+        }
+
+        if let Err(e) = self.observe_agg_arity(&req.worker_id, req.aggregation_arity).await {
+            return (false, e.to_string(), None, None, None);
+        }
+        if let Err(e) = self.observe_snark_protocol(&req.worker_id, req.snark_protocol).await {
+            return (false, e.to_string(), None, None, None);
         }
 
         let worker_id = req.worker_id.clone();
@@ -640,13 +656,14 @@ impl Coordinator {
             _ => default_state,
         };
 
-        if let Err(e) = self
+        let generation = match self
             .workers_pool
             .register_worker(req.worker_id, req.compute_capacity, msg_sender, initial_state)
             .await
         {
-            return (false, format!("Reconnection failed: {e}"), None, None);
-        }
+            Ok(generation) => generation,
+            Err(e) => return (false, format!("Reconnection failed: {e}"), None, None, None),
+        };
         drop(registering);
 
         if let Some(ref d) = directive {
@@ -699,7 +716,7 @@ impl Coordinator {
             }
         }
 
-        (true, "Reconnection successful".to_string(), directive, first_setup)
+        (true, "Reconnection successful".to_string(), directive, first_setup, Some(generation))
     }
 
     /// Computes the reconciliation directive for a reconnecting worker based on
@@ -790,6 +807,9 @@ impl Coordinator {
     /// Transient disconnect — preserves `pending_recovery` so a reconnect
     /// re-parks the worker `SettingUp` until recovery completes.
     pub async fn disconnect_worker(&self, worker_id: &WorkerId) -> CoordinatorResult<()> {
+        // Held from the first look at the worker until the setups are pruned: a reconnection in
+        // between would be pruned with them.
+        let _registering = self.registration.lock().await;
         let worker_state = self.workers_pool.worker_state(worker_id).await;
         self.fail_job_if_computing(worker_id, worker_state, "disconnected").await?;
         let disconnected = self.workers_pool.disconnect_worker(worker_id).await?;
@@ -805,6 +825,26 @@ impl Coordinator {
         Ok(())
     }
 
+    /// Disconnects the workers that stopped heartbeating, closing their streams
+    /// (see [`crate::workers_pool::WorkersPool::disconnect_stale_workers`]),
+    /// and drops the setups they owe. Returns the workers disconnected.
+    ///
+    /// Holds `registration` until the setups are pruned, so a worker that
+    /// connects again meanwhile is registered after the prune rather than pruned
+    /// from a setup it was never sent.
+    pub(crate) async fn disconnect_stale_workers(
+        &self,
+        threshold: chrono::Duration,
+    ) -> Vec<WorkerId> {
+        let _registering = self.registration.lock().await;
+        let disconnected = self.workers_pool.disconnect_stale_workers(threshold).await;
+        for worker_id in &disconnected {
+            self.prune_setup_pending_for_lost_worker(worker_id).await;
+            self.prune_recurser_setup_pending_for_lost_worker(worker_id).await;
+        }
+        disconnected
+    }
+
     /// Generation-aware disconnect for [`ConnectionDropGuard`].
     ///
     /// Checks if the worker's current connection generation matches the expected
@@ -816,6 +856,11 @@ impl Coordinator {
         worker_id: &WorkerId,
         expected_generation: u64,
     ) -> CoordinatorResult<()> {
+        // Held from the generation check until the setups are pruned: a worker that reconnects
+        // meanwhile, to resume its job, registers once this is done, so its job is not failed,
+        // nor its setups pruned, on the old connection's account.
+        let _registering = self.registration.lock().await;
+
         // Read the worker state + generation atomically under one lock
         let (generation_matches, worker_state) = {
             match self.workers_pool.worker_state_and_generation(worker_id).await {

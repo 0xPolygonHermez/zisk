@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use zisk_cluster_common::Environment;
 use zisk_cluster_common::{ComputeCapacity, LoggingConfig, WorkerId};
+use zisk_prover_backend::HostMemoryMargin;
 
 /// Worker Service Configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,7 +37,7 @@ pub struct TelemetryConfig {
     #[serde(default = "TelemetryConfig::default_enabled")]
     pub enabled: bool,
 
-    /// Seconds between two reports.
+    /// Seconds between two samples. The heartbeat, every 5 s, carries the latest.
     #[serde(default = "TelemetryConfig::default_interval")]
     pub interval_seconds: u64,
 }
@@ -88,7 +89,8 @@ pub struct CoordinatorConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConnectionConfig {
-    /// Reconnection interval in seconds
+    /// Seconds to wait before connecting again when the coordinator is unreachable or refused
+    /// the registration (another proving key, the connection limit).
     #[serde(default = "ConnectionConfig::default_reconnect_interval")]
     pub reconnect_interval_seconds: u64,
 
@@ -204,14 +206,14 @@ pub struct ProverServiceConfigDto {
     pub number_threads_witness: Option<usize>,
     /// Cap on witnesses kept in memory at once.
     pub max_witness_stored: Option<usize>,
-    /// Prefer lower memory usage over speed.
-    pub minimal_memory: bool,
+    /// Host memory left free for everything else while proving; `None` for the default margin.
+    pub memory_margin: Option<HostMemoryMargin>,
     /// Use the GPU proving path.
     pub gpu: bool,
-    /// Enable PLONK/SNARK proof generation.
-    pub plonk: bool,
-    /// Preload the PLONK/SNARK proving keys.
-    pub preload_plonk: bool,
+    /// Prove final SNARKs, of the protocol of the SNARK proving key.
+    pub snark: bool,
+    /// Preload the SNARK proving key.
+    pub preload_snark: bool,
     /// Use the CPU MOPs
     pub cpu_mops: bool,
 }

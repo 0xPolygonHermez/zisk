@@ -29,7 +29,7 @@ use zisk_common::{
     StatsCostPerType, VadcopKind, ZiskExecutorTime,
 };
 use zisk_core::ZiskRom;
-use zisk_executor::AsmJob;
+use zisk_executor::{AsmJob, HostMemoryMargin};
 use zisk_precomp_hints::HintsProcessor;
 
 use crate::{ExecuteOutput, ProveOutput, VerifyConstraintsOutput};
@@ -93,15 +93,14 @@ pub struct BackendProverOpts {
     pub(crate) aggregation: bool,
     pub(crate) verify_constraints: bool,
     pub(crate) verify_proofs: bool,
-    pub(crate) minimal_memory: bool,
     pub(crate) verbose: u8,
 
     // Proving keys
     pub(crate) proving_key: Option<PathBuf>,
     pub(crate) proving_key_snark: Option<PathBuf>,
 
-    pub(crate) plonk: bool, // Whether to generate PLONK/SNARK proofs are allowed
-    pub(crate) preload_plonk: bool, // Whether to preload PLONK/SNARK proving keys
+    pub(crate) snark: bool,         // Whether final SNARK proofs are allowed
+    pub(crate) preload_snark: bool, // Whether to preload the SNARK proving key
 
     // ProofmanOptions fields (flattened)
     pub(crate) gpu: bool,
@@ -111,6 +110,7 @@ pub struct BackendProverOpts {
     pub(crate) number_threads_witness: Option<usize>,
     pub(crate) max_streams: Option<usize>,
     pub(crate) max_recursive_streams: Option<usize>,
+    pub(crate) memory_margin: Option<HostMemoryMargin>,
 
     // ASM-specific options
     pub(crate) asm_options: AsmOptions,
@@ -123,12 +123,11 @@ impl Default for BackendProverOpts {
             verify_constraints: false,
             verify_proofs: false,
 
-            minimal_memory: false,
             verbose: 0,
             proving_key: None,
             proving_key_snark: None,
-            preload_plonk: false,
-            plonk: false,
+            preload_snark: false,
+            snark: false,
             gpu: false,
             cpu_mops: false,
             packed: false,
@@ -136,6 +135,7 @@ impl Default for BackendProverOpts {
             number_threads_witness: None,
             max_streams: None,
             max_recursive_streams: None,
+            memory_margin: None,
             asm_options: AsmOptions::default(),
         }
     }
@@ -210,8 +210,10 @@ impl BackendProverOpts {
 
         // The plonk wrapper borrows the GPU unified buffer; proofman pads the arena to the
         // snark floor only when told a final snark will run.
-        if self.plonk {
-            options.final_snark();
+        if self.snark {
+            options.final_snark(zisk_common::ZiskPaths::get_proving_key_snark(
+                self.proving_key_snark.as_ref(),
+            ));
         }
 
         if !self.aggregation || self.verify_constraints {
@@ -245,14 +247,25 @@ impl BackendProverOpts {
         self.proving_key_snark.as_ref()
     }
 
-    /// Whether PLONK/SNARK proving keys are preloaded.
+    /// Whether the SNARK proving key is preloaded.
+    pub fn preload_snark(&self) -> bool {
+        self.preload_snark
+    }
+
+    /// Whether the SNARK proving key is preloaded.
+    #[deprecated(note = "the key may be of any final SNARK: use `preload_snark`")]
     pub fn preload_plonk(&self) -> bool {
-        self.preload_plonk
+        self.preload_snark()
     }
 
     /// Whether the CPU minimal-ops path is enabled.
     pub fn cpu_mops_enabled(&self) -> bool {
         self.cpu_mops
+    }
+
+    /// The host memory margin given, if any (otherwise the default margin is used).
+    pub fn get_memory_margin(&self) -> Option<HostMemoryMargin> {
+        self.memory_margin
     }
 
     // Builder methods for all configuration
@@ -281,9 +294,13 @@ impl BackendProverOpts {
         self
     }
 
-    /// Prefer lower memory usage at the cost of speed.
-    pub fn minimal_memory(mut self) -> Self {
-        self.minimal_memory = true;
+    /// No effect any more: the witness phase fits what it collects in the memory free, and a proof
+    /// says when it ran short of it ([`crate::ProveOutput::get_collect_memory`]).
+    #[deprecated(
+        note = "no effect: the witness phase fits its work in the free memory by itself; see \
+                `ProveOutput::get_collect_memory` and `memory_margin`"
+    )]
+    pub fn minimal_memory(self) -> Self {
         self
     }
 
@@ -299,19 +316,31 @@ impl BackendProverOpts {
         self
     }
 
-    /// Set the PLONK/SNARK proving-key path.
-    pub fn proving_key_plonk(mut self, path: PathBuf) -> Self {
+    /// Set the SNARK proving-key path.
+    pub fn proving_key_snark(mut self, path: PathBuf) -> Self {
         self.proving_key_snark = Some(path);
         self
     }
 
-    /// Enable PLONK/SNARK proof generation, optionally preloading its keys.
-    pub fn plonk(mut self, preload: bool) -> Self {
-        self.plonk = true;
+    /// Set the SNARK proving-key path.
+    #[deprecated(note = "the key may be of any final SNARK: use `proving_key_snark`")]
+    pub fn proving_key_plonk(self, path: PathBuf) -> Self {
+        self.proving_key_snark(path)
+    }
+
+    /// Enable final SNARK proof generation, optionally preloading its key.
+    pub fn snark(mut self, preload: bool) -> Self {
+        self.snark = true;
         if preload {
-            self.preload_plonk = true;
+            self.preload_snark = true;
         }
         self
+    }
+
+    /// Enable final SNARK proof generation, optionally preloading its key.
+    #[deprecated(note = "the key may be of any final SNARK: use `snark`")]
+    pub fn plonk(self, preload: bool) -> Self {
+        self.snark(preload)
     }
 
     /// Use the GPU proving path.
@@ -353,6 +382,14 @@ impl BackendProverOpts {
     /// Cap the number of concurrent recursive (aggregation) streams.
     pub fn max_recursive_streams(mut self, max: usize) -> Self {
         self.max_recursive_streams = Some(max);
+        self
+    }
+
+    /// Set the host memory left free for everything else while proving, out of what the witness
+    /// phase may use, replacing the default margin (the larger of 2 GiB and 5 % of the total
+    /// memory).
+    pub fn memory_margin(mut self, margin: HostMemoryMargin) -> Self {
+        self.memory_margin = Some(margin);
         self
     }
 
@@ -464,7 +501,6 @@ pub trait ProverEngine {
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)>;
 
@@ -873,10 +909,9 @@ impl<C: ZiskBackend> ZiskProver<C> {
         stdin: ZiskStdin,
         seed: Option<RandomSeed>,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>, RandomSeed)> {
-        self.begin_job(program)?.stats(stdin, seed, debug_info, minimal_memory, mpi_node)
+        self.begin_job(program)?.stats(stdin, seed, debug_info, mpi_node)
     }
 
     /// Get the instance trace for a given instance ID and row range.
@@ -1236,18 +1271,11 @@ impl<'a, C: ZiskBackend> ZiskJob<'a, C> {
         stdin: ZiskStdin,
         seed: Option<RandomSeed>,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>, RandomSeed)> {
         let seed = self.zisk_prover.resolve_random_seed(seed)?;
-        let (world_rank, n_processes, stats) = self.zisk_prover.prover.stats(
-            &self.job,
-            stdin,
-            seed,
-            debug_info,
-            minimal_memory,
-            mpi_node,
-        )?;
+        let (world_rank, n_processes, stats) =
+            self.zisk_prover.prover.stats(&self.job, stdin, seed, debug_info, mpi_node)?;
         Ok((world_rank, n_processes, stats, seed))
     }
 
@@ -1308,7 +1336,7 @@ impl<'a, C: ZiskBackend> ProveBuilder<'a, C> {
     /// Enable minimal/compressed/SNARK proof generation.
     pub fn wrap_proof(mut self, proof_kind: ProofKind) -> Self {
         assert!(
-            matches!(proof_kind, ProofKind::VadcopFinalMinimal | ProofKind::Plonk),
+            matches!(proof_kind, ProofKind::VadcopFinalMinimal | ProofKind::Snark),
             "Invalid proof mode for ProveBuilder: {:?}",
             proof_kind
         );

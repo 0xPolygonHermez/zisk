@@ -47,12 +47,16 @@ bi_bc_ap:
 bi_bc_apd:
 	fcall(FCALL_BIN_DECOMP, 0) -> r14
 	copyb(0, [FREE_INPUT]) -> r6
-	; NBITS is prover-supplied: bound it before it indexes BI_BITS/BI_RECEXP, which
-	; hold 132 u64 = 8448 bits. The len_e guard at entry bounds the *input* limbs, not
-	; this. A legitimate hint satisfies NBITS <= len_e*64 <= 8448, so the buffer bound
-	; never rejects a well-formed decomposition; an over-long one would write past
-	; BI_BITS into BI_RECEXP and the rest of the library RAM that follows it.
-	ltu(8448, r6), j(bi_bc_bad)
+	; NBITS is prover-supplied: require NBITS <= len_e*64. The recomposition check
+	; below compares only len_e limbs, so a hinted bit at position >= len_e*64 would
+	; escape it and still drive the exponentiation loop: a prover could compute
+	; base^(exp + k*2^(64*len_e)) while the check sees exp. With the len_e <= 132
+	; guard at entry this also bounds NBITS <= 8448, the size of BI_BITS/BI_RECEXP,
+	; so an over-long hint cannot write past them. Mirrors modexp.rs.
+	copyb(0, BI_LENB) -> r5
+	copyb(r5, 8[a + 0]) -> r7
+	sll(r7, 6) -> r7
+	ltu(r7, r6), j(bi_bc_bad)
 	copyb(0, BI_NBITS) -> r5
 	copyb(r5, r6) -> 8[a + 0]
 	copyb(0, BI_J) -> r5
@@ -157,7 +161,7 @@ bi_bc_recd:
 	pop r1
 	ret
 bi_bc_bad:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end
 
 ; void zisklib_modexp_short(const u64* base, u64 lenb_u256, const u64* exp, u64 lene, const u64* mod, u64* result)
 ;   result = base^exp mod mod  (mod is one U256, result is one U256).
@@ -386,8 +390,40 @@ bi_mel_done:
 	ret
 
 ; u64 zisklib_modexp_u64_c(base, blen, exp, elen, mod, mlen, result) -> r10 = result_len (u64)
-;   base/mod lengths in u64; padded to U256. result written LE u64; returns count.
+;   base/mod lengths in u64; padded to U256. result written LE u64; returns the count of its
+;   significant words (a multiple of 4), and zeroes the rest of max(4, ceil(mlen/4)*4).
 zisklib_modexp_u64_c:
+	push r1
+	add(r15, 3) -> r5
+	srl(r5, 2) -> r5
+	sll(r5, 2) -> r5
+	ltu(3, r5), j(bi_dp_w)
+	copyb(0, 4) -> r5
+bi_dp_w:
+	copyb(0, BI_DP_W) -> r6
+	copyb(r6, r5) -> 8[a + 0]
+	copyb(0, BI_DP_OUT) -> r6
+	copyb(r6, r16) -> 8[a + 0]
+	call bi_dp_body
+	; The body writes only the result's significant words (r10): zero the rest of the width.
+	copyb(0, BI_DP_W) -> r6
+	copyb(r6, 8[a + 0]) -> r6
+	ltu(r10, r6), j(bi_dp_zt)
+	pop r1
+	ret
+bi_dp_zt:
+	sub(r6, r10) -> r7
+	sll(r7, 3) -> r7
+	sll(r10, 3) -> r5
+	copyb(0, BI_DP_OUT) -> r8
+	copyb(r8, 8[a + 0]) -> r8
+	add(r8, r5) -> r8
+	dma_xmemset(r8, r7) -> r5, j(0, 4)
+	pop r1
+	ret
+
+; the dispatcher body: writes the result's significant words and returns their count
+bi_dp_body:
 	push r1
 	; Length guards: base(r11)/exp(r13)/mod(r15) u64 lengths must each fit the
 	; 132-u64 static scratch (BI_BASEPAD / BI_MODPAD / BI_BITS / BI_RECEXP); halt
@@ -395,6 +431,20 @@ zisklib_modexp_u64_c:
 	ltu(132, r11), j(bi_bc_bad)
 	ltu(132, r13), j(bi_bc_bad)
 	ltu(132, r15), j(bi_bc_bad)
+	; Drop the modulus' leading zero words (keeping one): the cores compare lengths
+	; first, so a zero-padded modulus would let an unreduced remainder hint pass.
+bi_dp_tm:
+	ltu(1, r15), j(bi_dp_tm1)
+	jump(bi_dp_tmd)
+bi_dp_tm1:
+	sub(r15, 1) -> r5
+	sll(r5, 3) -> r5
+	add(r14, r5) -> r5
+	copyb(r5, 8[a + 0]) -> r5
+	ltu(0, r5), j(bi_dp_tmd)
+	sub(r15, 1) -> r15
+	jump(bi_dp_tm)
+bi_dp_tmd:
 	copyb(0, BI_APTR) -> r5
 	copyb(r5, r10) -> 8[a + 0]
 	copyb(0, BI_LEN) -> r5

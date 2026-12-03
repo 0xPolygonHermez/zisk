@@ -7,7 +7,7 @@ main() {
 
     info "Loading environment variables..."
     # Load environment variables from .env file (only the ones used by this script)
-    load_env BLOCK_INPUTS_SINGLE BLOCK_INPUTS_MPI DISABLE_PROVE ONLY_CPU MPI_PROCESSES MPI_THREADS PROVE_FLAGS ZEC_GUEST || return 1
+    load_env BLOCK_INPUTS_SINGLE BLOCK_INPUTS_MPI DISABLE_PROVE ONLY_CPU MPI_PROCESSES MPI_THREADS PROVE_FLAGS ZEC_GUEST INCLUDE_SNARK VERIFY_WITH_RELEASE_KEYS || return 1
 
     resolve_zec_guest || return 1
 

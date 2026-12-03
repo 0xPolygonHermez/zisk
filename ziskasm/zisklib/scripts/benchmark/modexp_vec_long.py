@@ -29,12 +29,13 @@ add(b'', rnd(9), odd(rnd(70), 1))                       # base empty
 add(bytes(80), rnd(9), odd(rnd(70), 1))                 # base 0
 add(rnd(70), rnd(9), b'\xff' * 70)                     # all-ones modulus
 add(rnd(70), rnd(9), bytes(5) + b'\x80' + bytes(62) + b'\x01')  # sparse modulus with leading zeros
+add(b'\x10' + bytes(32), bytes([7]), b'\x01' + bytes(50))  # (2^260)^7 mod 2^400: the running value hits 0 mid-loop
 def arr(name, b): return f"static const uint8_t {name}[{max(len(b),1)}] = {{{','.join(map(str, b)) or '0'}}};"
 o = ['#include "zkvm_accelerators.h"']
 for i, (b, e, m, r) in enumerate(cases):
     o += [arr(f'b{i}', b), arr(f'e{i}', e), arr(f'm{i}', m), arr(f'r{i}', r)]
 o.append('static uint8_t out[1100];')
-o.append('int main(void) { volatile uint8_t *O = (volatile uint8_t *)0xA0410000ULL;')
+o.append('int main(void) { volatile uint8_t *O = (volatile uint8_t *)0xC0410000ULL;')
 for i, (b, e, m, r) in enumerate(cases):
     o.append(f'  {{ for (int j = 0; j < 1100; j++) out[j] = 0xa5; int s = zkvm_modexp(b{i},{len(b)},e{i},{len(e)},m{i},{len(m)},out); int d = s;'
              f' for (int j = 0; j < {len(r)}; j++) d |= out[j] ^ r{i}[j]; d |= out[{len(r)}] ^ 0xa5; O[{i}] = (uint8_t)(d != 0); }}')
