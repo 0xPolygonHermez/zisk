@@ -5,11 +5,13 @@
 #![deny(rustdoc::all)]
 
 mod adapters;
+pub mod asm_op_counts;
 mod bus;
 mod error;
 mod execution;
 mod executor;
 pub mod gpu_witness;
+mod op_counts;
 mod plan;
 mod ports;
 mod sm;
