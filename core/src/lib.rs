@@ -51,6 +51,7 @@
 //!
 //! The zisk_core crate contains basic structures and functionality used by several other modules:
 //! opcodes, instructions and transpilation
+pub mod asm_op_counts;
 pub mod fcall;
 pub mod frops;
 pub mod frops_asm;
