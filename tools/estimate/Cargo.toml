@@ -8,6 +8,8 @@ keywords = { workspace = true }
 repository = { workspace = true }
 documentation = { workspace = true }
 categories = { workspace = true }
+# works from a source tree: it builds the op-counts emulator from emulator-asm
+publish = false
 
 [[bin]]
 name = "zisk-estimate"

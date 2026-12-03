@@ -17,7 +17,6 @@ use anyhow::{Context, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant};
 use tracing::{info, warn};
 use zisk_common::io::ZiskStdin;
 use zisk_estimate::asm_op_counts::{
@@ -132,19 +131,22 @@ pub fn emulate(elf: &Path, files: &[PathBuf], verbose: u8, out: &Path) -> Result
     drop(client);
 
     // what each of those executions counted, from the op-counts emulator on the same input
-    let pool = AsmOpCountsPool::new(
-        elf,
-        default_emulators().min(files.len()),
-        DEFAULT_EMULATION_TIMEOUT,
-        verbose > 1,
-    )?;
     let mut executions = Vec::with_capacity(files.len());
-    for (file, execution) in files.iter().zip(pool.execute_all(files)) {
-        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let execution = execution.with_context(|| format!("counting the operations of {name}"))?;
-        executions.push((name, execution.op_counts));
+    {
+        let pool = AsmOpCountsPool::new(
+            elf,
+            default_emulators().min(files.len()),
+            DEFAULT_EMULATION_TIMEOUT,
+            verbose > 1,
+        )?;
+        for (file, execution) in files.iter().zip(pool.execute_all(files)) {
+            let name =
+                file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let execution =
+                execution.with_context(|| format!("counting the operations of {name}"))?;
+            executions.push((name, execution.op_counts));
+        }
     }
-    drop(pool);
 
     let text = std::fs::read_to_string(&csv).with_context(|| {
         format!("reading {}: the emulators wrote no timed calls", Path::new(&csv).display())
@@ -173,6 +175,7 @@ pub fn emulate(elf: &Path, files: &[PathBuf], verbose: u8, out: &Path) -> Result
 /// the counter against the clock over 200 ms.
 #[cfg(target_arch = "x86_64")]
 fn ns_per_tsc_cycle() -> Result<f64> {
+    use std::time::{Duration, Instant};
     // SAFETY: RDTSC reads a register and touches no memory; every x86_64 processor has it, and
     // the emulators this pass depends on execute it in user mode as well.
     let cycles = || unsafe { core::arch::x86_64::_rdtsc() };
