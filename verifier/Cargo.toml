@@ -3,12 +3,15 @@ name = "zisk-verifier"
 description = "Proof verifier for the ZisK zkVM proofs"
 version = { workspace = true }
 edition = { workspace = true }
+rust-version = { workspace = true }
 license = { workspace = true }
 keywords = { workspace = true }
-homepage = { workspace = true }
 repository = { workspace = true }
 documentation = { workspace = true }
 categories = { workspace = true }
+readme = "README.md"
+# The real-proof tests need the fixtures, which are too large to publish.
+exclude = ["tests/fixtures", "tests/real_proof.rs"]
 
 [dependencies]
 proofman-verifier = { workspace = true }

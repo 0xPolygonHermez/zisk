@@ -219,6 +219,9 @@ Additional CLI-only flags:
 | `--verify-constraints` | `false` | Verify constraints after witness generation |
 | `-n`, `--number-threads-witness` | — | Threads for witness computation |
 | `-t`, `--max-streams` | — | Maximum GPU streams |
+| `--memory-margin` | larger of 2 GiB and 5 % | Host memory left free for everything else while proving: a share of the total memory (`5%`, of the cgroup's limit within one) or a size (`4G`, `512M`) |
+
+The worker collects the witness inputs within the memory that margin leaves, in several passes when they do not fit at once. The `ZISK_COLLECT_BUDGET` environment variable overrides that: a size (`24G`, `512M`) fixes how much the collected inputs may hold at once, and `off` collects them in one pass whatever memory is free.
 
 #### Example: production config
 
@@ -260,7 +263,7 @@ Runs the program with the given inputs and returns execution statistics and publ
 
 #### `JobRequest` — Prove
 
-Runs the program and generates a proof. The `proof_dest` field controls the output format and generation method. At this moment the coordinator supports three proof types: STARK, STARK Minimal, and PLONK.
+Runs the program and generates a proof. The `proof_dest` field controls the output format and generation method. At this moment the coordinator supports three proof types: STARK, STARK Minimal, and SNARK (the final SNARK of the workers' SNARK proving key: PLONK or pilfflonk).
 
 **Input kinds:**
 

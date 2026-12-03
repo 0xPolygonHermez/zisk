@@ -3,7 +3,10 @@
 //! Centralises logic that was previously duplicated across the embedded, remote,
 //! and dev command trees, and makes it unit-testable in isolation.
 
+use std::path::PathBuf;
+
 use anyhow::Result;
+use zisk_common::ZiskPaths;
 use zisk_sdk::{Proof, ProofBody, ProofKind, SnarkProtocol};
 
 /// The final SNARK flags of the prove and wrap commands. The SNARK proving key (the workers', for a
@@ -12,14 +15,13 @@ use zisk_sdk::{Proof, ProofBody, ProofKind, SnarkProtocol};
 #[derive(clap::Args, Debug, Clone, Copy, Default)]
 pub(crate) struct SnarkArgs {
     /// PLONK SNARK proof, of a SNARK proving key set up for PLONK (`--final-snark plonk`, a
-    /// poseidon key only). The one the on-chain EVM verifier takes for now. Mutually exclusive with
-    /// --pilfflonk and --minimal
+    /// poseidon key only). Mutually exclusive with --pilfflonk and --minimal
     #[arg(long, conflicts_with_all = ["pilfflonk", "minimal"])]
     pub(crate) plonk: bool,
 
     /// pilfflonk SNARK proof, of a SNARK proving key set up for pilfflonk (the default of
-    /// `--final-snark`, and the only one of a blake3 key). Mutually exclusive with --plonk and
-    /// --minimal
+    /// `--final-snark`, and the only one of a blake3 key): the release's, whose contracts are in
+    /// `zisk-contracts/<family>/`. Mutually exclusive with --plonk and --minimal
     #[arg(long, conflicts_with_all = ["plonk", "minimal"])]
     pub(crate) pilfflonk: bool,
 }
@@ -38,6 +40,18 @@ impl SnarkArgs {
     }
 }
 
+/// Errors unless the SNARK proving key (`proving_key_snark`, or the default one) is set up for
+/// `protocol`. For the dev commands, which drive the backend directly rather than through the SDK.
+pub(crate) fn ensure_snark_key(
+    protocol: SnarkProtocol,
+    proving_key_snark: Option<&PathBuf>,
+) -> Result<()> {
+    zisk_prover_backend::ensure_snark_key(
+        protocol,
+        &ZiskPaths::get_proving_key_snark(proving_key_snark),
+    )
+}
+
 /// Select the proof kind for a *prove* request.
 ///
 /// Proving defaults to a full STARK proof (`VadcopFinal`); a final SNARK (`--plonk`,
@@ -45,7 +59,7 @@ impl SnarkArgs {
 /// at the clap layer; if both are somehow set, the SNARK wins so the result stays deterministic.
 pub(crate) fn select_prove_kind(snark: Option<SnarkProtocol>, minimal: bool) -> ProofKind {
     if snark.is_some() {
-        ProofKind::Plonk
+        ProofKind::Snark
     } else if minimal {
         ProofKind::VadcopFinalMinimal
     } else {
@@ -59,7 +73,7 @@ pub(crate) fn select_prove_kind(snark: Option<SnarkProtocol>, minimal: bool) -> 
 /// `--minimal` must be supplied, otherwise it is a usage error.
 pub(crate) fn select_wrap_kind(snark: Option<SnarkProtocol>, minimal: bool) -> Result<ProofKind> {
     if snark.is_some() {
-        Ok(ProofKind::Plonk)
+        Ok(ProofKind::Snark)
     } else if minimal {
         Ok(ProofKind::VadcopFinalMinimal)
     } else {
@@ -70,18 +84,18 @@ pub(crate) fn select_wrap_kind(snark: Option<SnarkProtocol>, minimal: bool) -> R
 /// Label for a wrapped proof, used in the `wrap` summary line ("SNARK" / "minimal").
 pub(crate) fn wrap_kind_label(kind: ProofKind) -> &'static str {
     match kind {
-        ProofKind::Plonk => "SNARK",
+        ProofKind::Snark => "SNARK",
         _ => "minimal",
     }
 }
 
 /// Proof-family label used by `verify` ("STARK" for VADCOP proofs, "PILFFLONK" or "PLONK" for the
-/// SNARK of that protocol). Both SNARKs have the `Plonk` kind, so the body says which.
+/// SNARK of that protocol). Both SNARKs have the `Snark` kind, so the body says which.
 pub(crate) fn verify_kind_label(proof: &Proof) -> &'static str {
     match (proof.kind(), &proof.body) {
         (ProofKind::VadcopFinal | ProofKind::VadcopFinalMinimal, _) => "STARK",
-        (ProofKind::Plonk, ProofBody::Pilfflonk { .. }) => "PILFFLONK",
-        (ProofKind::Plonk, _) => "PLONK",
+        (ProofKind::Snark, ProofBody::Pilfflonk { .. }) => "PILFFLONK",
+        (ProofKind::Snark, _) => "PLONK",
     }
 }
 
@@ -109,28 +123,28 @@ mod tests {
 
     #[test]
     fn prove_kind_snark_and_minimal_select_wrapped() {
-        assert!(matches!(select_prove_kind(PLONK, false), ProofKind::Plonk));
-        assert!(matches!(select_prove_kind(PILFFLONK, false), ProofKind::Plonk));
+        assert!(matches!(select_prove_kind(PLONK, false), ProofKind::Snark));
+        assert!(matches!(select_prove_kind(PILFFLONK, false), ProofKind::Snark));
         assert!(matches!(select_prove_kind(None, true), ProofKind::VadcopFinalMinimal));
     }
 
     #[test]
     fn prove_kind_snark_wins_when_both_set() {
         // clap forbids this combination, but the precedence must stay deterministic.
-        assert!(matches!(select_prove_kind(PILFFLONK, true), ProofKind::Plonk));
+        assert!(matches!(select_prove_kind(PILFFLONK, true), ProofKind::Snark));
     }
 
     #[test]
     fn wrap_kind_requires_a_flag() {
         assert!(select_wrap_kind(None, false).is_err());
-        assert!(matches!(select_wrap_kind(PLONK, false).unwrap(), ProofKind::Plonk));
-        assert!(matches!(select_wrap_kind(PILFFLONK, false).unwrap(), ProofKind::Plonk));
+        assert!(matches!(select_wrap_kind(PLONK, false).unwrap(), ProofKind::Snark));
+        assert!(matches!(select_wrap_kind(PILFFLONK, false).unwrap(), ProofKind::Snark));
         assert!(matches!(select_wrap_kind(None, true).unwrap(), ProofKind::VadcopFinalMinimal));
     }
 
     #[test]
     fn wrap_label_maps_snark_else_minimal() {
-        assert_eq!(wrap_kind_label(ProofKind::Plonk), "SNARK");
+        assert_eq!(wrap_kind_label(ProofKind::Snark), "SNARK");
         assert_eq!(wrap_kind_label(ProofKind::VadcopFinalMinimal), "minimal");
         assert_eq!(wrap_kind_label(ProofKind::VadcopFinal), "minimal");
     }
@@ -151,7 +165,7 @@ mod tests {
             publics_full: vec![],
             rootc: vec![],
         });
-        assert_eq!(pilfflonk.kind(), ProofKind::Plonk);
+        assert_eq!(pilfflonk.kind(), ProofKind::Snark);
         assert_eq!(verify_kind_label(&pilfflonk), "PILFFLONK");
     }
 }

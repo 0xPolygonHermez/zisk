@@ -141,12 +141,12 @@ jobs:
           .github/scripts/docker_exec.sh \
             -- bash -c 'rustup default stable'
 
-      - name: Install PLONK setup
+      - name: Install pilfflonk setup
         run: |
           .github/scripts/docker_exec.sh \
             -- bash -c '
               if ! ziskup setup_snark; then
-                echo "❌ Install PLONK setup failed"
+                echo "❌ Install pilfflonk setup failed"
                 exit 1
               fi
             '
@@ -183,13 +183,22 @@ jobs:
       - name: Run quickstart test
         env:
           ZISK_SCRIPTS_DIR: ${{ github.event_name == 'workflow_dispatch' && 'zisk-scripts' || 'zisk' }}
+        # VERIFY_WITH_RELEASE_KEYS: verify flag-free, under the release keys compiled from keys.rs.
         run: |
           .github/scripts/docker_exec.sh \
             -e ZISK_GHA=1 \
             -e ONLY_GPU="${ONLY_GPU}" \
             -e ZISK_SCRIPTS_DIR="${ZISK_SCRIPTS_DIR}" \
+            -e VERIFY_WITH_RELEASE_KEYS=1 \
             -- bash -c '
               set -eo pipefail
+              # ziskup exports PILFFLONK_JS in ~/.bashrc, but sourcing it does
+              # nothing here: the Ubuntu .bashrc returns early in non-interactive
+              # shells. Load only that line.
+              pilfflonk_line="$(grep "^export PILFFLONK_JS=" ~/.bashrc || true)"
+              [[ -n "$pilfflonk_line" ]] || { echo "❌ ziskup did not add PILFFLONK_JS to ~/.bashrc"; exit 1; }
+              eval "$pilfflonk_line"
+              echo "PILFFLONK_JS=$PILFFLONK_JS"
               # The test-env scripts must be run from their own directory (they
               # source ./utils.sh) and resolve the repository holding the programs
               # under test through ZISK_REPO_DIR, so the two clones stay separate.

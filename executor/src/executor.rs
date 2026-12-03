@@ -15,9 +15,13 @@
 //! maintaining clarity and modularity in the computation process.
 
 use crate::{
-    plan::MemPlanArtifacts, ports::GlobalId, ports::ProofRegistry, sm::MEM_POSITION,
-    witness::WitnessContext, AirClassifier, AsmJob, AsmResources, EmulatorAsm, ExecutionPhase,
-    ExecutionState, InstanceAssigner, NoopProofRegistry, PlanPhase, ProofmanAdapter,
+    plan::MemPlanArtifacts,
+    ports::GlobalId,
+    ports::ProofRegistry,
+    sm::MEM_POSITION,
+    witness::{CollectMode, WitnessContext},
+    AirClassifier, AsmJob, AsmResources, EmulatorAsm, ExecutionPhase, ExecutionState,
+    HostMemoryMargin, InstanceAssigner, NoopProofRegistry, PlanPhase, ProofmanAdapter,
     StaticSMBundle, WitnessPhase,
 };
 use proofman_common::{lease_pool, BufferPool, ProofCtx, ProofmanError, ProofmanResult, SetupCtx};
@@ -114,12 +118,15 @@ impl<F: PrimeField64> ZiskExecutor<F> {
     /// * `shared_tables` - Whether to use shared tables for execution.
     /// * `with_asm_emulator` - Whether the executor supports the ASM backend at runtime.
     /// * `packed` - Whether to use packed representation for witness computation.
+    /// * `memory_margin` - Host memory left out of what the witness phase may use; the default
+    ///   margin when `None`.
     pub fn new(
         wcm: &WitnessManager<F>,
         verbose_mode: proofman_common::VerboseMode,
         shared_tables: bool,
         with_asm_emulator: bool,
         packed: bool,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> ExecutorResult<Arc<Self>> {
         let rank_info = wcm.get_rank_info();
         proofman_common::initialize_logger(verbose_mode, Some(&rank_info));
@@ -134,7 +141,7 @@ impl<F: PrimeField64> ZiskExecutor<F> {
             state: ExecutionState::new(),
             execution: ExecutionPhase::new(CHUNK_SIZE, with_asm_emulator),
             plan: PlanPhase::new(CHUNK_SIZE),
-            witness: Some(WitnessPhase::new(CHUNK_SIZE, sm_bundle)),
+            witness: Some(WitnessPhase::new(CHUNK_SIZE, sm_bundle, memory_margin)),
             frops_from_asm_requested: AtomicBool::new(false),
         });
         executor.set_packed(packed);
@@ -279,18 +286,22 @@ impl<F: PrimeField64> ZiskExecutor<F> {
     /// Begins a job on the assembly backend for `resources`' program, in the one order
     /// that is safe: wait until no other job uses the shared segments; join a runner left
     /// parked outside a job, which may still have a request to send to its program's
-    /// services; make the segments serve this program, which waits for the outgoing
+    /// services; wait for a batch of an old hints or input source the previous job's end
+    /// gave up on ([`AsmResources::settle`]), since rebinding the segments' semaphores needs
+    /// no writer; make the segments serve this program, which waits for the outgoing
     /// program's services; and run on its resources.
     ///
     /// Nothing is rewound here: the previous job's end did that ([`AsmJob`]), so what a
-    /// caller registered or streamed for this job since is kept. Only the cancellation
-    /// flag is cleared: a cancel that landed after that end (the worker cancels whatever
-    /// it may still be running as each task arrives) would otherwise abort this job at its
-    /// first wait for input or hints. Register the job's streams and run it while the
-    /// returned job is alive.
+    /// caller registered or streamed for this job since is kept. When that end could not
+    /// finish its rewind, this job is refused instead. Only the cancellation flag is
+    /// cleared: a cancel that landed after that end (the worker cancels whatever it may
+    /// still be running as each task arrives) would otherwise abort this job at its first
+    /// wait for input or hints. Register the job's streams and run it while the returned
+    /// job is alive.
     pub fn begin_asm_job(&self, resources: Arc<AsmResources>) -> ExecutorResult<AsmJob> {
         let claim = resources.claim();
         self.drain_rh();
+        resources.settle()?;
         resources.activate(&claim)?;
         resources.clear_cancellation()?;
         self.set_asm_resources(Arc::clone(&resources))?;
@@ -514,6 +525,7 @@ impl<F: PrimeField64> ZiskExecutor<F> {
             mem_planning.insert(MEM_POSITION, mem_mt_plans);
         }
 
+        pub_outs.check_indexes()?;
         registry.write_pub_outs(&pub_outs.0);
 
         stats_begin!(self.state.stats, &_exec_scope, _config_scope, "CONFIGURE_INSTANCES", 0);
@@ -537,12 +549,15 @@ impl<F: PrimeField64> ZiskExecutor<F> {
             let collecting = match (self.witness.as_ref(), proofman_extras) {
                 (Some(witness), Some(extras)) if two_rounds && !first_round.is_empty() => {
                     Some(scope.spawn(|| {
+                        // Only what fits, never waiting: the execution ends only once this collect
+                        // returns. The rest is collected when proofman asks for it.
                         witness.pre_calculate(
                             extras.pctx(),
                             extras,
                             &self.state,
                             &first_round,
                             is_asm_emulator,
+                            CollectMode::FittingPrefix,
                         )
                     }))
                 }
@@ -806,7 +821,14 @@ impl<F: PrimeField64> ZiskExecutor<F> {
         let witness = self.witness_or_panic();
 
         pool.install(|| {
-            witness.pre_calculate(&pctx, &adapter, &self.state, global_ids, is_asm_emulator)
+            witness.pre_calculate(
+                &pctx,
+                &adapter,
+                &self.state,
+                global_ids,
+                is_asm_emulator,
+                CollectMode::Waves,
+            )
         })?;
 
         stats_end!(self.state.stats, &_pre_scope);

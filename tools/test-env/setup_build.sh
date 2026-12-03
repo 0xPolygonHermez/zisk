@@ -234,6 +234,11 @@ for ((i = 0; i < VERBOSE_COUNT; i++)); do
   VERBOSE_FLAGS+=(-v)
 done
 
+# blake3 is the setup binary's own default, so it is not passed: CI then also checks
+# that the command without --hash makes a blake3 setup. Any other mode is passed.
+HASH_FLAG=()
+[ "$HASH_MODE" = "blake3" ] || HASH_FLAG=(--hash "$HASH_MODE")
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Repo root. This script no longer lives inside the repo tree (it ships
 # standalone in the test-env image at /home/ziskuser/scripts), so it cannot be
@@ -435,7 +440,7 @@ case "$MODE" in
     cargo run --release --bin cargo-zisk-dev -- proofman-setup stats \
       --airout pil/zisk.pilout \
       --starkstructs "$(starkstructs_path)" \
-      --hash "$HASH_MODE" \
+      ${HASH_FLAG[@]+"${HASH_FLAG[@]}"} \
       -o tmp/stats.txt \
       ${VERBOSE_FLAGS[@]+"${VERBOSE_FLAGS[@]}"}
     echo "stats written to tmp/stats.txt"
@@ -598,7 +603,7 @@ if [ "$CACHE_HIT" -eq 0 ]; then
     --build-dir "$BUILD_DIR" \
     --fixed-dir tmp/fixed \
     --stark-structs "$(starkstructs_path)" \
-    --hash "$HASH_MODE" \
+    ${HASH_FLAG[@]+"${HASH_FLAG[@]}"} \
     ${setup_recursive_flag[@]+"${setup_recursive_flag[@]}"} \
     ${setup_jobs_flags[@]+"${setup_jobs_flags[@]}"}
 
