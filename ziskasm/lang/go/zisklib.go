@@ -232,12 +232,12 @@ func VerifyKzgProofBls12381(z, y *[32]byte, commitment, proof *[48]byte) bool {
 }
 
 // ModexpU64 returns base^exp mod modulus, each a little-endian u64 limb array of 1
-// to 132 limbs; the result has at least 4 limbs. It panics when a length is out of
+// to 128 limbs (1024 bytes, the EIP-7823 bound); the result has at least 4 limbs. It panics when a length is out of
 // range.
 func ModexpU64(base, exp, modulus []uint64) []uint64 {
 	for _, n := range [3]int{len(base), len(exp), len(modulus)} {
-		if n < 1 || n > 132 {
-			panic("zkvm: ModexpU64: every operand needs 1 to 132 limbs")
+		if n < 1 || n > 128 {
+			panic("zkvm: ModexpU64: every operand needs 1 to 128 limbs")
 		}
 	}
 	result := make([]uint64, max(4, (len(modulus)+3)/4*4))

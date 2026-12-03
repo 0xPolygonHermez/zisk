@@ -132,9 +132,9 @@ uint64_t zkvm_zisklib_verify_kzg_proof_bls12_381(const uint8_t *z, const uint8_t
  * u64 limb array of the given length; writes the result to `result` and
  * returns the count of its significant limbs (a multiple of 4); the rest of the
  * max(4, ceil(modulus_len/4)*4) limbs are zeroed.
- * Requires 1 <= base_len, exp_len, modulus_len <= 132 (1056 bytes): a zero-length
- * modulus aborts the emulator, and a zero-length base or an operand over 132
- * limbs ends the program. `base` must have no leading zero limbs (zero is one
+ * Requires 1 <= base_len, exp_len, modulus_len <= 128 (1024 bytes, the
+ * EIP-7823 bound): a zero-length modulus aborts the emulator, and a zero-length
+ * base or an operand over 128 limbs ends the program. `base` must have no leading zero limbs (zero is one
  * limb) or the program may end; `exp` and `modulus` may have them. `result`
  * must hold max(4, ceil(modulus_len/4)*4) limbs. */
 size_t zkvm_zisklib_modexp_u64_c(const uint64_t *base, size_t base_len,
