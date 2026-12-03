@@ -47,12 +47,16 @@ bi_bc_ap:
 bi_bc_apd:
 	fcall(FCALL_BIN_DECOMP, 0) -> r14
 	copyb(0, [FREE_INPUT]) -> r6
-	; NBITS is prover-supplied: bound it before it indexes BI_BITS/BI_RECEXP, which
-	; hold 132 u64 = 8448 bits. The len_e guard at entry bounds the *input* limbs, not
-	; this. A legitimate hint satisfies NBITS <= len_e*64 <= 8448, so the buffer bound
-	; never rejects a well-formed decomposition; an over-long one would write past
-	; BI_BITS into BI_RECEXP and the rest of the library RAM that follows it.
-	ltu(8448, r6), j(bi_bc_bad)
+	; NBITS is prover-supplied: require NBITS <= len_e*64. The recomposition check
+	; below compares only len_e limbs, so a hinted bit at position >= len_e*64 would
+	; escape it and still drive the exponentiation loop: a prover could compute
+	; base^(exp + k*2^(64*len_e)) while the check sees exp. With the len_e <= 132
+	; guard at entry this also bounds NBITS <= 8448, the size of BI_BITS/BI_RECEXP,
+	; so an over-long hint cannot write past them. Mirrors modexp.rs.
+	copyb(0, BI_LENB) -> r5
+	copyb(r5, 8[a + 0]) -> r7
+	sll(r7, 6) -> r7
+	ltu(r7, r6), j(bi_bc_bad)
 	copyb(0, BI_NBITS) -> r5
 	copyb(r5, r6) -> 8[a + 0]
 	copyb(0, BI_J) -> r5
