@@ -58,7 +58,9 @@ them in their headers. Some of their outputs were fixed by hand afterwards:
 
 - `bls12_381/verify.zisk`: canonical infinity-point checks;
 - `bigint/common.zisk` and `bigint/modexp.zisk`: the 132-word bit-decomposition
-  buffers and their length guards, including the bound of the hinted bit count
+  buffers and the operand length guards (at most 128 words, which keeps the
+  division and bit-decomposition hints within the fcall parameter and result
+  sizes), including the bound of the hinted bit count
   by the exponent length (`NBITS <= 64 * len_e`) and of the division hint's
   quotient and remainder lengths (`zisklib_bigint_div`);
 - `bls12_381/hash.zisk`: a blank line.

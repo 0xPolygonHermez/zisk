@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rewrites the entry of ziskasm/zisklib/zkvm/modexp.zisk: direct paths for moduli
 of up to 32 bytes (arith256_mod) and 48 bytes (arith384_mod), and the Montgomery
-path (modexp_mont.py) for odd moduli of 49..1056 bytes; other moduli go to the
+path (modexp_mont.py) for odd moduli of 49..1024 bytes; other moduli go to the
 unchanged general path, renamed zme_legacy.
 
 Usage: modexp_gen.py FILE  (edits FILE in place). The input is the general-path
@@ -61,12 +61,15 @@ u64 {P}_HMW[5]  = {P}_X, {P}_T, ZME_ZERO, {P}_M, {P}_X      ; X = X * T[v] (b se
         w(f'u64 {P}_HT{k}[5] = {P}_T + {(k - 2) * 64}, {P}_T, ZME_ZERO, {P}_M, {P}_T + {(k - 1) * 64}')
     w('')
 w('''ziskasm_zkvm_modexp:
-	; Length guards: base(r11)/exp(r13)/mod(r15) byte lengths must fit the 132-u64
-	; (1056-byte) limb buffers of the general path; an over-long operand returns
-	; ZKVM_EFAIL instead of overrunning them.
-	ltu(1056, r11), j(zme_toolong0)
-	ltu(1056, r13), j(zme_toolong0)
-	ltu(1056, r15), j(zme_toolong0)
+	; Length guards: base(r11)/exp(r13)/mod(r15) are at most 1024 bytes (EIP-7823);
+	; a longer operand returns ZKVM_EFAIL. The general path's division and bit
+	; decomposition hints are sized for 1024-byte operands: 2 + 256 + 128 = 386
+	; parameter words to reduce a 64-digit product by a 32-digit modulus, and
+	; 1 + 8192 result words for a 1024-byte exponent (FCALL_PARAMS_MAX_SIZE /
+	; FCALL_RESULT_MAX_SIZE); one more digit overflows both.
+	ltu(1024, r11), j(zme_toolong0)
+	ltu(1024, r13), j(zme_toolong0)
+	ltu(1024, r15), j(zme_toolong0)
 	; An empty modulus has an empty output (EIP-198), so `output` need not be valid.
 	eq(r15, 0), j(zme_eok0)
 	; --- r17 = the modulus without its leading zero bytes, r28 = its length ---
@@ -239,7 +242,7 @@ new = new[:x] + """; The EF ABI passes arbitrary-length big-endian byte arrays. 
 ; taken without its leading zero bytes, and its size picks the path:
 ;   - up to 48 bytes, a direct path: one arith256_mod / arith384_mod per modular
 ;     multiplication;
-;   - odd, 49..1056 bytes, Montgomery multiplication over 256-bit digits (CIOS,
+;   - odd, 49..1024 bytes, Montgomery multiplication over 256-bit digits (CIOS,
 ;     arith256 + add256 chains);
 ;   - even, over 48 bytes, the general path (zme_legacy): each byte array
 ;     marshalled to LE limbs (zkvm_be_bytes_to_limbs), the modexp dispatcher
