@@ -94,3 +94,24 @@ pub use zisk_registers::*;
 pub use zisk_required_operation::*;
 pub use zisk_rom::*;
 pub use zisk_rom_2_asm::*;
+
+/// The features this crate was built with, for cache keys of what it generates (the ASM
+/// binaries): they change the ROM or its assembly.
+pub const BUILD_FEATURES: &[(&str, bool)] = &[
+    ("input_2gb", cfg!(feature = "input_2gb")),
+    ("ram_2gb", cfg!(feature = "ram_2gb")),
+    ("debug_frops", cfg!(feature = "debug_frops")),
+    ("debug_dma", cfg!(feature = "debug_dma")),
+    ("log_dma_ops", cfg!(feature = "log_dma_ops")),
+    ("sp", cfg!(feature = "sp")),
+    ("float", cfg!(feature = "float")),
+    ("zba", cfg!(feature = "zba")),
+    ("zbc", cfg!(feature = "zbc")),
+    ("zbkc", cfg!(feature = "zbkc")),
+    ("zbkx", cfg!(feature = "zbkx")),
+    ("zba_native", cfg!(feature = "zba_native")),
+    ("zbc_native", cfg!(feature = "zbc_native")),
+    ("zbkc_native", cfg!(feature = "zbkc_native")),
+    ("zbkx_native", cfg!(feature = "zbkx_native")),
+    ("zicond_native", cfg!(feature = "zicond_native")),
+];

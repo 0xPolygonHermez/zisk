@@ -23,3 +23,19 @@ pub use riscv_inst_type::*;
 pub use riscv_interpreter::*;
 pub use riscv_registers::*;
 pub use rom_optimizer::*;
+
+/// The features this crate was built with, for cache keys of what it generates (the ASM
+/// binaries): they change the ROM or its assembly.
+pub const BUILD_FEATURES: &[(&str, bool)] = &[
+    ("float", cfg!(feature = "float")),
+    ("compressed", cfg!(feature = "compressed")),
+    ("zba", cfg!(feature = "zba")),
+    ("zbc", cfg!(feature = "zbc")),
+    ("zbkc", cfg!(feature = "zbkc")),
+    ("zbkx", cfg!(feature = "zbkx")),
+    ("zba_native", cfg!(feature = "zba_native")),
+    ("zbc_native", cfg!(feature = "zbc_native")),
+    ("zbkc_native", cfg!(feature = "zbkc_native")),
+    ("zbkx_native", cfg!(feature = "zbkx_native")),
+    ("zicond_native", cfg!(feature = "zicond_native")),
+];

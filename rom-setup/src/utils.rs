@@ -86,10 +86,8 @@ pub fn get_elf_data_hash(elf: &[u8]) -> String {
 }
 
 /// Tag of the memory the executors reserve (the `input_2gb` and `ram_2gb` features of
-/// zisk-core), appended to the hash in the names of the assembly emulator binaries, which reserve
-/// that memory. The ROM, and so its commitment and verkey, does not depend on it. Every
-/// configuration has its own tag, the default one included, so a cached binary is never taken
-/// for one that reserves other sizes.
+/// zisk-core), part of the key of the assembly emulator binaries, which reserve that memory. The
+/// ROM, and so its commitment and verkey, does not depend on it.
 pub fn mem_config_tag() -> String {
     format!("_in{}m_ram{}m", MAX_INPUT_SIZE >> 20, RAM_SIZE >> 20)
 }

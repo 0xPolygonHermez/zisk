@@ -3,6 +3,7 @@ use anyhow::Result;
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::Mutex,
 };
 use zisk_common::ZiskPaths;
 use zisk_core::{
@@ -13,6 +14,7 @@ use zisk_transpiler_common::ZiskTranspiler;
 
 use crate::get_elf_data_hash;
 use crate::get_elf_data_hash_from_path;
+use crate::tree_hash::hash_tree;
 
 fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut current = Some(start);
@@ -35,7 +37,7 @@ fn find_workspace_root(start: &Path) -> Option<PathBuf> {
 }
 
 /// Where the `emulator-asm` toolchain used to build ASM binaries comes from.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EmulatorAsmSource {
     /// The `emulator-asm` sources found in the current cargo workspace (built
     /// on demand). Preferred during local development.
@@ -185,22 +187,71 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
     Ok(())
 }
 
-/// Base filename for a program's ASM artifacts.
-///
-/// Content-addressed by the ELF hash and the hints mode — the same ELF always maps to the same
-/// artifacts regardless of the program name, so a given hash is generated once. The
-/// name says nothing about which `emulator-asm` sources built the binary, so a
-/// change to those sources needs the cache cleared.
-///
-/// The single definition of the base name. The `-mt`/`-rh`/`-mo` suffixes are added
-/// where the files are generated and resolved.
-fn asm_file_base(hash: &str, hints: bool) -> String {
-    let tag = crate::mem_config_tag();
-    if hints {
-        format!("{hash}{tag}-hints")
-    } else {
-        format!("{hash}{tag}")
+/// Change it (to a new random value, not a counter, so that two branches changing it conflict
+/// on merge) to force the ASM binaries to be regenerated when nothing [`asm_impl_id`] hashes
+/// has changed.
+const ASM_IMPL_SALT: &str = "06bce157e49cb823";
+
+/// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
+/// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers they
+/// include, and the libraries they link: the installed `.a` files, or in a workspace the
+/// sources of `lib-c` and `ziskclib` (the `.a` files there may not be rebuilt yet). Reads files
+/// only, so a build script can call it. Computed once per process.
+pub fn asm_impl_id() -> Result<String> {
+    static ID: Mutex<Option<String>> = Mutex::new(None);
+
+    let mut id = ID.lock().unwrap();
+    if let Some(id) = id.as_ref() {
+        return Ok(id.clone());
     }
+    let (emu_dir, source) = resolve_emulator_asm()?;
+    let root = emu_dir.parent().context("emulator-asm has no parent directory")?;
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(ASM_IMPL_SALT.as_bytes());
+    hasher.update(env!("ZISK_ASM_GENERATOR_HASH").as_bytes());
+    let features = format!("{:?}{:?}", zisk_core::BUILD_FEATURES, zisk_riscv::BUILD_FEATURES);
+    hasher.update(features.as_bytes());
+
+    let mut sources = vec!["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"];
+    match source {
+        EmulatorAsmSource::Workspace => {
+            sources.extend([
+                "lib-c/c/Makefile",
+                "lib-c/build.rs",
+                "lib-c/Cargo.toml",
+                "ziskclib/src",
+                "ziskclib/Cargo.toml",
+            ]);
+        }
+        EmulatorAsmSource::Installed => {
+            let ziskclib = &ZiskPaths::global().libziskclib;
+            let bin = ziskclib.parent().context("libziskclib.a has no parent directory")?;
+            for lib in [ziskclib.clone(), bin.join("libziskc.a")] {
+                hash_tree(&mut hasher, bin, &lib)
+                    .with_context(|| format!("Failed to hash {}", lib.display()))?;
+            }
+        }
+    }
+    for rel in sources {
+        hash_tree(&mut hasher, root, &root.join(rel))
+            .with_context(|| format!("Failed to hash {rel}"))?;
+    }
+
+    let new_id = hasher.finalize().to_hex()[..16].to_string();
+    *id = Some(new_id.clone());
+    Ok(new_id)
+}
+
+/// Base filename of a program's ASM binaries: `{elf_hash}_{key}`, where the key hashes
+/// everything else they are generated from (memory layout, hints mode and [`asm_impl_id`]), so
+/// a change to any of them is a cache miss. The `-mt`/`-rh`/`-moh`/`-mol` suffixes are added
+/// where the files are generated and resolved.
+fn asm_file_base(elf_hash: &str, hints: bool) -> Result<String> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(crate::mem_config_tag().as_bytes());
+    hasher.update(&[hints as u8]);
+    hasher.update(asm_impl_id()?.as_bytes());
+    Ok(format!("{elf_hash}_{}", &hasher.finalize().to_hex()[..16]))
 }
 
 /// Get the paths to all assembly binary files for a given ELF and output path
@@ -210,7 +261,7 @@ pub fn get_assembly_file_paths(
     hints: bool,
 ) -> Result<Vec<PathBuf>> {
     let elf_hash = get_elf_data_hash_from_path(elf)?;
-    Ok(get_assembly_file_paths_from_id(&elf_hash, output_path, hints).to_vec())
+    Ok(get_assembly_file_paths_from_id(&elf_hash, output_path, hints)?.to_vec())
 }
 
 /// Variant of [`get_assembly_file_paths`] that takes the ELF hash directly
@@ -220,14 +271,14 @@ pub fn get_assembly_file_paths_from_id(
     elf_hash: &str,
     output_path: &Path,
     hints: bool,
-) -> [PathBuf; 4] {
-    let base = asm_file_base(elf_hash, hints);
-    [
+) -> Result<[PathBuf; 4]> {
+    let base = asm_file_base(elf_hash, hints)?;
+    Ok([
         output_path.join(format!("{base}-mt.bin")),
         output_path.join(format!("{base}-rh.bin")),
         output_path.join(format!("{base}-moh.bin")),
         output_path.join(format!("{base}-mol.bin")),
-    ]
+    ])
 }
 
 /// Check if all assembly binary files exist for a given ELF and output path
@@ -279,7 +330,7 @@ pub fn generate_assembly(
         anyhow::bail!("ROM file is not a valid ELF or WebAssembly file");
     }
 
-    let base = asm_file_base(&elf_hash, hints);
+    let base = asm_file_base(&elf_hash, hints)?;
 
     let bin_mt_file = output_path.join(format!("{base}-mt.bin"));
     let bin_rh_file = output_path.join(format!("{base}-rh.bin"));
