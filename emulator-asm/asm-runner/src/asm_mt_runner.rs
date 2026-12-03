@@ -147,8 +147,9 @@ impl AsmRunnerMT {
             match crate::wait_for_chunk(
                 &mut sem_chunk_done,
                 || handle.is_finished(),
-                || data_waits.as_ref().is_some_and(crate::DataWaits::waiting),
+                || data_waits.as_ref().and_then(crate::DataWaits::wait),
                 SEM_CHUNK_DONE_WAIT_DURATION,
+                crate::DATA_IDLE_LIMIT,
             ) {
                 Ok(()) => {
                     stats_mark!(_stats, &_runner_scope, "MT_CHUNK_DONE", 0);

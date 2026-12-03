@@ -103,6 +103,11 @@ pub(crate) const TRACE_MAX_SIZE: usize = 0x1000000000; // 64GB
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const SEM_CHUNK_DONE_WAIT_DURATION: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How long a service may wait for input or hints while none of them arrives; see
+/// [`wait_for_chunk`].
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const DATA_IDLE_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// How long a runner waits for a chunk before it looks whether the service has answered
 /// the request; see [`wait_for_chunk`].
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -117,6 +122,9 @@ pub(crate) enum ChunkStop {
     Answered,
     /// Neither a chunk nor an answer came in time, or the wait itself failed.
     Stalled(named_sem::Error),
+    /// The service waited for input or hints while none arrived for the data idle limit: its
+    /// guest reads past the end of them, or their sender stopped.
+    NoData(DataKind, std::time::Duration),
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -125,18 +133,52 @@ impl std::fmt::Display for ChunkStop {
         match self {
             ChunkStop::Answered => write!(f, "the service answered without its last chunk"),
             ChunkStop::Stalled(e) => write!(f, "no chunk and no answer: {e}"),
+            ChunkStop::NoData(kind, idle) => write!(
+                f,
+                "the guest waited for {kind} and none arrived for {idle:?}: it reads past the end \
+                 of its {kind}, or the {kind} sender stopped"
+            ),
         }
     }
+}
+
+/// What a service's emulation can wait for.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DataKind {
+    Input,
+    Hints,
+}
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+impl std::fmt::Display for DataKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            DataKind::Input => "input",
+            DataKind::Hints => "hints",
+        })
+    }
+}
+
+/// A service's emulation blocked on data: what it waits for, and how much of it the host has
+/// written so far, which grows as more arrives.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DataWait {
+    kind: DataKind,
+    written: u64,
 }
 
 /// The marks a service's emulation leaves in its control output segment while it blocks on
 /// data the job has not delivered yet: the C side's `waiting_for_precompile_address` (hints)
 /// and `waiting_for_input_address` (input). Each holds `counter << 1` while the emulation
 /// waits and `(counter << 1) + 1` once it wakes, and `server_reset_fast` zeroes both after
-/// every run.
+/// every run. Read beside the sizes of the input and hints written so far, which the host
+/// records in its control input segment.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub(crate) struct DataWaits {
     control: ShmemReader,
+    control_input: ShmemReader,
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -147,25 +189,42 @@ impl DataWaits {
     const WAITING_FOR_HINTS: usize = 8;
     const WAITING_FOR_INPUT: usize = 16;
 
-    /// Map `service`'s control output segment. Without it a runner cannot tell a service that
-    /// waits for its data from a stuck one, and takes every silence past the stall limit for
-    /// a stall, so a failure to map it is only warned about.
+    /// Map `service`'s control output segment and the host's control input segment. Without
+    /// them a runner cannot tell a service that waits for its data from a stuck one, and takes
+    /// every silence past the stall limit for a stall, so a failure to map them is only warned
+    /// about.
     pub(crate) fn open(shm_prefix: &str, service: AsmService) -> Option<Self> {
-        let name = shmem_control_output_name(shm_prefix, service);
-        match ShmemReader::new(&name, Self::CONTROL_OUTPUT_SIZE) {
-            Ok(control) => Some(Self { control }),
-            Err(e) => {
-                tracing::warn!("Cannot map '{name}' to see {service} wait for data: {e}");
-                None
-            }
-        }
+        let map = |name: String, size| {
+            ShmemReader::new(&name, size)
+                .inspect_err(|e| {
+                    tracing::warn!("Cannot map '{name}' to see {service} wait for data: {e}")
+                })
+                .ok()
+        };
+        Some(Self {
+            control: map(
+                shmem_control_output_name(shm_prefix, service),
+                Self::CONTROL_OUTPUT_SIZE,
+            )?,
+            control_input: map(
+                shmem_control_input_name(shm_prefix),
+                ControlShmem::CONTROL_WRITER_SIZE as usize,
+            )?,
+        })
     }
 
-    /// Whether the emulation is blocked now on input or hints that have not arrived.
-    pub(crate) fn waiting(&self) -> bool {
-        [Self::WAITING_FOR_HINTS, Self::WAITING_FOR_INPUT].into_iter().any(|offset| {
-            let mark = self.control.read_u64_at(offset);
-            mark != 0 && mark % 2 == 0
+    /// What the emulation is blocked on now, if it waits for input or hints that have not
+    /// arrived.
+    pub(crate) fn wait(&self) -> Option<DataWait> {
+        [
+            (Self::WAITING_FOR_INPUT, ControlShmemOffsets::InputsSize, DataKind::Input),
+            (Self::WAITING_FOR_HINTS, ControlShmemOffsets::PrecompilesSize, DataKind::Hints),
+        ]
+        .into_iter()
+        .find_map(|(mark, size, kind)| {
+            let mark = self.control.read_u64_at(mark);
+            (mark != 0 && mark % 2 == 0)
+                .then(|| DataWait { kind, written: self.control_input.read_u64_at(size as usize) })
         })
     }
 }
@@ -181,10 +240,10 @@ impl DataWaits {
 /// limit for a service that neither posts nor answers.
 ///
 /// Time the service spends waiting for data, which `waiting` says, does not count towards
-/// `stall`: a job's input or hints arrive at the sender's pace, and a guest that reads its
-/// whole input first produces no chunk until all of it has arrived. A job whose data stops
-/// arriving is ended by whatever ends the job, a cancel or a failure, whose reset answers
-/// the request.
+/// `stall` while that data keeps arriving: a job's input or hints arrive at the sender's pace,
+/// and a guest that reads its whole input first produces no chunk until all of it has arrived.
+/// A wait during which none of it arrives for `data_idle` stops the stream: the guest reads past
+/// the end of its data, which never comes, or its sender has stopped.
 ///
 /// The same order keeps a request's posts from reaching the next one: a runner stops
 /// reading only once its request is answered or the wait has failed, and in both cases
@@ -193,10 +252,15 @@ impl DataWaits {
 pub(crate) fn wait_for_chunk(
     sem: &mut named_sem::NamedSemaphore,
     answered: impl Fn() -> bool,
-    waiting: impl Fn() -> bool,
+    waiting: impl Fn() -> Option<DataWait>,
     stall: std::time::Duration,
+    data_idle: std::time::Duration,
 ) -> Result<(), ChunkStop> {
     let mut deadline = std::time::Instant::now() + stall;
+    // The data wait last seen, and since when nothing more of its data has arrived. A wake
+    // between two waits for the same data, as at each timeout of the service's own timed wait,
+    // does not restart it.
+    let mut idle_since: Option<(DataWait, std::time::Instant)> = None;
     loop {
         match sem.timed_wait(SEM_CHUNK_DONE_POLL.min(stall)) {
             Ok(()) => return Ok(()),
@@ -214,10 +278,23 @@ pub(crate) fn wait_for_chunk(
                 Err(e) => Err(ChunkStop::Stalled(e)),
             };
         }
-        if waiting() {
-            deadline = std::time::Instant::now() + stall;
-        } else if std::time::Instant::now() >= deadline {
-            return Err(ChunkStop::Stalled(named_sem::Error::WaitTimeout));
+        let now = std::time::Instant::now();
+        match waiting() {
+            Some(wait) => {
+                deadline = now + stall;
+                match idle_since {
+                    Some((seen, since)) if seen == wait => {
+                        if now >= since + data_idle {
+                            return Err(ChunkStop::NoData(wait.kind, data_idle));
+                        }
+                    }
+                    _ => idle_since = Some((wait, now)),
+                }
+            }
+            None if now >= deadline => {
+                return Err(ChunkStop::Stalled(named_sem::Error::WaitTimeout));
+            }
+            None => {}
         }
     }
 }
@@ -288,24 +365,45 @@ mod tests {
 
         /// Reads the request's chunks as a runner does: how many it read, and why it stopped.
         fn read(&mut self, request: &JoinHandle<()>, stall: Duration) -> (usize, ChunkStop) {
-            self.read_waiting(request, || false, stall)
+            self.read_waiting(request, || None, stall, DATA_IDLE_LIMIT)
         }
 
         /// As [`read`](Self::read), for a service that `waiting` says waits for data.
         fn read_waiting(
             &mut self,
             request: &JoinHandle<()>,
-            waiting: impl Fn() -> bool,
+            waiting: impl Fn() -> Option<DataWait>,
             stall: Duration,
+            data_idle: Duration,
         ) -> (usize, ChunkStop) {
             let mut read = 0;
             loop {
-                match wait_for_chunk(&mut self.sem, || request.is_finished(), &waiting, stall) {
+                match wait_for_chunk(
+                    &mut self.sem,
+                    || request.is_finished(),
+                    &waiting,
+                    stall,
+                    data_idle,
+                ) {
                     Ok(()) => read += 1,
                     Err(stop) => return (read, stop),
                 }
             }
         }
+    }
+
+    /// A wait for input of which `written` bytes have arrived.
+    fn input_wait(written: u64) -> Option<DataWait> {
+        Some(DataWait { kind: DataKind::Input, written })
+    }
+
+    /// A request that neither posts nor answers until its `answer` is dropped.
+    fn unanswered_request() -> (std::sync::mpsc::Sender<()>, JoinHandle<()>) {
+        let (answer, unanswered) = std::sync::mpsc::channel::<()>();
+        let request = thread::spawn(move || {
+            let _ = unanswered.recv();
+        });
+        (answer, request)
     }
 
     impl Drop for ChunkDone {
@@ -348,17 +446,63 @@ mod tests {
         request.join().unwrap();
     }
 
-    /// A service that waits for its data between chunks for longer than the stall limit, as
-    /// with an input that arrives slowly, is not taken for a stalled one.
+    /// A service that waits for its data between chunks for longer than the stall limit and the
+    /// data idle limit, as with an input that arrives slowly, is not taken for a stalled one while
+    /// its data keeps arriving.
     #[test]
-    fn a_service_waiting_for_data_does_not_stall() {
+    fn a_service_waiting_for_data_that_keeps_arriving_does_not_stall() {
         let mut chunk_done = ChunkDone::new("waiting");
         let stall = Duration::from_millis(200);
         let request = chunk_done.request(2, stall * 3);
 
-        let (read, stop) = chunk_done.read_waiting(&request, || true, stall);
+        let start = Instant::now();
+        let arriving = || input_wait(start.elapsed().as_millis() as u64 / 50);
+        let (read, stop) = chunk_done.read_waiting(&request, arriving, stall, stall);
         assert_eq!(read, 2, "every chunk is read, however long the service waited for data");
         assert!(matches!(stop, ChunkStop::Answered), "{stop}");
+    }
+
+    /// A service that waits for data that stops arriving, as a guest that reads past the end of
+    /// its input, stops the stream once none has arrived for the data idle limit.
+    #[test]
+    fn a_service_waiting_for_data_that_stops_arriving_stops_at_the_idle_limit() {
+        let mut chunk_done = ChunkDone::new("idle");
+        let (answer, request) = unanswered_request();
+
+        let start = Instant::now();
+        let arrived_until = Duration::from_millis(300);
+        let data_idle = Duration::from_millis(400);
+        let arriving = || input_wait(start.elapsed().min(arrived_until).as_millis() as u64 / 50);
+        let stall = Duration::from_millis(100);
+        let (read, stop) = chunk_done.read_waiting(&request, arriving, stall, data_idle);
+        assert_eq!(read, 0);
+        assert!(matches!(stop, ChunkStop::NoData(DataKind::Input, idle) if idle == data_idle));
+        let took = start.elapsed();
+        assert!(took >= arrived_until + data_idle - SEM_CHUNK_DONE_POLL, "{took:?}");
+        assert!(took < arrived_until + data_idle + Duration::from_secs(1), "{took:?}");
+        drop(answer);
+        request.join().unwrap();
+    }
+
+    /// A service that wakes between its waits for the same data, as the C side does at each
+    /// timeout of its timed wait, still stops at the idle limit counted from the first.
+    #[test]
+    fn wakes_between_waits_for_the_same_data_do_not_restart_the_idle_limit() {
+        let mut chunk_done = ChunkDone::new("wakes");
+        // Answered well after the idle limit, so that a restarted limit fails the test.
+        let request = thread::spawn(|| thread::sleep(Duration::from_secs(2)));
+
+        let start = Instant::now();
+        let data_idle = Duration::from_millis(400);
+        // Awake one poll in three.
+        let waiting = || input_wait(5).filter(|_| start.elapsed().as_millis() / 50 % 3 != 0);
+        let stall = Duration::from_millis(200);
+        let (read, stop) = chunk_done.read_waiting(&request, waiting, stall, data_idle);
+        assert_eq!(read, 0);
+        assert!(matches!(stop, ChunkStop::NoData(DataKind::Input, _)), "{stop}");
+        let took = start.elapsed();
+        assert!(took < data_idle + Duration::from_millis(300), "{took:?}");
+        request.join().unwrap();
     }
 
     /// The stall limit counts again from when the service was last seen waiting for data, at
@@ -366,15 +510,13 @@ mod tests {
     #[test]
     fn a_service_stalls_a_stall_limit_after_it_stops_waiting() {
         let mut chunk_done = ChunkDone::new("waited");
-        let (answer, unanswered) = std::sync::mpsc::channel::<()>();
-        let request = thread::spawn(move || {
-            let _ = unanswered.recv();
-        });
+        let (answer, request) = unanswered_request();
 
         let start = Instant::now();
         let waited = Duration::from_millis(500);
         let stall = Duration::from_millis(300);
-        let (read, stop) = chunk_done.read_waiting(&request, || start.elapsed() < waited, stall);
+        let waiting = || input_wait(0).filter(|_| start.elapsed() < waited);
+        let (read, stop) = chunk_done.read_waiting(&request, waiting, stall, DATA_IDLE_LIMIT);
         assert_eq!(read, 0);
         assert!(matches!(stop, ChunkStop::Stalled(named_sem::Error::WaitTimeout)), "{stop}");
         let took = start.elapsed();
@@ -383,35 +525,53 @@ mod tests {
         request.join().unwrap();
     }
 
-    /// The marks read as the C service writes them: waiting while even and not zero.
+    /// The marks read as the C service writes them, waiting while even and not zero, with the
+    /// size written so far of what the service waits for.
     #[test]
-    fn data_waits_reads_the_service_marks() {
+    fn data_waits_reads_the_service_marks_and_the_data_written() {
         let prefix = format!("ZISK_unittest_waits_{}", std::process::id());
-        let name = shmem_control_output_name(&prefix, AsmService::MT);
-        let c = std::ffi::CString::new(name.as_str()).unwrap();
-        unsafe {
-            let fd = libc::shm_open(c.as_ptr(), libc::O_CREAT | libc::O_RDWR, 0o600);
-            assert!(fd >= 0);
-            assert_eq!(libc::ftruncate(fd, DataWaits::CONTROL_OUTPUT_SIZE as libc::off_t), 0);
-            libc::close(fd);
-        }
-        let control = ShmemWriter::new(&name, DataWaits::CONTROL_OUTPUT_SIZE, true).unwrap();
-        let waits = DataWaits::open(&prefix, AsmService::MT).expect("the segment maps");
+        let segment = |name: String, size: usize| {
+            let c = std::ffi::CString::new(name.as_str()).unwrap();
+            unsafe {
+                let fd = libc::shm_open(c.as_ptr(), libc::O_CREAT | libc::O_RDWR, 0o600);
+                assert!(fd >= 0);
+                assert_eq!(libc::ftruncate(fd, size as libc::off_t), 0);
+                libc::close(fd);
+            }
+            (ShmemWriter::new(&name, size, true).unwrap(), c)
+        };
+        let (control, control_name) = segment(
+            shmem_control_output_name(&prefix, AsmService::MT),
+            DataWaits::CONTROL_OUTPUT_SIZE,
+        );
+        assert!(
+            DataWaits::open(&prefix, AsmService::MT).is_none(),
+            "no control input segment to read the data written in"
+        );
+        let (control_input, control_input_name) =
+            segment(shmem_control_input_name(&prefix), ControlShmem::CONTROL_WRITER_SIZE as usize);
+        let waits = DataWaits::open(&prefix, AsmService::MT).expect("the segments map");
 
-        assert!(!waits.waiting(), "a reset service waits for nothing");
-        for (offset, what) in
-            [(DataWaits::WAITING_FOR_INPUT, "input"), (DataWaits::WAITING_FOR_HINTS, "hints")]
-        {
+        control_input.write_u64_at(ControlShmemOffsets::InputsSize as usize, 24).unwrap();
+        control_input.write_u64_at(ControlShmemOffsets::PrecompilesSize as usize, 7).unwrap();
+        assert_eq!(waits.wait(), None, "a reset service waits for nothing");
+        for (offset, wait) in [
+            (DataWaits::WAITING_FOR_INPUT, DataWait { kind: DataKind::Input, written: 24 }),
+            (DataWaits::WAITING_FOR_HINTS, DataWait { kind: DataKind::Hints, written: 7 }),
+        ] {
             control.write_u64_at(offset, 3 << 1).unwrap();
-            assert!(waits.waiting(), "the third wait for {what} is on");
+            assert_eq!(waits.wait(), Some(wait), "the third wait is on");
             control.write_u64_at(offset, (3 << 1) + 1).unwrap();
-            assert!(!waits.waiting(), "the third wait for {what} is over");
+            assert_eq!(waits.wait(), None, "the third wait is over");
         }
         assert!(DataWaits::open(&format!("{prefix}_missing"), AsmService::MT).is_none());
 
         drop(waits);
-        drop(control);
-        unsafe { libc::shm_unlink(c.as_ptr()) };
+        drop((control, control_input));
+        unsafe {
+            libc::shm_unlink(control_name.as_ptr());
+            libc::shm_unlink(control_input_name.as_ptr());
+        }
     }
 
     /// No post of a request is taken by the next one. Each request's runner reads until its
