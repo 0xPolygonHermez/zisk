@@ -132,6 +132,9 @@ pub struct MOShmemReader {
     /// The planner serves the memory witness (its setup gave it the room).
     #[cfg(gpu)]
     device_witness: bool,
+    /// The device planner was asked for and could not be set up: the CPU plans every block.
+    #[cfg(gpu)]
+    gpu_planner_lost: bool,
     #[cfg(gpu)]
     registered_bytes: usize,
 }
@@ -159,6 +162,13 @@ impl MOShmemReader {
             Some((planner, device_witness)) => (Some(planner), device_witness),
             None => (None, false),
         };
+        #[cfg(gpu)]
+        let gpu_planner_lost = gpu_count_and_plan.is_none()
+            && match buffer_source {
+                GpuBufferSource::Cpu => false,
+                GpuBufferSource::Borrowed { ptr, size, .. } => ptr != 0 && size != 0,
+                GpuBufferSource::SelfAllocated => true,
+            };
         #[cfg(not(gpu))]
         let _ = buffer_source;
 
@@ -170,6 +180,8 @@ impl MOShmemReader {
             gpu_count_and_plan,
             #[cfg(gpu)]
             device_witness,
+            #[cfg(gpu)]
+            gpu_planner_lost,
             // Pinned pages disabled: no measured benefit and not supported on all devices.
             // `usize::MAX` is the "give up" sentinel in `register_mo_shmem_pinned`.
             #[cfg(gpu)]
@@ -264,6 +276,7 @@ impl DeviceMemWitness {
                 Err(e) => {
                     // The planner already reported why on stderr when it detected the condition.
                     tracing::info!("[gpu] memory witness on the CPU for this block ({e})");
+                    zisk_common::MEM_WITNESS_CPU_FALLBACK.store(true, Ordering::Release);
                     false
                 }
             }
@@ -279,6 +292,7 @@ pub fn device_mem_witness_failed(reason: &str) {
         "[gpu] memory witness on the device failed ({reason}); the memory instances fall back to the CPU witness"
     );
     zisk_common::MEM_ROWS_ON_DEVICE.store(false, Ordering::Release);
+    zisk_common::MEM_WITNESS_CPU_FALLBACK.store(true, Ordering::Release);
     #[cfg(gpu)]
     zisk_sm_mem_planner::gpu_mem_witness_release_now();
 }
@@ -580,6 +594,9 @@ impl AsmRunnerMO {
         #[cfg(gpu)]
         let cpu_fallback = gpu_planner && gpu_metas_view.is_none();
         #[cfg(gpu)]
+        zisk_common::MEM_PLAN_CPU_FALLBACK
+            .store(cpu_fallback || preloaded.gpu_planner_lost, Ordering::Release);
+        #[cfg(gpu)]
         if cpu_fallback {
             tracing::warn!("[gpu] no device plan for this block; planning it on the CPU");
             timer_start_info!(CPU_MOPS_FALLBACK);
@@ -617,6 +634,12 @@ impl AsmRunnerMO {
             zisk_sm_mem_planner::register_gpu_mem_witness(gpu_count_and_plan, chunk_size)
                 .then(|| DeviceMemWitness { shm_prefix: shm_prefix.clone() })
         });
+        // A block without the planner's rows takes the CPU witness.
+        #[cfg(gpu)]
+        zisk_common::MEM_WITNESS_CPU_FALLBACK.store(
+            zisk_common::device_mem_witness_active() && device_witness.is_none(),
+            Ordering::Release,
+        );
         #[cfg(gpu)]
         let inject_ok = match gpu_metas_view {
             Some((metas_ptr, n)) => unsafe {
