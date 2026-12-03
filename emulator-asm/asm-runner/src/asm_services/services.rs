@@ -549,8 +549,8 @@ impl AsmServices {
     fn reset_service(&self, service: &AsmService) -> Result<()> {
         let response = self.inner.service.send_reset_request(service).map_err(|e| {
             // A binary generated before the reset request existed exits on
-            // it, and its own message is lost with its stderr. The cache names
-            // binaries by ELF hash and hints mode only, so say what fixes it.
+            // it, and its own message is lost with its stderr. Only a binary
+            // placed in the cache by hand can still be that old, so say what fixes it.
             let died = e.chain().any(|cause| {
                 matches!(cause.downcast_ref::<AsmRunError>(), Some(AsmRunError::ServiceDied { .. }))
             });
