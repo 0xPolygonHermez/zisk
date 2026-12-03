@@ -62,6 +62,9 @@ const COUNT_OF_CALL: [(&str, &str); 28] = [
     ("ed25519_add", "twisted_edwards_ed25519_add"),
 ];
 
+/// Counted and never timed: the generated assembly waits for the input in line, with no call.
+const NOT_TIMED: &[&str] = &["fcall_input_ready"];
+
 /// A directory that is removed with its contents when the value goes.
 struct ScratchDir(PathBuf);
 
@@ -151,7 +154,11 @@ pub fn emulate(elf: &Path, files: &[PathBuf], verbose: u8, out: &Path) -> Result
     let text = std::fs::read_to_string(&csv).with_context(|| {
         format!("reading {}: the emulators wrote no timed calls", Path::new(&csv).display())
     })?;
-    let (cycles, unnamed) = sum_reports(&text, &executions)?;
+    let (cycles, unnamed, untimed) = sum_reports(&text, &executions)?;
+    if !untimed.is_empty() {
+        let untimed: Vec<&str> = untimed.iter().map(String::as_str).collect();
+        warn!("the executions count {}, which the emulator did not time", untimed.join(", "));
+    }
     if !unnamed.is_empty() {
         let unnamed: Vec<&str> = unnamed.iter().map(String::as_str).collect();
         warn!("the emulator times {}, which have no count: left out", unnamed.join(", "));
@@ -195,17 +202,18 @@ fn ns_per_tsc_cycle() -> Result<f64> {
 /// of the file the emulators wrote (`run,kind,name,calls,cycles,instructions`, where `run`
 /// counts the emulations of the emulator that writes; each emulator of an execution reports
 /// it). `executions` are the inputs in the order they ran, with their operation counts: every
-/// report must give, of each kind, the calls its execution counted. Also returns the kinds the
-/// emulator names that have no count.
+/// report must give, of each kind it times, the calls its execution counted. Also returns the
+/// kinds the emulator names that have no count, and the kinds counted that no emulator timed.
 #[allow(clippy::type_complexity)]
 fn sum_reports(
     csv: &str,
     executions: &[(String, BTreeMap<String, u64>)],
-) -> Result<(BTreeMap<String, (u64, u64)>, BTreeSet<String>)> {
+) -> Result<(BTreeMap<String, (u64, u64)>, BTreeSet<String>, BTreeSet<String>)> {
     let mut reports = vec![0u64; executions.len()];
     let mut calls_of: Vec<BTreeMap<String, u64>> = vec![BTreeMap::new(); executions.len()];
     let mut totals: BTreeMap<String, (u64, u64)> = BTreeMap::new();
     let mut unnamed = BTreeSet::new();
+    let mut untimed = BTreeSet::new();
     for line in csv.lines() {
         let row: Vec<&str> = line.split(',').collect();
         let number = |i: usize| -> Result<u64> {
@@ -251,16 +259,30 @@ fn sum_reports(
             "{input}: {reports} emulators reported its timed calls, {emulators} those of the \
              first input"
         );
-        for (kind, calls) in calls_of {
+        // the kinds timed and the kinds counted
+        let counted_kinds = op_counts.iter().filter(|(kind, calls)| {
+            **calls > 0
+                && !NOT_TIMED.contains(&kind.as_str())
+                && (kind.starts_with("fcall_")
+                    || COUNT_OF_CALL.iter().any(|(_, count)| count == kind))
+        });
+        let kinds: BTreeSet<&String> =
+            calls_of.keys().chain(counted_kinds.map(|(kind, _)| kind)).collect();
+        for kind in kinds {
+            let calls = calls_of.get(kind).copied().unwrap_or(0);
             let counted = op_counts.get(kind).copied().unwrap_or(0);
+            if calls == 0 && counted > 0 {
+                untimed.insert(kind.clone());
+                continue;
+            }
             anyhow::ensure!(
-                *calls == reports * counted,
+                calls == reports * counted,
                 "{input}: {reports} emulators timed {calls} calls of {kind} in all, and the \
                  execution counted {counted}"
             );
         }
     }
-    Ok((totals, unnamed))
+    Ok((totals, unnamed, untimed))
 }
 
 #[cfg(test)]
@@ -288,7 +310,7 @@ mod tests {
             execution("a", &[("keccakf", 10), ("fcall_secp256k1_fp_sqrt", 3), ("steps", 77)]),
             execution("b", &[("keccakf", 4)]),
         ];
-        let (totals, unnamed) = sum_reports(CSV, &executions).unwrap();
+        let (totals, unnamed, _) = sum_reports(CSV, &executions).unwrap();
         assert_eq!(totals["keccakf"], (28, 3200));
         assert_eq!(totals["fcall_secp256k1_fp_sqrt"], (6, 1600));
         assert_eq!(totals.len(), 2, "neither the sums nor the kinds without a count");
@@ -298,7 +320,7 @@ mod tests {
     #[test]
     fn both_poseidons_go_to_their_one_count() {
         let csv = "0,call,poseidon1,2,300,5\n0,call,poseidon2,3,200,5\n0,run,RUN,1,9,7\n";
-        let (totals, unnamed) = sum_reports(csv, &[execution("a", &[("poseidon", 5)])]).unwrap();
+        let (totals, unnamed, _) = sum_reports(csv, &[execution("a", &[("poseidon", 5)])]).unwrap();
         assert_eq!(totals["poseidon"], (5, 500));
         assert!(unnamed.is_empty());
     }
@@ -315,6 +337,19 @@ mod tests {
         let b = execution("b", &[("keccakf", 4)]);
         let one_report_less = CSV.rsplitn(3, '\n').last().unwrap();
         assert!(sum_reports(one_report_less, &[a.clone(), b.clone()]).is_err());
+        // calls the execution counted and no emulator timed are named, the wait for the input
+        // apart
+        let untimed = execution(
+            "b",
+            &[
+                ("keccakf", 4),
+                ("sha256f", 1),
+                ("fcall_secp256k1_fn_inv", 1),
+                ("fcall_input_ready", 2),
+            ],
+        );
+        let (_, _, untimed) = sum_reports(CSV, &[a.clone(), untimed]).unwrap();
+        assert_eq!(untimed.into_iter().collect::<Vec<_>>(), ["fcall_secp256k1_fn_inv", "sha256f"]);
         // an input no emulator reported
         assert!(sum_reports(CSV, &[a, b, execution("c", &[])]).is_err());
     }

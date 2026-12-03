@@ -131,6 +131,14 @@ fn rows(
     Ok(out)
 }
 
+/// Whether every point is on one line: then the second coordinate is a constant plus a multiple
+/// of the first, and a regression with both and a constant cannot tell them apart.
+fn on_one_line(points: &[(f64, f64)]) -> bool {
+    let Some(&(x0, y0)) = points.first() else { return true };
+    let Some(&(x1, y1)) = points.iter().find(|p| **p != (x0, y0)) else { return true };
+    points.iter().all(|&(x, y)| (x1 - x0) * (y - y0) == (y1 - y0) * (x - x0))
+}
+
 /// Least squares where the columns from `free` on (the costs) are pulled towards `start`
 /// (penalty `lam n / (1000 scale^2) (t - start)^2`) and must come out >= 0: a column that comes
 /// out negative is dropped and the fit repeated. Returns one coefficient per column.
@@ -434,8 +442,8 @@ fn fit_rows(corpora: &[Vec<Row>], start: &Coeffs, options: Options) -> Result<Fi
     let scale2: Vec<f64> = start2.iter().map(|t| t.max(1e-3)).collect();
     let (lacks, fit_pi) = condition(&|r| !(r.owns("Keccakf") && r.owns("Main")));
     let pi = start.constants.lacks_keccakf_or_main_s;
-    // r is a column when some row has a recursive1 proof of several instances; otherwise it
-    // keeps its starting value, which is taken off the durations
+    // r is a column when the rows tell the batches of the AIR from 1 and from its instances;
+    // otherwise it keeps its starting value, which is taken off the durations
     let batches = |r: &Row, air: &str| r.recursive1_batches.get(air).copied().unwrap_or(0) as f64;
     let mut batched: Vec<&str> =
         all.iter().flat_map(|r| r.recursive1_batches.keys().map(String::as_str)).collect();
@@ -443,7 +451,11 @@ fn fit_rows(corpora: &[Vec<Row>], start: &Coeffs, options: Options) -> Result<Fi
     batched.dedup();
     let (fitted_batched, kept_batched): (Vec<&str>, Vec<&str>) =
         batched.into_iter().partition(|a| {
-            all.iter().any(|r| r.recursive1_batches.get(*a) != r.instances_per_air.get(*a))
+            let points: Vec<(f64, f64)> = all
+                .iter()
+                .map(|r| (r.instances_per_air.get(*a).copied().unwrap_or(0) as f64, batches(r, a)))
+                .collect();
+            !on_one_line(&points)
         });
     let kept_batches_s = |r: &Row| -> Result<f64> {
         let mut sum = 0.0;
@@ -721,14 +733,20 @@ pub fn fit(corpora: &[Measurements], start: &Coeffs, options: Options) -> Result
 
     // the same jobs through a coordinator: coordinator - own prover, phase by phase
     let mut overhead: [Vec<f64>; 3] = Default::default();
-    for job in corpora.iter().flat_map(|c| &c.coordinator_jobs) {
-        let own = one_worker
-            .iter()
-            .find(|m| m.input == job.input && m.proof_type == Some(job.proof_type));
-        if let Some((own, phase3)) = own.and_then(|m| Some((m, m.phase3_duration_s?))) {
-            overhead[0].push(job.phase1_duration_s - own.phase1_duration_s);
-            overhead[1].push(job.phase2_duration_s - own.phase2_duration_s);
-            overhead[2].push(job.phase3_duration_s - phase3);
+    // of the same measurements: two of them may name an input alike
+    for corpus in corpora {
+        for job in &corpus.coordinator_jobs {
+            let own = corpus.worker_measurements.iter().find(|m| {
+                m.workers == 1
+                    && !m.mem_cpu_fallback
+                    && m.input == job.input
+                    && m.proof_type == Some(job.proof_type)
+            });
+            if let Some((own, phase3)) = own.and_then(|m| Some((m, m.phase3_duration_s?))) {
+                overhead[0].push(job.phase1_duration_s - own.phase1_duration_s);
+                overhead[1].push(job.phase2_duration_s - own.phase2_duration_s);
+                overhead[2].push(job.phase3_duration_s - phase3);
+            }
         }
     }
     if !overhead[0].is_empty() {
@@ -944,6 +962,15 @@ mod tests {
     }
 
     #[test]
+    fn batches_on_one_line_with_the_instances_are_not_told_apart() {
+        // every worker owns two instances in one batch; or none and two
+        assert!(on_one_line(&[(2.0, 1.0), (2.0, 1.0)]));
+        assert!(on_one_line(&[(0.0, 0.0), (2.0, 1.0), (2.0, 1.0)]));
+        // batches of three: 1, 1, 2 proofs of 2, 3, 4 instances
+        assert!(!on_one_line(&[(2.0, 1.0), (3.0, 1.0), (4.0, 2.0)]));
+    }
+
+    #[test]
     fn costs_follow_the_pull_and_never_come_out_negative() {
         // y = 1 + slope x: a constant and one cost, of starting value 5
         let x: Vec<Vec<f64>> = (0..10).map(|i| vec![1.0, i as f64]).collect();
@@ -1154,6 +1181,14 @@ mod tests {
         assert_eq!(ec.call_ns.len(), kept_ec.call_ns.len() + 1);
         assert_eq!(ec.call_scale, kept_ec.call_scale);
         assert_eq!(ec.operation_ns["mem_ops_words"], kept_ec.operation_ns["mem_ops_words"]);
+
+        // other measurements that name their inputs alike: a job is compared with the prover
+        // of its own measurements
+        let mut other = measured.clone();
+        other.coordinator_jobs.clear();
+        other.worker_measurements.iter_mut().for_each(|m| m.phase1_duration_s += 0.5);
+        let both = fit(&[other, measured.clone()], &start, Options::default()).unwrap();
+        assert_eq!(both.coordinator_overhead_s, f.coordinator_overhead_s);
 
         // where it was measured
         assert_eq!(
