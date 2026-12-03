@@ -44,8 +44,8 @@ pub fn get_rom_path<F: PrimeField64>(
     let rom_key = rom_cache_key(&digest, hash_mode);
     let output_path = get_output_path(output_dir)?;
 
-    let elf_bin_path = get_rom_bin_file_path(&output_path, elf_hash, &rom_key, hash_mode, pctx.gpu);
-    let elf_verkey_bin_path = get_rom_verkey_file_path(&output_path, elf_hash, &rom_key, hash_mode);
+    let elf_bin_path = get_rom_bin_file_path(&output_path, elf_hash, &rom_key, pctx.gpu);
+    let elf_verkey_bin_path = get_rom_verkey_file_path(&output_path, elf_hash, &rom_key);
 
     if !elf_bin_path.exists() || !elf_verkey_bin_path.exists() {
         return Err(anyhow::anyhow!(
@@ -78,10 +78,8 @@ pub fn rom_merkle_setup<F: PrimeField64>(
     let (digest, trace) = rom_digest_and_trace::<F>(elf)?;
     let rom_key = rom_cache_key(&digest, hash_mode);
 
-    let elf_bin_path =
-        get_rom_bin_file_path(&output_path, &elf_hash, &rom_key, hash_mode, pctx.gpu);
-    let elf_verkey_bin_path =
-        get_rom_verkey_file_path(&output_path, &elf_hash, &rom_key, hash_mode);
+    let elf_bin_path = get_rom_bin_file_path(&output_path, &elf_hash, &rom_key, pctx.gpu);
+    let elf_verkey_bin_path = get_rom_verkey_file_path(&output_path, &elf_hash, &rom_key);
 
     // A cached ROM that no longer matches the current layout (one written before the packed
     // custom-commit format, say) is a cache MISS, not an error: fall through and rebuild it.
@@ -136,7 +134,7 @@ pub fn read_cached_verkey(
     hash_mode: HashMode,
 ) -> Result<Option<ProgramVK>> {
     let output_path = get_output_path(output_dir)?;
-    let path = get_rom_verkey_file_path(&output_path, elf_hash, rom_key, hash_mode);
+    let path = get_rom_verkey_file_path(&output_path, elf_hash, rom_key);
 
     if !path.exists() {
         return Ok(None);
@@ -225,7 +223,7 @@ mod tests {
         let err = missing_verkey_error("abc", &keys, &out).to_string();
         assert!(err.contains("has not been performed") && err.contains("newkey"), "{err}");
 
-        let stale = get_rom_verkey_file_path(&dir, "abc", "oldkey", HashMode::Poseidon2);
+        let stale = get_rom_verkey_file_path(&dir, "abc", "oldkey");
         std::fs::write(&stale, [0u8; 32]).unwrap();
         let err = missing_verkey_error("abc", &keys, &out).to_string();
         assert!(err.contains("oldkey") && err.contains("other keys"), "{err}");

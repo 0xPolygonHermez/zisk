@@ -147,32 +147,21 @@ pub fn mem_config_tag() -> String {
     format!("_in{}m_ram{}m", MAX_INPUT_SIZE >> 20, RAM_SIZE >> 20)
 }
 
-/// File stem of a program's ROM artifacts: `{elf_hash}_{mode}_{rom_key}`. The ELF hash
-/// leads so `clean-cache --elf` finds them; the mode is there for whoever reads the name.
-fn rom_file_stem(elf_hash: &str, rom_key: &str, hash_mode: HashMode) -> String {
-    format!("{elf_hash}_{}_{rom_key}", hash_mode.file_tag())
-}
-
-/// Cache path of the ROM custom-commit binary (`_gpu` for the GPU layout).
+/// Cache path of the ROM custom-commit binary: `{elf_hash}_{rom_key}[_gpu].bin`. The ELF hash
+/// leads so `clean-cache --elf` finds it; `_gpu` is the GPU layout of the same commit.
 pub fn get_rom_bin_file_path(
     cache_dir: &Path,
     elf_hash: &str,
     rom_key: &str,
-    hash_mode: HashMode,
     gpu: bool,
 ) -> PathBuf {
     let gpu_suffix = if gpu { "_gpu" } else { "" };
-    cache_dir.join(format!("{}{gpu_suffix}.bin", rom_file_stem(elf_hash, rom_key, hash_mode)))
+    cache_dir.join(format!("{elf_hash}_{rom_key}{gpu_suffix}.bin"))
 }
 
 /// Cache path of the verkey file, shared by the CPU and GPU layouts.
-pub fn get_rom_verkey_file_path(
-    cache_dir: &Path,
-    elf_hash: &str,
-    rom_key: &str,
-    hash_mode: HashMode,
-) -> PathBuf {
-    cache_dir.join(format!("{}.verkey.bin", rom_file_stem(elf_hash, rom_key, hash_mode)))
+pub fn get_rom_verkey_file_path(cache_dir: &Path, elf_hash: &str, rom_key: &str) -> PathBuf {
+    cache_dir.join(format!("{elf_hash}_{rom_key}.verkey.bin"))
 }
 
 /// Create `path` (and any missing parents) if it does not already exist.

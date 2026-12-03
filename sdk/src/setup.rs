@@ -95,18 +95,16 @@ impl<'a, C: Client> SetupRequest<'a, C> {
                 handle.set_pre_process(move |status: &TerminalStatus| {
                     if let TerminalStatus::Completed(DomainJobKindResponse::Setup {
                         vk,
-                        hash_mode,
                         rom_key,
+                        ..
                     }) = status
                     {
-                        // The hash mode and ROM key come from the worker's setup, not
-                        // the client: name the verkey artifact with them.
-                        let hash_mode = hash_mode.parse::<HashMode>().map_err(SdkError::backend)?;
+                        // The ROM key comes from the worker's setup, not the client:
+                        // name the verkey artifact with it.
                         check_rom_key(rom_key).map_err(SdkError::backend)?;
                         let output_path =
                             get_output_path(&output_dir).map_err(SdkError::backend)?;
-                        let path =
-                            get_rom_verkey_file_path(&output_path, &hash_id, rom_key, hash_mode);
+                        let path = get_rom_verkey_file_path(&output_path, &hash_id, rom_key);
                         std::fs::write(&path, vk)?;
                     }
                     Ok(())
