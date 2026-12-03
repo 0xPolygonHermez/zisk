@@ -37,6 +37,9 @@ const char * gen_method_acronym(GenMethod method)
         case Fast: return "FT";
         case MinimalTrace: return "MT";
         case RomHistogram: return "RH";
+#ifdef TRACE_TARGET_OC
+        case OpCounts: return "OC";
+#endif
         case MemOp: return "MO";
         default: return "?";
     }
@@ -227,7 +230,11 @@ void process_request(const uint64_t * request, uint64_t * response, bool * bRese
 #ifdef DEBUG
             if (verbose) asm_printf("FAST received\n");
 #endif
+#ifdef TRACE_TARGET_OC
+            if (gen_method == OpCounts) // Served as fast
+#else
             if (gen_method == Fast)
+#endif
             {
                 set_max_steps(request[1]);
                 set_chunk_size(request[2]);

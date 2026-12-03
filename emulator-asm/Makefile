@@ -24,6 +24,15 @@ else ifeq ($(TRACE_TARGET),MO)
 else ifeq ($(TRACE_TARGET),RH)
     CFLAGS += -DTRACE_TARGET_RH
     ASMFLAGS += --defsym TRACE_TARGET=2
+else ifeq ($(TRACE_TARGET),OC)
+    # Op counts: no trace, and the counters only this target links. The DMA routines write their
+    # records in the light form, whatever MOPS_LIGHT the caller gives: the counters take no other
+    override MOPS_LIGHT = 1
+    CFLAGS += -DTRACE_TARGET_OC
+    ASMFLAGS += --defsym TRACE_TARGET=3
+    OP_COUNTS_SRC = src/op_counts.c
+    OP_COUNTS_HPP = src/op_counts.hpp
+    OP_COUNTS_DMA_OBJ = build/dma/direct_dma_op_counts.o
 endif
 # Memory reserved for the input and the RAM (zisk-core features input_2gb and ram_2gb, see
 # constants.hpp): 1GB and 512MB by default, the whole 2GB windows with INPUT_2GB=1 / RAM_2GB=1
@@ -47,6 +56,7 @@ DMA_OBJS = build/dma/fast_dma_encode.o \
 		   build/dma/direct_inputcpy_mops.o build/dma/direct_inputcpy_mtrace.o \
 		   build/dma/direct_memcmp_mops.o build/dma/direct_memcmp_mtrace.o \
 		   build/dma/direct_memset_mops.o build/dma/direct_memset_mtrace.o \
+		   $(OP_COUNTS_DMA_OBJ) \
 		   build/dma/fast_memcmp.o \
 		   build/dma/fast_memcpy64.o \
 		   build/dma/fast_memcpy.o \
@@ -131,9 +141,9 @@ build/zisk.ld: Makefile
 	    > build/zisk.ld
 
 # Compile the final executable
-$(OUT_PATH): build/zisk.ld build/emu.o src/main.c src/constants.hpp src/globals.c src/globals.hpp src/configuration.c src/configuration.hpp src/trace_logs.c src/trace_logs.hpp src/server.c src/server.hpp src/client.c src/client.hpp src/c_provided.c src/c_provided.hpp src/asm_provided.hpp src/trace.c src/trace.hpp src/log.c src/log.hpp src/emu.c src/emu.hpp build/dma.o build/arith_eq.o build/evm.o build/dot_f8.o build/dot_bf16.o
+$(OUT_PATH): build/zisk.ld build/emu.o src/main.c src/constants.hpp src/globals.c src/globals.hpp src/configuration.c src/configuration.hpp src/trace_logs.c src/trace_logs.hpp src/server.c src/server.hpp src/client.c src/client.hpp src/c_provided.c src/c_provided.hpp src/asm_provided.hpp src/trace.c src/trace.hpp src/log.c src/log.hpp src/emu.c src/emu.hpp $(OP_COUNTS_SRC) $(OP_COUNTS_HPP) build/dma.o build/arith_eq.o build/evm.o build/dot_f8.o build/dot_bf16.o
 	mkdir -p $(OUT_DIR)
-	gcc $(CFLAGS)  -Wl,-T,build/zisk.ld src/main.c src/globals.c src/configuration.c src/trace_logs.c src/server.c src/client.c src/c_provided.c src/trace.c src/log.c src/emu.c -L../target/zisk-libs -L../target/release -L../target/debug -L../../bin -lc build/emu.o -lc build/dma.o build/arith_eq.o build/evm.o build/dot_f8.o build/dot_bf16.o -lziskc -lziskclib -lgmp -lstdc++ -lgmpxx -o $@
+	gcc $(CFLAGS)  -Wl,-T,build/zisk.ld src/main.c src/globals.c src/configuration.c src/trace_logs.c src/server.c src/client.c src/c_provided.c src/trace.c src/log.c src/emu.c $(OP_COUNTS_SRC) -L../target/zisk-libs -L../target/release -L../target/debug -L../../bin -lc build/emu.o -lc build/dma.o build/arith_eq.o build/evm.o build/dot_f8.o build/dot_bf16.o -lziskc -lziskclib -lgmp -lstdc++ -lgmpxx -o $@
 
 clean:
 	rm -rf build

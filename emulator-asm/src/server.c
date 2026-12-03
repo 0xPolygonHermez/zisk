@@ -989,6 +989,9 @@ void server_setup (void)
         asm_printf("sem_open(%s) succeeded in %lu us\n", sem_input_avail_name, duration);
     }
     
+#ifdef TRACE_TARGET_OC
+    op_counts_setup(); // No trace, tables of counters
+#endif
 }
 
 void server_reset_fast (void)
@@ -1027,7 +1030,11 @@ void server_reset_slow (void)
         gettimeofday(&start_time, NULL);
 #endif
         // Reset RAM data
+#ifdef TRACE_TARGET_OC
+        op_counts_reset_ram(); // Its pages dropped, not rewritten
+#else
         memset((void *)RAM_ADDR, 0, RAM_SIZE);
+#endif
         write_rw_init_data();
 
         // Reset ROM data only if we are sharing the ROM memory with other assembly processes, i.e.
@@ -1051,6 +1058,7 @@ void server_reset_slow (void)
 void server_reset_trace (void)
 {
     // Reset trace header and trace_used_size for next emulation
+#ifndef TRACE_TARGET_OC // (which has no trace, hence no header)
     if ( (gen_method != Fast) && (gen_method != RomHistogram) )
     {
         // Reset trace: init output header data
@@ -1062,6 +1070,7 @@ void server_reset_trace (void)
         // Reset trace used size
         trace_used_size = 0;
     }
+#endif
 
     // Reset flags
     if (wait_flag)
@@ -1084,6 +1093,10 @@ void server_run (void)
     {
         memset((void *)trace_address, 0, trace_size);
     }
+
+#ifdef TRACE_TARGET_OC
+    op_counts_reset();
+#endif
 
     // Start this emulation with no Keccak-f permutation registered as unique
     keccakf_dedup_reset();
@@ -1356,6 +1369,9 @@ void server_run (void)
     {
         save_rom_histogram_to_file();
     }
+#ifdef TRACE_TARGET_OC
+    op_counts_save();
+#endif
 }
 
 // Dumps the whole ROM histogram output region (control header, instruction multiplicity and FROPS
