@@ -17,6 +17,10 @@ path = "src/main.rs"
 name = "zisk-estimate-measure"
 path = "src/measure.rs"
 
+[[bin]]
+name = "zisk-estimate-fit"
+path = "src/fit_main.rs"
+
 [dependencies]
 zisk-cluster-common = { workspace = true }
 zisk-coordinator-api = { workspace = true }

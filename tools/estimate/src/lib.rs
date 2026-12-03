@@ -2,7 +2,7 @@
 //! W workers, from one execution of the block (its instance plan and the operations it executed,
 //! counted by kind). `coeffs` is the coefficient file (the per-AIR table and the constants of the
 //! model), `partition` the placement of the block's instances on the workers, `estimate` the
-//! model; `files` and `measurement` are what the
+//! model; `fit` finds the coefficients from measurements; `files` and `measurement` are what the
 //! binaries read and write. `asm_op_counts` executes a block on the op-counts assembly emulator,
 //! which gives that plan and those counts; nothing else here executes anything.
 
@@ -14,5 +14,6 @@ pub mod asm_op_counts;
 pub mod coeffs;
 pub mod estimate;
 pub mod files;
+pub mod fit;
 pub mod measurement;
 pub mod partition;
