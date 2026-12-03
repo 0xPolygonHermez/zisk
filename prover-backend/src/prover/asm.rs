@@ -16,7 +16,7 @@ use proofman_common::{
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
 use proofman_verifier::VadcopFinalProof;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -732,6 +732,18 @@ impl ProverEngine for AsmProver {
 
     fn aggregation_arity(&self) -> usize {
         self.core_prover.backend.aggregation_arity()
+    }
+
+    fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        self.core_prover.backend.distribution_weights()
+    }
+
+    fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        self.core_prover.backend.recursive1_batch_sizes()
+    }
+
+    fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        self.core_prover.backend.std_instances()
     }
 
     fn mpi_broadcast(&self, data: &mut Vec<u8>) -> Result<()> {

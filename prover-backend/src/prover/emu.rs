@@ -12,7 +12,7 @@ use proofman::{
 };
 use proofman_common::{initialize_logger, ProofOptions, ProofmanOptions, RankInfo, RowInfo};
 use proofman_verifier::VadcopFinalProof;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use zisk_asm_runner::HintsShmem;
@@ -312,6 +312,18 @@ impl ProverEngine for EmuProver {
 
     fn aggregation_arity(&self) -> usize {
         self.core_prover.backend.aggregation_arity()
+    }
+
+    fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        self.core_prover.backend.distribution_weights()
+    }
+
+    fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        self.core_prover.backend.recursive1_batch_sizes()
+    }
+
+    fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        self.core_prover.backend.std_instances()
     }
 
     fn mpi_broadcast(&self, data: &mut Vec<u8>) -> Result<()> {
