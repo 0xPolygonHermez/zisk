@@ -101,7 +101,9 @@ pub(crate) const TRACE_DELTA_SIZE: usize = 0x080000000; // 2GB
 pub(crate) const TRACE_MAX_SIZE: usize = 0x1000000000; // 64GB
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const SEM_CHUNK_DONE_WAIT_DURATION: std::time::Duration = std::time::Duration::from_secs(10);
+// TEMPORARY (release 1.5.0-alpha test 5.3): 10 s -> 120 s, to check that large streamed inputs
+// only fail because the ASM service waits for a whole input frame without posting chunks.
+const SEM_CHUNK_DONE_WAIT_DURATION: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// How long a runner waits for a chunk before it looks whether the service has answered
 /// the request; see [`wait_for_chunk`].
