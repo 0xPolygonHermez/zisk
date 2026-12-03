@@ -537,6 +537,11 @@ impl AsmRunnerMO {
 
                     signal_runner_failure();
 
+                    // A guest left waiting for data that does not come: why is the error.
+                    if matches!(stop, crate::ChunkStop::NoData(..)) {
+                        break Err(anyhow::anyhow!("MO chunk stream stopped: {stop}"));
+                    }
+
                     // A stream that never reached its last chunk must not plan the block, even
                     // if the header, which a run that never started leaves as the previous
                     // run's, says the run went fine.

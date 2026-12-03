@@ -198,6 +198,11 @@ impl AsmRunnerMT {
 
                     signal_runner_failure();
 
+                    // A guest left waiting for data that does not come: why is the error.
+                    if matches!(stop, crate::ChunkStop::NoData(..)) {
+                        break Err(anyhow::anyhow!("MT chunk stream stopped: {stop}"));
+                    }
+
                     // The loop only ends cleanly on the chunk flagged `end`, so
                     // reaching here means the chunk stream was truncated: never
                     // report success. The header's code is preferred when it says
