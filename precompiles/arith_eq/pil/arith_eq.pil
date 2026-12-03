@@ -3,6 +3,7 @@ require "std_range_check.pil"
 require "operations.pil"
 require "opids.pil"
 require "arith_eq_lt_table.pil"
+require "arith_eq_carry_range.pil"
 
 // Equation-group flags: powers of 2 so `equations` is a bitmask (OR/sum of the enabled groups).
 const int EQ_ARITH256     = 1;
@@ -112,9 +113,9 @@ airtemplate ArithEq (const int N = 2**18, const int equations = EQ_ALL_256) {
     const int Q_HSC_BITS = 22; // Number of bits for high safe chunk of q
     const int Q_HSC_MAX = 2**Q_HSC_BITS-1;
 
-    const int CARRY_BITS = 22;
-    const int CARRY_MIN = -(2**CARRY_BITS - 1);
-    const int CARRY_MAX = 2**CARRY_BITS;
+    // Shared by the arith-eq machines, see arith_eq_carry_range.pil.
+    const int CARRY_MIN = ARITH_EQ_CARRY_MIN;
+    const int CARRY_MAX = ARITH_EQ_CARRY_MAX;
 
     // Counts derived from the enabled equation groups.
     const int EQS = use_arith256 + use_arith256_mod + 4*use_secp256k1 + 4*use_bn254_ec +

@@ -33,29 +33,30 @@ impl TwistedEdwardsData {
     #[cfg(any(test, feature = "test_data"))]
     pub fn check_ranges(&self) {
         const MAX_16_BITS: i64 = 0xFFFF;
-        const MAX_OVERLOAD_LAST_CHUNK: i64 = 0xF_FFFF;
-        const MIN_CARRY: i64 = -(0x3F_FFFF);
-        const MAX_CARRY: i64 = 0x40_0000;
+        const MIN_CARRY: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MIN;
+        const MAX_CARRY: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MAX;
         for i in 0..16 {
-            let max_range = if i == 15 { MAX_OVERLOAD_LAST_CHUNK } else { MAX_16_BITS };
+            // Only the last chunk of a quotient (the high safe chunk) is wider than 16 bits.
+            let max_q =
+                if i == 15 { zisk_precomp_arith_eq::ARITH_EQ_Q_HSC_MAX } else { MAX_16_BITS };
             assert!(self.x1[i] >= 0 && self.x1[i] <= MAX_16_BITS, "x1[{i}]:{}", self.x1[i]);
             assert!(self.y1[i] >= 0 && self.y1[i] <= MAX_16_BITS, "y1[{i}]:{}", self.y1[i]);
             assert!(self.x2[i] >= 0 && self.x2[i] <= MAX_16_BITS, "x2[{i}]:{}", self.x2[i]);
             assert!(self.y2[i] >= 0 && self.y2[i] <= MAX_16_BITS, "y2[{i}]:{}", self.y2[i]);
             assert!(self.x3[i] >= 0 && self.x3[i] <= MAX_16_BITS, "x3[{i}]:{}", self.x3[i]);
             assert!(self.y3[i] >= 0 && self.y3[i] <= MAX_16_BITS, "y3[{i}]:{}", self.y3[i]);
-            assert!(self.a[i] >= 0 && self.a[i] <= max_range, "a[{i}]:{}", self.a[i]);
-            assert!(self.b[i] >= 0 && self.b[i] <= max_range, "b[{i}]:{}", self.b[i]);
-            assert!(self.n[i] >= 0 && self.n[i] <= max_range, "n[{i}]:{}", self.n[i]);
-            assert!(self.t[i] >= 0 && self.t[i] <= max_range, "t[{i}]:{}", self.t[i]);
-            assert!(self.dt[i] >= 0 && self.dt[i] <= max_range, "dt[{i}]:{}", self.dt[i]);
-            assert!(self.qa[i] >= 0 && self.qa[i] <= max_range, "qa[{i}]:{}", self.qa[i]);
-            assert!(self.qb[i] >= 0 && self.qb[i] <= max_range, "qb[{i}]:{}", self.qb[i]);
-            assert!(self.qn[i] >= 0 && self.qn[i] <= max_range, "qn[{i}]:{}", self.qn[i]);
-            assert!(self.qt[i] >= 0 && self.qt[i] <= max_range, "qt[{i}]:{}", self.qt[i]);
-            assert!(self.qdt[i] >= 0 && self.qdt[i] <= max_range, "qdt[{i}]:{}", self.qdt[i]);
-            assert!(self.qx[i] >= 0 && self.qx[i] <= max_range, "qx[{i}]:{}", self.qx[i]);
-            assert!(self.qy[i] >= 0 && self.qy[i] <= max_range, "qy[{i}]:{}", self.qy[i]);
+            assert!(self.a[i] >= 0 && self.a[i] <= MAX_16_BITS, "a[{i}]:{}", self.a[i]);
+            assert!(self.b[i] >= 0 && self.b[i] <= MAX_16_BITS, "b[{i}]:{}", self.b[i]);
+            assert!(self.n[i] >= 0 && self.n[i] <= MAX_16_BITS, "n[{i}]:{}", self.n[i]);
+            assert!(self.t[i] >= 0 && self.t[i] <= MAX_16_BITS, "t[{i}]:{}", self.t[i]);
+            assert!(self.dt[i] >= 0 && self.dt[i] <= MAX_16_BITS, "dt[{i}]:{}", self.dt[i]);
+            assert!(self.qa[i] >= 0 && self.qa[i] <= max_q, "qa[{i}]:{}", self.qa[i]);
+            assert!(self.qb[i] >= 0 && self.qb[i] <= max_q, "qb[{i}]:{}", self.qb[i]);
+            assert!(self.qn[i] >= 0 && self.qn[i] <= max_q, "qn[{i}]:{}", self.qn[i]);
+            assert!(self.qt[i] >= 0 && self.qt[i] <= max_q, "qt[{i}]:{}", self.qt[i]);
+            assert!(self.qdt[i] >= 0 && self.qdt[i] <= max_q, "qdt[{i}]:{}", self.qdt[i]);
+            assert!(self.qx[i] >= 0 && self.qx[i] <= max_q, "qx[{i}]:{}", self.qx[i]);
+            assert!(self.qy[i] >= 0 && self.qy[i] <= max_q, "qy[{i}]:{}", self.qy[i]);
         }
         #[allow(clippy::needless_range_loop)]
         for i in 0..31 {

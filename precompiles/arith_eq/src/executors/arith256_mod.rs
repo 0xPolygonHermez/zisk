@@ -76,7 +76,7 @@ impl Arith256Mod {
         }
         data
     }
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify(a: &[u64; 4], b: &[u64; 4], c: &[u64; 4], module: &[u64; 4], d: &[u64; 4]) {
         let data = Self::execute(a, b, c, module);

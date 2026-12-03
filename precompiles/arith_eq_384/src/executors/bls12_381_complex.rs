@@ -8,7 +8,7 @@ use zisk_precomp_helpers::{bigint2_to_12_u64, bigint_from_field, bigint_to_24_ch
 use super::ArithEq384Data;
 use crate::{equations, ARITH_EQ_384_CHUNKS_DOUBLE, ARITH_EQ_384_U64S_DOUBLE};
 
-#[cfg(feature = "test_data")]
+#[cfg(any(test, feature = "test_data"))]
 use crate::ARITH_EQ_384_U64S;
 
 const COLS: u8 = ARITH_EQ_384_CHUNKS_DOUBLE as u8;
@@ -218,7 +218,7 @@ impl Bls12_381Complex {
         data
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify(
         op: OpType,
@@ -227,7 +227,7 @@ impl Bls12_381Complex {
         f: &[u64; ARITH_EQ_384_U64S_DOUBLE],
     ) {
         let data = Self::execute(op.clone(), f1, f2);
-        // data.check_ranges();
+        data.check_ranges();
         let op = match op {
             OpType::Add => "Bls12_381ComplexAdd",
             OpType::Sub => "Bls12_381ComplexSub",
@@ -255,7 +255,7 @@ impl Bls12_381Complex {
         }
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add(
         f1: &[u64; ARITH_EQ_384_U64S_DOUBLE],
@@ -265,7 +265,7 @@ impl Bls12_381Complex {
         Self::verify(OpType::Add, f1, f2, f);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_sub(
         f1: &[u64; ARITH_EQ_384_U64S_DOUBLE],
@@ -275,7 +275,7 @@ impl Bls12_381Complex {
         Self::verify(OpType::Sub, f1, f2, f);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_mul(
         f1: &[u64; ARITH_EQ_384_U64S_DOUBLE],

@@ -77,7 +77,7 @@ impl Arith256 {
         }
         data
     }
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify(a: &[u64; 4], b: &[u64; 4], c: &[u64; 4], dl: &[u64; 4], dh: &[u64; 4]) {
         let data = Self::execute(a, b, c);

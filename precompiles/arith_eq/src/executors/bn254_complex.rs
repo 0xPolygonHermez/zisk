@@ -191,11 +191,11 @@ impl Bn254Complex {
         data
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify(op: OpType, f1: &[u64; 8], f2: &[u64; 8], f: &[u64; 8]) {
         let data = Self::execute(op.clone(), f1, f2);
-        // data.check_ranges();
+        data.check_ranges();
         let op = match op {
             OpType::Add => "Bn254ComplexAdd",
             OpType::Sub => "Bn254ComplexSub",
@@ -216,19 +216,19 @@ impl Bn254Complex {
         }
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add(f1: &[u64; 8], f2: &[u64; 8], f: &[u64; 8]) {
         Self::verify(OpType::Add, f1, f2, f);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_sub(f1: &[u64; 8], f2: &[u64; 8], f: &[u64; 8]) {
         Self::verify(OpType::Sub, f1, f2, f);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_mul(f1: &[u64; 8], f2: &[u64; 8], f: &[u64; 8]) {
         Self::verify(OpType::Mul, f1, f2, f);
