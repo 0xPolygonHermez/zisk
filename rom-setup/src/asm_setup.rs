@@ -1,11 +1,9 @@
 use anyhow::Context;
 use anyhow::Result;
 use std::{
-    collections::HashMap,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
-    time::SystemTime,
 };
 use zisk_common::ZiskPaths;
 use zisk_core::{
@@ -244,58 +242,16 @@ pub fn asm_impl_id() -> Result<String> {
     Ok(new_id)
 }
 
-/// How many sets of ASM binaries are kept per ELF and hints mode, the newest included. Old
-/// ones are only left by an emulator change, ~150 MB each; one more than the current lets a
-/// switch between two branches reuse both.
-const ASM_SETS_KEPT: usize = 2;
-
-/// The files of one set of ASM binaries, by the suffix after its base name.
-const ASM_SET_SUFFIXES: [&str; 8] =
-    ["-mt.bin", "-rh.bin", "-moh.bin", "-mol.bin", "-mt.asm", "-rh.asm", "-moh.asm", "-mol.asm"];
-
-/// Remove the oldest sets of `elf_hash`'s ASM binaries in `dir` (same memory layout and hints
-/// mode, another id), keeping [`ASM_SETS_KEPT`] counting `current`.
-fn remove_old_asm_sets(dir: &Path, elf_hash: &str, hints: bool, current: &str) -> Result<()> {
-    let prefix = format!("{elf_hash}{}", crate::mem_config_tag());
-    let mut sets: HashMap<String, (SystemTime, Vec<PathBuf>)> = HashMap::new();
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
-        let Some(base) = ASM_SET_SUFFIXES.iter().find_map(|s| name.strip_suffix(s)) else {
-            continue;
-        };
-        if !base.starts_with(&prefix) || base.ends_with("-hints") != hints || base == current {
-            continue;
-        }
-        let modified = entry.metadata()?.modified()?;
-        let set = sets.entry(base.to_string()).or_insert((modified, Vec::new()));
-        set.0 = set.0.max(modified);
-        set.1.push(path);
-    }
-    let mut sets: Vec<_> = sets.into_values().collect();
-    sets.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-    for path in sets.into_iter().skip(ASM_SETS_KEPT - 1).flat_map(|(_, files)| files) {
-        std::fs::remove_file(&path)?;
-        tracing::info!("Removed old ASM binary {}", path.display());
-    }
-    Ok(())
-}
-
-/// Base filename of a program's ASM binaries: `{elf_hash}{mem_tag}_{impl_id}[-hints]`, so a
-/// change to the emulator is a cache miss. The `-mt`/`-rh`/`-mo` suffixes are added where the
-/// files are generated and resolved.
-fn asm_file_base(hash: &str, hints: bool) -> Result<String> {
-    Ok(asm_file_base_with_id(hash, hints, &asm_impl_id()?))
-}
-
-fn asm_file_base_with_id(hash: &str, hints: bool, id: &str) -> String {
-    let tag = crate::mem_config_tag();
-    if hints {
-        format!("{hash}{tag}_{id}-hints")
-    } else {
-        format!("{hash}{tag}_{id}")
-    }
+/// Base filename of a program's ASM binaries: `{elf_hash}_{key}`, where the key hashes
+/// everything else they are generated from (memory layout, hints mode and [`asm_impl_id`]), so
+/// a change to any of them is a cache miss. The `-mt`/`-rh`/`-moh`/`-mol` suffixes are added
+/// where the files are generated and resolved.
+fn asm_file_base(elf_hash: &str, hints: bool) -> Result<String> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(crate::mem_config_tag().as_bytes());
+    hasher.update(&[hints as u8]);
+    hasher.update(asm_impl_id()?.as_bytes());
+    Ok(format!("{elf_hash}_{}", &hasher.finalize().to_hex()[..16]))
 }
 
 /// Get the paths to all assembly binary files for a given ELF and output path
@@ -436,46 +392,5 @@ pub fn generate_assembly(
         }
     }
 
-    if let Err(e) = remove_old_asm_sets(output_path, &elf_hash, hints, &base) {
-        tracing::warn!("Failed to remove old ASM binaries: {e}");
-    }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn old_asm_sets_are_removed_keeping_the_newest() {
-        let dir = std::env::temp_dir().join(format!("zisk-asm-sets-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let write = |base: &str, age: u64| {
-            for suffix in ASM_SET_SUFFIXES {
-                let f = std::fs::File::create(dir.join(format!("{base}{suffix}"))).unwrap();
-                let t = SystemTime::now() - std::time::Duration::from_secs(age);
-                f.set_modified(t).unwrap();
-            }
-        };
-        let exists = |base: &str| dir.join(format!("{base}-mt.bin")).exists();
-        let (current, newer, older) = (
-            asm_file_base_with_id("e", false, "c"),
-            asm_file_base_with_id("e", false, "n"),
-            asm_file_base_with_id("e", false, "o"),
-        );
-        let (hints, other_elf) =
-            (asm_file_base_with_id("e", true, "o"), asm_file_base_with_id("f", false, "o"));
-        write(&current, 0);
-        write(&newer, 10);
-        write(&older, 20);
-        write(&hints, 30);
-        write(&other_elf, 30);
-
-        remove_old_asm_sets(&dir, "e", false, &current).unwrap();
-        assert!(exists(&current) && exists(&newer) && !exists(&older));
-        assert!(!dir.join(format!("{older}-mol.asm")).exists());
-        assert!(exists(&hints) && exists(&other_elf), "other hints mode or ELF untouched");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 }
