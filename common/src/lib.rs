@@ -80,6 +80,12 @@ pub fn mem_rows_on_device() -> bool {
 pub static MEM_PLAN_CPU_FALLBACK: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// When both assembly emulators of the last execution were done (the minimal trace and the
+/// memory operations), microseconds after the executor started on the block; 0 with the Rust
+/// emulator. What follows in the execution is planning. Written by the executor when an
+/// execution succeeds: one that fails leaves the value of the execution before.
+pub static EMULATORS_DONE_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Whether the memory witness of the last block was built on the CPU although the device memory
 /// witness is in use ([`device_mem_witness_active`]): the planner had no rows for the block, or a
 /// memory instance could not be prepared or filled on the device. Written as

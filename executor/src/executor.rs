@@ -637,6 +637,17 @@ impl<F: PrimeField64> ZiskExecutor<F> {
 
         stats_end!(self.state.stats, &_exec_scope);
 
+        // The minimal-trace emulator ended with COMPUTE_MINIMAL_TRACE; the memory-ops runner
+        // says when its own did.
+        let emulators_done = if is_asm_emulator {
+            let mt_end = start_partial + execution_duration;
+            let both = zisk_asm_runner::mo_emulation_end().map_or(mt_end, |mo| mo.max(mt_end));
+            both.saturating_duration_since(start_total).as_micros() as u64
+        } else {
+            0
+        };
+        zisk_common::EMULATORS_DONE_US.store(emulators_done, Ordering::Release);
+
         let zisk_execution_time = ZiskExecutorTime {
             execution_duration: execution_duration.as_millis() as u64,
             count_and_plan_duration: count_and_plan_duration.as_millis() as u64,

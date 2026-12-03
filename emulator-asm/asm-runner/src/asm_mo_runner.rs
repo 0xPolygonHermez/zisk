@@ -4,6 +4,8 @@ use zisk_common::{stats_begin, stats_end, stats_mark, ExecutorStatsHandle, Plan}
 
 use std::ffi::c_void;
 use std::sync::atomic::{fence, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
 use tracing::{error, warn};
 
 use crate::MAX_TRACE_CHUNK_INFO;
@@ -20,6 +22,14 @@ use proofman_util::{timer_start_info, timer_stop_and_log_info};
 #[cfg(gpu)]
 use zisk_sm_mem_planner::GpuCountAndPlan;
 use zisk_sm_mem_planner::MemPlanner;
+
+static MO_EMULATION_END: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// When the memory-ops emulator last ended its stream, in the last run of the memory-ops runner
+/// that got to plan: what was left then is the planning. `None` until one has.
+pub fn mo_emulation_end() -> Option<Instant> {
+    *MO_EMULATION_END.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 use anyhow::{Context, Result};
 
@@ -570,6 +580,10 @@ impl AsmRunnerMO {
         if !gpu_planner {
             mem_planner.set_completed();
         }
+
+        // The stream is whole: from here on, planning.
+        *MO_EMULATION_END.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Some(Instant::now());
 
         // With the CPU witness, the streaming commits pause while the device plans: the plan is
         // what the witness waits for. With the device witness the commits run through.
