@@ -95,7 +95,7 @@ impl Arith384Mod {
         data
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify(
         a: &[u64; ARITH_EQ_384_U64S],
