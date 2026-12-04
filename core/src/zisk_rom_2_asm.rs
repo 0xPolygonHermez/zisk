@@ -103,6 +103,12 @@ const FCALL_RESULT: u64 = FCALL_RESULT_SIZE + 1;
 const FCALL_RESULT_GOT: u64 = FCALL_RESULT + FCALL_RESULT_LENGTH;
 const FCALL_LENGTH: u64 = FCALL_RESULT_GOT + 1;
 
+// Kinds of fcall bounds violation reported to _fcall_bounds_error (emulator-asm/src/emu.c)
+const FCALL_ERROR_PARAMS_OVERFLOW: u64 = 1;
+const FCALL_ERROR_HINT_RESULT_SIZE: u64 = 2;
+const FCALL_ERROR_RESULT_SIZE: u64 = 3;
+const FCALL_ERROR_GET_PAST_RESULT: u64 = 4;
+
 const XMM_MAPPED_REGS: [u64; 16] = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 //const XMM_MAPPED_REGS: [u64; 0] = []; // Used for debugging
 
@@ -833,6 +839,7 @@ impl ZiskRom2Asm {
         *code += ".extern opcode_blake2s\n";
         *code += ".extern chunk_done\n";
         *code += ".extern print_fcall_ctx\n";
+        *code += ".extern fcall_bounds_error\n";
         *code += ".extern print_pc\n";
         *code += ".extern realloc_trace\n";
         if ctx.precompile_results() {
@@ -6253,6 +6260,19 @@ impl ZiskRom2Asm {
                 assert!(ctx.a.constant_value <= 32);
                 *code += &ctx.full_line_comment("FcallParam".to_string());
 
+                // The guest chooses how many params it pushes: bound params_size + words by the
+                // params capacity before writing any, as opc_fcall_param does
+                let words = ctx.a.constant_value;
+                let overflow_label = format!("pc_{:x}_fcall_param_overflow", ctx.pc);
+                Self::fcall_bounds_error(
+                    ctx,
+                    unusual_code,
+                    &overflow_label,
+                    FCALL_ERROR_PARAMS_OVERFLOW,
+                    REG_AUX,
+                    &words.to_string(),
+                );
+
                 if ctx.a.constant_value == 1 {
                     // Store param in params
                     *code += &format!(
@@ -6263,6 +6283,13 @@ impl ZiskRom2Asm {
                         FCALL_PARAMS_SIZE,
                         ctx.comment_str("aux = params size")
                     );
+                    *code += &format!(
+                        "\tcmp {}, {} {}\n",
+                        REG_AUX,
+                        FCALL_PARAMS_LENGTH - words,
+                        ctx.comment_str("aux ?= params capacity - words")
+                    );
+                    *code += &format!("\tja {overflow_label}\n");
                     *code += &format!(
                         "\tmov qword {}[{} + {}*8 + {}*8], {} {}\n",
                         ctx.ptr,
@@ -6289,6 +6316,13 @@ impl ZiskRom2Asm {
                         FCALL_PARAMS_SIZE,
                         ctx.comment_str("aux = params size")
                     );
+                    *code += &format!(
+                        "\tcmp {}, {} {}\n",
+                        REG_AUX,
+                        FCALL_PARAMS_LENGTH - words,
+                        ctx.comment_str("aux ?= params capacity - words")
+                    );
+                    *code += &format!("\tja {overflow_label}\n");
                     for i in 0..ctx.a.constant_value {
                         *code += &format!(
                             "\tmov {}, qword {}[{} + {}*8] {}\n",
@@ -6373,6 +6407,25 @@ impl ZiskRom2Asm {
                         FCALL_RESULT_SIZE,
                         ctx.comment_str("aux = ctx.result_size")
                     );
+
+                    // FcallGet reads result[result_got] for result_got < result_size, so
+                    // result_size must not exceed the result capacity
+                    let overflow_label = format!("pc_{:x}_fcall_result_size_overflow", ctx.pc);
+                    *code += &format!(
+                        "\tcmp {}, {} {}\n",
+                        REG_AUX,
+                        FCALL_RESULT_LENGTH,
+                        ctx.comment_str("aux ?= result capacity")
+                    );
+                    *code += &format!("\tja {overflow_label}\n");
+                    Self::fcall_bounds_error(
+                        ctx,
+                        unusual_code,
+                        &overflow_label,
+                        FCALL_ERROR_RESULT_SIZE,
+                        REG_AUX,
+                        &FCALL_RESULT_LENGTH.to_string(),
+                    );
                     *code += &format!("\tcmp {REG_AUX}, 0\n");
                     *code += &format!("\tjz pc_{:x}_fcall_result_zero\n", ctx.pc);
 
@@ -6435,6 +6488,42 @@ impl ZiskRom2Asm {
                     FCALL_RESULT_GOT,
                     ctx.comment_str("aux = ctx.result_got")
                 );
+
+                // The guest chooses how many results it gets: as opc_fcall_get does, read only
+                // below result_size, return 0 at result_size, and stop past it or when there is
+                // no result at all
+                let result_size =
+                    format!("qword {}[{} + {}*8]", ctx.ptr, ctx.fcall_ctx, FCALL_RESULT_SIZE);
+                let past_label = format!("pc_{:x}_fcall_get_past_result", ctx.pc);
+                let done_label = format!("pc_{:x}_fcall_get_done", ctx.pc);
+                let error_label = format!("pc_{:x}_fcall_get_error", ctx.pc);
+                *code += &format!(
+                    "\tcmp {}, {} {}\n",
+                    REG_AUX,
+                    result_size,
+                    ctx.comment_str("aux ?= ctx.result_size")
+                );
+                *code += &format!("\tjae {past_label}\n");
+                *unusual_code += &format!("{past_label}:\n");
+                *unusual_code +=
+                    &format!("\tjne {error_label} {}\n", ctx.comment_str("got > size"));
+                *unusual_code += &format!("\tcmp {result_size}, 0\n");
+                *unusual_code += &format!("\tje {error_label} {}\n", ctx.comment_str("no result"));
+                *unusual_code += &format!(
+                    "\tmov {}, 0 {}\n",
+                    ctx.mem_free_input,
+                    ctx.comment_str("free_input = 0")
+                );
+                *unusual_code += &format!("\tjmp {done_label}\n");
+                Self::fcall_bounds_error(
+                    ctx,
+                    unusual_code,
+                    &error_label,
+                    FCALL_ERROR_GET_PAST_RESULT,
+                    REG_AUX,
+                    &result_size,
+                );
+
                 *code += &format!(
                     "\tmov {}, qword {}[{} + {}*8 + {}*8] {}\n",
                     REG_VALUE,
@@ -6450,6 +6539,7 @@ impl ZiskRom2Asm {
                     REG_VALUE,
                     ctx.comment_str("free_input = value")
                 );
+                *code += &format!("{done_label}:\n");
                 *code += &format!(
                     "\tinc qword {}[{} + {}*8] {}\n",
                     ctx.ptr,
@@ -8988,6 +9078,25 @@ impl ZiskRom2Asm {
             REG_ADDRESS,
             ctx.comment_str("b = precompile_results[0]")
         );
+
+        // The result size comes from the hints stream: bound it by the result capacity before
+        // copying that many words into the fcall context
+        let overflow_label = format!("pc_{:x}_fcall_hint_result_size_overflow", ctx.pc);
+        *code += &format!(
+            "\tcmp {}, {} {}\n",
+            REG_B,
+            FCALL_RESULT_LENGTH,
+            ctx.comment_str("b ?= result capacity")
+        );
+        *code += &format!("\tja {overflow_label}\n");
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &overflow_label,
+            FCALL_ERROR_HINT_RESULT_SIZE,
+            REG_B,
+            &FCALL_RESULT_LENGTH.to_string(),
+        );
         *code += &format!(
             "\tmov [{} + {}*8], {} {}\n",
             reg_address,
@@ -9066,6 +9175,27 @@ impl ZiskRom2Asm {
             REG_FLAG,
             ctx.comment_str("precompile_read += fcall_result_size")
         );
+    }
+
+    /// Emits into `unusual_code` the target `label` of a failed fcall bounds check: a call to
+    /// `_fcall_bounds_error(kind, value, limit)` (emulator-asm/src/emu.c), which reports the
+    /// violation and exits, as the Rust emulator panics on the same conditions. It never
+    /// returns, so the registers are not saved, and the stack is only aligned for the call.
+    /// `value` and `limit` are operands other than rsi, rdx and rdi.
+    fn fcall_bounds_error(
+        ctx: &mut ZiskAsmContext,
+        unusual_code: &mut String,
+        label: &str,
+        kind: u64,
+        value: &str,
+        limit: &str,
+    ) {
+        *unusual_code += &format!("{label}:\n");
+        *unusual_code += &format!("\tmov rsi, {value} {}\n", ctx.comment_str("rsi = value"));
+        *unusual_code += &format!("\tmov rdx, {limit} {}\n", ctx.comment_str("rdx = limit"));
+        *unusual_code += &format!("\tmov rdi, {kind} {}\n", ctx.comment_str("rdi = kind"));
+        *unusual_code += "\tand rsp, -16\n";
+        *unusual_code += "\tcall _fcall_bounds_error\n";
     }
 
     fn wait_for_prec_avail(ctx: &mut ZiskAsmContext, code: &mut String, unusual_code: &mut String) {

@@ -25,7 +25,7 @@ const EXP: u64 = 2;
 /// parameter pushes become plain copies (same r14 result): with no fcall to
 /// consume them they would stay queued and corrupt the next real fcall.
 fn modexp_with_table_hints(src: &str) -> String {
-    assert_eq!(src.matches("fcall").count(), 4, "bigint/modexp.zisk fcalls changed");
+    assert_eq!(src.matches("\tfcall").count(), 4, "bigint/modexp.zisk fcalls changed");
     let s = replace_exact(
         src,
         "\tfcall(FCALL_BIN_DECOMP, 0) -> r14\n\tcopyb(0, [FREE_INPUT]) -> r6\n",

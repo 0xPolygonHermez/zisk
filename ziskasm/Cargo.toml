@@ -42,3 +42,5 @@ ziskemu = { path = "../emulator" }
 # Safe as a workspace dep: zisk-common is published BEFORE zisk-asm and does not
 # depend on it, so no cycle.
 zisk-common = { workspace = true }
+# Expected results of the modexp limit tests.
+num-bigint = { workspace = true }
