@@ -1023,6 +1023,13 @@ int Uint256InvMod (
     array2scalar(_a, a);
     array2scalar(_a + 4, modulus);
 
+    // Modulo 0 there is no inverse.
+    if (modulus == 0)
+    {
+        for (int i = 0; i < 13; i++) _r[i] = 0;
+        return 0;
+    }
+
     mpz_class inv;
     int exists = mpz_invert(inv.get_mpz_t(), a.get_mpz_t(), modulus.get_mpz_t());
 
