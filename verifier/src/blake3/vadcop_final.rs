@@ -1,6827 +1,1151 @@
-use alloc::string::ToString;
 use alloc::vec;
-use proofman_fields::{Blake3Transcript, Blake3_8, CubicExtensionField, Field, Goldilocks};
+use proofman_fields::{Blake3Transcript, Blake3_8, Goldilocks};
 use proofman_verifier::VadcopFinalProof;
-use proofman_verifier::{stark_verify, Boundary, FriEvalGroup, FriEvalRef, VerifierInfo};
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_0(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>], _publics: &[Goldilocks]) {
-    tmp_3[0] = evals[678] - _publics[0];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[679] - _publics[1];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[680] - _publics[2];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[681] - _publics[3];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[682] - _publics[4];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[683] - _publics[5];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[684] - _publics[6];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[685] - _publics[7];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[686] - _publics[8];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] - _publics[9];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[688] - _publics[10];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[689] - _publics[11];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] - _publics[12];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[691] - _publics[13];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[692] - _publics[14];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[693] - _publics[15];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[694] - _publics[16];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[695] - _publics[17];
-    tmp_3[0] = evals[670] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] - _publics[18];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[679] - _publics[19];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[680] - _publics[20];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[681] - _publics[21];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[682] - _publics[22];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[683] - _publics[23];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[684] - _publics[24];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[685] - _publics[25];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_1(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>], _publics: &[Goldilocks]) {
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[686] - _publics[26];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] - _publics[27];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[688] - _publics[28];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[689] - _publics[29];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] - _publics[30];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[691] - _publics[31];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[692] - _publics[32];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[693] - _publics[33];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[694] - _publics[34];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[695] - _publics[35];
-    tmp_3[0] = evals[574] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] - _publics[36];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[679] - _publics[37];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[680] - _publics[38];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[681] - _publics[39];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[682] - _publics[40];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[683] - _publics[41];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[684] - _publics[42];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[685] - _publics[43];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[686] - _publics[44];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] - _publics[45];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[688] - _publics[46];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[689] - _publics[47];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] - _publics[48];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[691] - _publics[49];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[692] - _publics[50];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_2(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>], _publics: &[Goldilocks]) {
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[693] - _publics[51];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[694] - _publics[52];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[695] - _publics[53];
-    tmp_3[0] = evals[533] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] - _publics[54];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[679] - _publics[55];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[680] - _publics[56];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[681] - _publics[57];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[682] - _publics[58];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[683] - _publics[59];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[684] - _publics[60];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[685] - _publics[61];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[686] - _publics[62];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] - _publics[63];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[688] - _publics[64];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[689] - _publics[65];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] - _publics[66];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[691] - _publics[67];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[692] - _publics[68];
-    tmp_3[0] = evals[472] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] * evals[679];
-    tmp_3[0] = evals[653] * tmp_3[0];
-    tmp_3[1] = evals[654] * evals[678];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[655] * evals[679];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[656] * evals[680];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[681] * evals[682];
-    tmp_3[0] = evals[653] * tmp_3[0];
-    tmp_3[64] = evals[654] * evals[681];
-    tmp_3[0] = tmp_3[0] + tmp_3[64];
-    tmp_3[2] = evals[655] * evals[682];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[656] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[684] * evals[685];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_3(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[653] * tmp_3[0];
-    tmp_3[1] = evals[654] * evals[684];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[65] = evals[655] * evals[685];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[1] = evals[656] * evals[686];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] * evals[688];
-    tmp_3[0] = evals[653] * tmp_3[0];
-    tmp_3[2] = evals[654] * evals[687];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[655] * evals[688];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[66] = evals[656] * evals[689];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[70] = evals[690] * evals[691];
-    tmp_3[0] = evals[653] * tmp_3[70];
-    tmp_3[1] = evals[654] * evals[690];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[655] * evals[691];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[656] * evals[692];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[68] = evals[693] * evals[694];
-    tmp_3[0] = evals[653] * tmp_3[68];
-    tmp_3[2] = evals[654] * evals[693];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[655] * evals[694];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[656] * evals[695];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = tmp_3[0] + evals[657];
-    tmp_3[0] = evals[669] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[3] = challenges[2] * tmp_3[0];
-    tmp_3[14] = evals[660] + evals[661];
-    tmp_3[79] = tmp_3[14] + evals[662];
-    tmp_3[0] = evals[765] * Goldilocks::new(256);
-    tmp_3[0] = evals[764] + tmp_3[0];
-    tmp_3[1] = evals[766] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[767] * Goldilocks::new(16777216);
-    tmp_3[4] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = evals[709] * Goldilocks::new(65536);
-    tmp_3[16] = evals[708] + tmp_3[0];
-    tmp_3[2] = tmp_3[4] - tmp_3[16];
-    tmp_3[0] = evals[717] * Goldilocks::new(256);
-    tmp_3[0] = evals[716] + tmp_3[0];
-    tmp_3[1] = evals[718] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[719] * Goldilocks::new(16777216);
-    tmp_3[15] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = tmp_3[2] - tmp_3[15];
-    tmp_3[2] = evals[749] * Goldilocks::new(65536);
-    tmp_3[76] = evals[748] + tmp_3[2];
-    tmp_3[2] = tmp_3[0] - tmp_3[76];
-    tmp_3[0] = tmp_3[2] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[2] * tmp_3[0];
-    tmp_3[2] = tmp_3[2] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[0] * tmp_3[2];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[797] * Goldilocks::new(256);
-    tmp_3[0] = evals[796] + tmp_3[0];
-    tmp_3[3] = evals[798] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[799] * Goldilocks::new(16777216);
-    tmp_3[5] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = evals[658] * Goldilocks::new(1779033703);
-    tmp_3[3] = evals[573] * Goldilocks::new(3144134277);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[532] * Goldilocks::new(1013904242);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[471] * Goldilocks::new(2773480762);
-    tmp_3[19] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = evals[430] + evals[243];
-    tmp_3[0] = tmp_3[0] + evals[171];
-    tmp_3[0] = tmp_3[0] + evals[99];
-    tmp_3[0] = tmp_3[0] + evals[67];
-    tmp_3[0] = tmp_3[0] + evals[43];
-    tmp_3[26] = tmp_3[0] + evals[11];
-    tmp_3[0] = evals[372] + evals[234];
-    tmp_3[0] = tmp_3[0] + evals[162];
-    tmp_3[0] = tmp_3[0] + evals[92];
-    tmp_3[0] = tmp_3[0] + evals[66];
-    tmp_3[0] = tmp_3[0] + evals[34];
-    tmp_3[10] = tmp_3[0] + evals[2];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_4(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[7] = tmp_3[26] + tmp_3[10];
-    tmp_3[0] = evals[279] + evals[207];
-    tmp_3[0] = tmp_3[0] + evals[135];
-    tmp_3[0] = tmp_3[0] + evals[79];
-    tmp_3[0] = tmp_3[0] + evals[55];
-    tmp_3[24] = tmp_3[0] + evals[31];
-    tmp_3[0] = evals[270] + evals[198];
-    tmp_3[0] = tmp_3[0] + evals[126];
-    tmp_3[0] = tmp_3[0] + evals[78];
-    tmp_3[0] = tmp_3[0] + evals[54];
-    tmp_3[9] = tmp_3[0] + evals[14];
-    tmp_3[12] = tmp_3[24] + tmp_3[9];
-    tmp_3[18] = tmp_3[7] + tmp_3[12];
-    tmp_3[0] = evals[558] * Goldilocks::new(256);
-    tmp_3[0] = evals[557] + tmp_3[0];
-    tmp_3[3] = evals[559] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[560] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[18] * tmp_3[0];
-    tmp_3[2] = tmp_3[19] + tmp_3[0];
-    tmp_3[0] = evals[338] + evals[225];
-    tmp_3[0] = tmp_3[0] + evals[153];
-    tmp_3[0] = tmp_3[0] + evals[87];
-    tmp_3[0] = tmp_3[0] + evals[57];
-    tmp_3[0] = tmp_3[0] + evals[33];
-    tmp_3[8] = tmp_3[0] + evals[1];
-    tmp_3[0] = evals[288] + evals[216];
-    tmp_3[0] = tmp_3[0] + evals[144];
-    tmp_3[0] = tmp_3[0] + evals[84];
-    tmp_3[0] = tmp_3[0] + evals[56];
-    tmp_3[0] = tmp_3[0] + evals[32];
-    tmp_3[23] = tmp_3[0] + evals[0];
-    tmp_3[11] = tmp_3[8] + tmp_3[23];
-    tmp_3[0] = evals[261] + evals[189];
-    tmp_3[0] = tmp_3[0] + evals[117];
-    tmp_3[0] = tmp_3[0] + evals[77];
-    tmp_3[0] = tmp_3[0] + evals[45];
-    tmp_3[13] = tmp_3[0] + evals[13];
-    tmp_3[0] = evals[252] + evals[180];
-    tmp_3[0] = tmp_3[0] + evals[108];
-    tmp_3[0] = tmp_3[0] + evals[76];
-    tmp_3[0] = tmp_3[0] + evals[44];
-    tmp_3[29] = tmp_3[0] + evals[12];
-    tmp_3[6] = tmp_3[13] + tmp_3[29];
-    tmp_3[20] = tmp_3[11] + tmp_3[6];
-    tmp_3[0] = evals[357] * Goldilocks::new(256);
-    tmp_3[0] = evals[356] + tmp_3[0];
-    tmp_3[3] = evals[358] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[359] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[20] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[3] = tmp_3[5] - tmp_3[0];
-    tmp_3[0] = evals[781] * Goldilocks::new(256);
-    tmp_3[0] = evals[780] + tmp_3[0];
-    tmp_3[2] = evals[782] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[783] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[3] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[3];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[3] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[845] * Goldilocks::new(256);
-    tmp_3[0] = evals[844] + tmp_3[0];
-    tmp_3[1] = evals[846] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[847] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = tmp_3[0] - tmp_3[4];
-    tmp_3[72] = evals[815] + evals[816];
-    tmp_3[73] = evals[817] + evals[818];
-    tmp_3[0] = tmp_3[73] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[72] + tmp_3[0];
-    tmp_3[74] = evals[812] + evals[819];
-    tmp_3[4] = tmp_3[74] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[75] = evals[813] + evals[814];
-    tmp_3[4] = tmp_3[75] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[1] = tmp_3[1] - tmp_3[0];
-    tmp_3[0] = evals[757] * Goldilocks::new(65536);
-    tmp_3[77] = evals[756] + tmp_3[0];
-    tmp_3[0] = tmp_3[1] - tmp_3[77];
-    tmp_3[1] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[1] = tmp_3[0] * tmp_3[1];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[1] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[877] * Goldilocks::new(256);
-    tmp_3[0] = evals[876] + tmp_3[0];
-    tmp_3[3] = evals[878] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[879] * Goldilocks::new(16777216);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_5(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = tmp_3[0] - tmp_3[5];
-    tmp_3[0] = evals[861] * Goldilocks::new(256);
-    tmp_3[0] = evals[860] + tmp_3[0];
-    tmp_3[5] = evals[862] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[863] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[3] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[3];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[908].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[908] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[7] + tmp_3[11];
-    tmp_3[6] = tmp_3[12] + tmp_3[6];
-    tmp_3[21] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = evals[456] * Goldilocks::new(256);
-    tmp_3[0] = evals[455] + tmp_3[0];
-    tmp_3[6] = evals[457] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[458] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[16] - tmp_3[0];
-    tmp_3[0] = tmp_3[21] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[1] = challenges[2] * tmp_3[0];
-    tmp_3[22] = tmp_3[7] + tmp_3[8];
-    tmp_3[7] = evals[514] * Goldilocks::new(256);
-    tmp_3[7] = evals[513] + tmp_3[7];
-    tmp_3[8] = evals[515] * Goldilocks::new(65536);
-    tmp_3[7] = tmp_3[7] + tmp_3[8];
-    tmp_3[8] = evals[512] * Goldilocks::new(16777216);
-    tmp_3[7] = tmp_3[7] + tmp_3[8];
-    tmp_3[7] = tmp_3[7] * Goldilocks::new(2);
-    tmp_3[8] = evals[528] * Goldilocks::new(4294967296);
-    tmp_3[7] = tmp_3[7] - tmp_3[8];
-    tmp_3[7] = tmp_3[7] + evals[528];
-    tmp_3[7] = tmp_3[15] - tmp_3[7];
-    tmp_3[0] = tmp_3[22] * tmp_3[7];
-    tmp_3[7] = evals[320] * Goldilocks::new(256);
-    tmp_3[7] = evals[319] + tmp_3[7];
-    tmp_3[8] = evals[321] * Goldilocks::new(65536);
-    tmp_3[7] = tmp_3[7] + tmp_3[8];
-    tmp_3[8] = evals[318] * Goldilocks::new(16777216);
-    tmp_3[7] = tmp_3[7] + tmp_3[8];
-    tmp_3[7] = tmp_3[7] * Goldilocks::new(2);
-    tmp_3[8] = evals[334] * Goldilocks::new(4294967296);
-    tmp_3[7] = tmp_3[7] - tmp_3[8];
-    tmp_3[7] = tmp_3[7] + evals[334];
-    tmp_3[7] = tmp_3[15] - tmp_3[7];
-    tmp_3[7] = tmp_3[23] * tmp_3[7];
-    tmp_3[8] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = evals[615] * Goldilocks::new(256);
-    tmp_3[0] = evals[614] + tmp_3[0];
-    tmp_3[7] = evals[616] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[7] = evals[613] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[7] = evals[629] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[7];
-    tmp_3[0] = tmp_3[0] + evals[629];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[0] = tmp_3[24] * tmp_3[0];
-    tmp_3[8] = tmp_3[8] + tmp_3[0];
-    tmp_3[9] = tmp_3[9] + tmp_3[13];
-    tmp_3[25] = tmp_3[9] + tmp_3[29];
-    tmp_3[9] = evals[412] * Goldilocks::new(256);
-    tmp_3[9] = evals[411] + tmp_3[9];
-    tmp_3[0] = evals[413] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[9] = evals[410] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[9] = evals[426] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[9];
-    tmp_3[0] = tmp_3[0] + evals[426];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[0] = tmp_3[25] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[1] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[733] * Goldilocks::new(256);
-    tmp_3[0] = evals[732] + tmp_3[0];
-    tmp_3[1] = evals[734] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[1] = evals[735] * Goldilocks::new(16777216);
-    tmp_3[9] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = evals[598] * Goldilocks::new(256);
-    tmp_3[0] = evals[597] + tmp_3[0];
-    tmp_3[1] = evals[599] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_6(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[1] = evals[600] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[26] * tmp_3[0];
-    tmp_3[27] = tmp_3[10] + tmp_3[11];
-    tmp_3[10] = evals[395] * Goldilocks::new(256);
-    tmp_3[10] = evals[394] + tmp_3[10];
-    tmp_3[11] = evals[396] * Goldilocks::new(65536);
-    tmp_3[10] = tmp_3[10] + tmp_3[11];
-    tmp_3[11] = evals[397] * Goldilocks::new(16777216);
-    tmp_3[10] = tmp_3[10] + tmp_3[11];
-    tmp_3[10] = tmp_3[9] - tmp_3[10];
-    tmp_3[10] = tmp_3[27] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[28] = tmp_3[12] + tmp_3[13];
-    tmp_3[12] = evals[497] * Goldilocks::new(256);
-    tmp_3[12] = evals[496] + tmp_3[12];
-    tmp_3[13] = evals[498] * Goldilocks::new(65536);
-    tmp_3[12] = tmp_3[12] + tmp_3[13];
-    tmp_3[13] = evals[499] * Goldilocks::new(16777216);
-    tmp_3[12] = tmp_3[12] + tmp_3[13];
-    tmp_3[12] = tmp_3[9] - tmp_3[12];
-    tmp_3[12] = tmp_3[28] * tmp_3[12];
-    tmp_3[13] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = evals[303] * Goldilocks::new(256);
-    tmp_3[0] = evals[302] + tmp_3[0];
-    tmp_3[12] = evals[304] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[305] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[29] * tmp_3[0];
-    tmp_3[0] = tmp_3[13] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[45] = evals[660] * evals[658];
-    tmp_3[0] = evals[662] * evals[658];
-    tmp_3[30] = tmp_3[45] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] - Goldilocks::new(1779033703);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(1359893119);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[46] = evals[660] * evals[573];
-    tmp_3[0] = evals[662] * evals[573];
-    tmp_3[31] = tmp_3[46] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] - Goldilocks::new(3144134277);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(2600822924);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[47] = evals[660] * evals[532];
-    tmp_3[0] = evals[662] * evals[532];
-    tmp_3[32] = tmp_3[47] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] - Goldilocks::new(1013904242);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(528734635);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[660] * evals[471];
-    tmp_3[0] = evals[662] * evals[471];
-    tmp_3[33] = tmp_3[48] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] - Goldilocks::new(2773480762);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(1541459225);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] + evals[573];
-    tmp_3[0] = tmp_3[0] + evals[532];
-    tmp_3[0] = tmp_3[0] + evals[471];
-    tmp_3[0] = tmp_3[0] + evals[430];
-    tmp_3[0] = tmp_3[0] + evals[372];
-    tmp_3[0] = tmp_3[0] + evals[338];
-    tmp_3[78] = tmp_3[0] + evals[288];
-    tmp_3[34] = tmp_3[14] * tmp_3[78];
-    tmp_3[14] = tmp_3[77] - Goldilocks::new(4294967295);
-    tmp_3[14] = tmp_3[14] * evals[696];
-    tmp_3[14] = tmp_3[14] - Goldilocks::new(1);
-    tmp_3[14] = tmp_3[76] * tmp_3[14];
-    tmp_3[14] = tmp_3[34] * tmp_3[14];
-    tmp_3[8] = tmp_3[8] + tmp_3[14];
-    tmp_3[13] = challenges[2] * tmp_3[8];
-    tmp_3[35] = evals[686].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[8] = tmp_3[35] * evals[678];
-    tmp_3[14] = evals[686] * evals[682];
-    tmp_3[8] = tmp_3[8] + tmp_3[14];
-    tmp_3[0] = tmp_3[45] * tmp_3[8];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_7(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[36] = evals[583].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[8] = tmp_3[36] * evals[576];
-    tmp_3[14] = evals[583] * evals[580];
-    tmp_3[8] = tmp_3[8] + tmp_3[14];
-    tmp_3[8] = tmp_3[46] * tmp_3[8];
-    tmp_3[14] = tmp_3[0] + tmp_3[8];
-    tmp_3[38] = evals[542].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[38] * evals[536];
-    tmp_3[8] = evals[542] * evals[540];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[8] = tmp_3[14] + tmp_3[0];
-    tmp_3[40] = evals[481].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[40] * evals[476];
-    tmp_3[14] = evals[481] * evals[480];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[14] = tmp_3[8] + tmp_3[0];
-    tmp_3[37] = evals[660] * evals[430];
-    tmp_3[42] = evals[439].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[42] * evals[435];
-    tmp_3[8] = evals[439] * evals[431];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[37] * tmp_3[0];
-    tmp_3[8] = tmp_3[14] + tmp_3[0];
-    tmp_3[39] = evals[660] * evals[372];
-    tmp_3[17] = evals[379].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[17] * evals[376];
-    tmp_3[14] = evals[379] * evals[373];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[39] * tmp_3[0];
-    tmp_3[14] = tmp_3[8] + tmp_3[0];
-    tmp_3[41] = evals[660] * evals[338];
-    tmp_3[2] = evals[343].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[2] * evals[341];
-    tmp_3[8] = evals[343] * evals[339];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[41] * tmp_3[0];
-    tmp_3[8] = tmp_3[14] + tmp_3[0];
-    tmp_3[43] = evals[660] * evals[288];
-    tmp_3[0] = evals[291].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[0] * evals[290];
-    tmp_3[14] = evals[291] * evals[289];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[43] * tmp_3[0];
-    tmp_3[8] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[46];
-    tmp_3[0] = tmp_3[0] + tmp_3[47];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[37];
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = tmp_3[0] + tmp_3[41];
-    tmp_3[44] = tmp_3[0] + tmp_3[43];
-    tmp_3[0] = tmp_3[77] * Goldilocks::new(4294967296);
-    tmp_3[10] = tmp_3[76] + tmp_3[0];
-    tmp_3[0] = tmp_3[44] * tmp_3[10];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[0] = tmp_3[13] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[71] = evals[686] * tmp_3[35];
-    tmp_3[13] = tmp_3[45] * tmp_3[71];
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[13] = tmp_3[45] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[13] = tmp_3[46] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[13] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(64);
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[0] = tmp_3[13] + tmp_3[0];
-    tmp_3[13] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(11);
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[0] = tmp_3[13] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[12] = evals[660] * evals[11];
-    tmp_3[0] = evals[101] * Goldilocks::new(256);
-    tmp_3[0] = evals[100] + tmp_3[0];
-    tmp_3[13] = evals[136] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[13] = evals[137] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[11] = evals[678] - tmp_3[0];
-    tmp_3[0] = evals[110] * Goldilocks::new(256);
-    tmp_3[0] = evals[109] + tmp_3[0];
-    tmp_3[13] = evals[145] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[13];
-    tmp_3[13] = evals[146] * Goldilocks::new(16777216);
-    tmp_3[1] = tmp_3[0] + tmp_3[13];
-    tmp_3[0] = tmp_3[1] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[11] - tmp_3[0];
-    tmp_3[0] = tmp_3[12] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[119] * Goldilocks::new(256);
-    tmp_3[0] = evals[118] + tmp_3[0];
-    tmp_3[8] = evals[154] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_8(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[8] = evals[155] * Goldilocks::new(16777216);
-    tmp_3[7] = tmp_3[0] + tmp_3[8];
-    tmp_3[13] = evals[679] - tmp_3[7];
-    tmp_3[0] = evals[128] * Goldilocks::new(256);
-    tmp_3[0] = evals[127] + tmp_3[0];
-    tmp_3[8] = evals[163] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[164] * Goldilocks::new(16777216);
-    tmp_3[6] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[6] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[13] - tmp_3[0];
-    tmp_3[0] = tmp_3[12] * tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[200] * Goldilocks::new(256);
-    tmp_3[0] = evals[199] + tmp_3[0];
-    tmp_3[14] = evals[235] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[236] * Goldilocks::new(16777216);
-    tmp_3[3] = tmp_3[0] + tmp_3[14];
-    tmp_3[13] = evals[680] - tmp_3[3];
-    tmp_3[0] = evals[173] * Goldilocks::new(256);
-    tmp_3[0] = evals[172] + tmp_3[0];
-    tmp_3[14] = evals[208] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[209] * Goldilocks::new(16777216);
-    tmp_3[5] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[5] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[13] - tmp_3[0];
-    tmp_3[0] = tmp_3[12] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[182] * Goldilocks::new(256);
-    tmp_3[0] = evals[181] + tmp_3[0];
-    tmp_3[8] = evals[217] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[218] * Goldilocks::new(16777216);
-    tmp_3[4] = tmp_3[0] + tmp_3[8];
-    tmp_3[13] = evals[681] - tmp_3[4];
-    tmp_3[0] = evals[191] * Goldilocks::new(256);
-    tmp_3[0] = evals[190] + tmp_3[0];
-    tmp_3[8] = evals[226] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[227] * Goldilocks::new(16777216);
-    tmp_3[8] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[8] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[13] - tmp_3[0];
-    tmp_3[0] = tmp_3[12] * tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[686];
-    tmp_3[14] = evals[573] * evals[584];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[532] * evals[544];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[471] * evals[484];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[430] * evals[443];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[372] * evals[383];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[338] * evals[346];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[288] * evals[293];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = evals[661] * tmp_3[0];
-    tmp_3[49] = evals[661] * tmp_3[78];
-    tmp_3[10] = tmp_3[49] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] - tmp_3[10];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[50] = evals[661] * evals[658];
-    tmp_3[0] = tmp_3[16] - evals[678];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[682];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[51] = evals[661] * evals[573];
-    tmp_3[0] = tmp_3[16] - evals[576];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[580];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[52] = evals[661] * evals[532];
-    tmp_3[0] = tmp_3[16] - evals[536];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[540];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[53] = evals[661] * evals[471];
-    tmp_3[0] = tmp_3[16] - evals[476];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_9(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[53] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[15] = tmp_3[15] - evals[480];
-    tmp_3[15] = tmp_3[53] * tmp_3[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[678];
-    tmp_3[15] = evals[573] * evals[577];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[532] * evals[538];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[471] * evals[479];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[430] * evals[439];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[372] * evals[380];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[338] * evals[344];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[288] * evals[292];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = tmp_3[78] * tmp_3[76];
-    tmp_3[0] = tmp_3[0] - tmp_3[15];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[15] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[679];
-    tmp_3[12] = evals[573] * evals[578];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[532] * evals[539];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[471] * evals[480];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[430] * evals[440];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[372] * evals[381];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[338] * evals[345];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = tmp_3[78] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] - tmp_3[14];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] + tmp_3[0];
-    tmp_3[15] = challenges[2] * tmp_3[0];
-    tmp_3[58] = evals[661] + evals[662];
-    tmp_3[54] = tmp_3[58] * evals[658];
-    tmp_3[0] = tmp_3[9] - evals[695];
-    tmp_3[0] = tmp_3[54] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[55] = tmp_3[58] * evals[573];
-    tmp_3[9] = tmp_3[55] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[56] = tmp_3[58] * evals[532];
-    tmp_3[0] = evals[732] - evals[548];
-    tmp_3[0] = tmp_3[56] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[733];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[734];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[735];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[57] = tmp_3[58] * evals[471];
-    tmp_3[0] = evals[732] - evals[663];
-    tmp_3[0] = tmp_3[57] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[733];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[734];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[735];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[58] * evals[11];
-    tmp_3[11] = tmp_3[9] * tmp_3[11];
-    tmp_3[0] = tmp_3[0] + tmp_3[11];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[1] = evals[679] - tmp_3[1];
-    tmp_3[1] = tmp_3[9] * tmp_3[1];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[7] = evals[680] - tmp_3[7];
-    tmp_3[7] = tmp_3[9] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[6] = evals[681] - tmp_3[6];
-    tmp_3[6] = tmp_3[9] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_10(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[3] = evals[682] - tmp_3[3];
-    tmp_3[3] = tmp_3[9] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[5] = evals[683] - tmp_3[5];
-    tmp_3[5] = tmp_3[9] * tmp_3[5];
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[4] = evals[684] - tmp_3[4];
-    tmp_3[4] = tmp_3[9] * tmp_3[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[8] = evals[685] - tmp_3[8];
-    tmp_3[8] = tmp_3[9] * tmp_3[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[263] * Goldilocks::new(256);
-    tmp_3[0] = evals[262] + tmp_3[0];
-    tmp_3[8] = evals[348] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[349] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[686] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[272] * Goldilocks::new(256);
-    tmp_3[0] = evals[271] + tmp_3[0];
-    tmp_3[4] = evals[386] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[387] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = evals[687] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[245] * Goldilocks::new(256);
-    tmp_3[0] = evals[244] + tmp_3[0];
-    tmp_3[8] = evals[280] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[281] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[688] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[254] * Goldilocks::new(256);
-    tmp_3[0] = evals[253] + tmp_3[0];
-    tmp_3[4] = evals[294] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[295] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = evals[689] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[489] * Goldilocks::new(256);
-    tmp_3[0] = evals[488] + tmp_3[0];
-    tmp_3[8] = evals[960] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[961] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[690] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[550] * Goldilocks::new(256);
-    tmp_3[0] = evals[549] + tmp_3[0];
-    tmp_3[4] = evals[975] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[976] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = evals[691] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[590] * Goldilocks::new(256);
-    tmp_3[0] = evals[589] + tmp_3[0];
-    tmp_3[8] = evals[984] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[985] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[692] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[448] * Goldilocks::new(256);
-    tmp_3[0] = evals[447] + tmp_3[0];
-    tmp_3[4] = evals[700] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[701] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = evals[693] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[59] = tmp_3[79] * evals[658];
-    tmp_3[0] = evals[701] * Goldilocks::new(256);
-    tmp_3[0] = evals[700] + tmp_3[0];
-    tmp_3[8] = evals[986] * Goldilocks::new(65536);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_11(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[987] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[16] = tmp_3[0] - tmp_3[16];
-    tmp_3[0] = tmp_3[59] * tmp_3[16];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[60] = tmp_3[79] * evals[573];
-    tmp_3[9] = tmp_3[60] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[61] = tmp_3[79] * evals[532];
-    tmp_3[9] = tmp_3[61] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[62] = tmp_3[79] * evals[471];
-    tmp_3[16] = tmp_3[62] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[11] + evals[2];
-    tmp_3[0] = tmp_3[0] + evals[1];
-    tmp_3[63] = tmp_3[0] + evals[0];
-    tmp_3[0] = evals[68].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[68] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[69].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[69] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[80].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[80] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[769] * Goldilocks::new(256);
-    tmp_3[0] = evals[768] + tmp_3[0];
-    tmp_3[16] = evals[770] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[771] * Goldilocks::new(16777216);
-    tmp_3[4] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[711] * Goldilocks::new(65536);
-    tmp_3[10] = evals[710] + tmp_3[0];
-    tmp_3[9] = tmp_3[4] - tmp_3[10];
-    tmp_3[0] = evals[721] * Goldilocks::new(256);
-    tmp_3[0] = evals[720] + tmp_3[0];
-    tmp_3[16] = evals[722] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[723] * Goldilocks::new(16777216);
-    tmp_3[3] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[9] - tmp_3[3];
-    tmp_3[9] = evals[751] * Goldilocks::new(65536);
-    tmp_3[84] = evals[750] + tmp_3[9];
-    tmp_3[9] = tmp_3[0] - tmp_3[84];
-    tmp_3[0] = tmp_3[9] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[9] = tmp_3[9] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[0] * tmp_3[9];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[801] * Goldilocks::new(256);
-    tmp_3[0] = evals[800] + tmp_3[0];
-    tmp_3[8] = evals[802] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[803] * Goldilocks::new(16777216);
-    tmp_3[5] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[562] * Goldilocks::new(256);
-    tmp_3[0] = evals[561] + tmp_3[0];
-    tmp_3[8] = evals[563] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[564] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[18] * tmp_3[0];
-    tmp_3[9] = tmp_3[19] + tmp_3[0];
-    tmp_3[0] = evals[361] * Goldilocks::new(256);
-    tmp_3[0] = evals[360] + tmp_3[0];
-    tmp_3[8] = evals[362] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[363] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[20] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[8] = tmp_3[5] - tmp_3[0];
-    tmp_3[0] = evals[785] * Goldilocks::new(256);
-    tmp_3[0] = evals[784] + tmp_3[0];
-    tmp_3[9] = evals[786] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = evals[787] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[8] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[8];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[849] * Goldilocks::new(256);
-    tmp_3[0] = evals[848] + tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_12(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[16] = evals[850] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[851] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = tmp_3[0] - tmp_3[4];
-    tmp_3[80] = evals[823] + evals[824];
-    tmp_3[81] = evals[825] + evals[826];
-    tmp_3[0] = tmp_3[81] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[80] + tmp_3[0];
-    tmp_3[82] = evals[820] + evals[827];
-    tmp_3[4] = tmp_3[82] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[83] = evals[821] + evals[822];
-    tmp_3[4] = tmp_3[83] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[16] = tmp_3[16] - tmp_3[0];
-    tmp_3[0] = evals[759] * Goldilocks::new(65536);
-    tmp_3[85] = evals[758] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] - tmp_3[85];
-    tmp_3[16] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[16] = tmp_3[0] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[881] * Goldilocks::new(256);
-    tmp_3[0] = evals[880] + tmp_3[0];
-    tmp_3[8] = evals[882] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[883] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = tmp_3[0] - tmp_3[5];
-    tmp_3[0] = evals[865] * Goldilocks::new(256);
-    tmp_3[0] = evals[864] + tmp_3[0];
-    tmp_3[5] = evals[866] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[867] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[8] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[8];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[909].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[909] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[460] * Goldilocks::new(256);
-    tmp_3[0] = evals[459] + tmp_3[0];
-    tmp_3[16] = evals[461] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[462] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[10] - tmp_3[0];
-    tmp_3[0] = tmp_3[21] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[5] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[518] * Goldilocks::new(256);
-    tmp_3[0] = evals[517] + tmp_3[0];
-    tmp_3[8] = evals[519] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[516] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[529] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[529];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[16] = tmp_3[22] * tmp_3[0];
-    tmp_3[0] = evals[324] * Goldilocks::new(256);
-    tmp_3[0] = evals[323] + tmp_3[0];
-    tmp_3[8] = evals[325] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[322] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[335] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[335];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[23] * tmp_3[0];
-    tmp_3[8] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = evals[619] * Goldilocks::new(256);
-    tmp_3[0] = evals[618] + tmp_3[0];
-    tmp_3[16] = evals[620] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[617] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[16] = evals[630] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[16];
-    tmp_3[0] = tmp_3[0] + evals[630];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[24] * tmp_3[0];
-    tmp_3[16] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = evals[416] * Goldilocks::new(256);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_13(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[415] + tmp_3[0];
-    tmp_3[8] = evals[417] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[414] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[427] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[427];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[25] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[5] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[737] * Goldilocks::new(256);
-    tmp_3[0] = evals[736] + tmp_3[0];
-    tmp_3[5] = evals[738] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[739] * Goldilocks::new(16777216);
-    tmp_3[9] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = evals[602] * Goldilocks::new(256);
-    tmp_3[0] = evals[601] + tmp_3[0];
-    tmp_3[5] = evals[603] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[604] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[16] = tmp_3[26] * tmp_3[0];
-    tmp_3[0] = evals[399] * Goldilocks::new(256);
-    tmp_3[0] = evals[398] + tmp_3[0];
-    tmp_3[5] = evals[400] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[401] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[27] * tmp_3[0];
-    tmp_3[5] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = evals[501] * Goldilocks::new(256);
-    tmp_3[0] = evals[500] + tmp_3[0];
-    tmp_3[16] = evals[502] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[503] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[28] * tmp_3[0];
-    tmp_3[16] = tmp_3[5] + tmp_3[0];
-    tmp_3[0] = evals[307] * Goldilocks::new(256);
-    tmp_3[0] = evals[306] + tmp_3[0];
-    tmp_3[5] = evals[308] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[309] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[29] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - Goldilocks::new(1779033703);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(1359893119);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - Goldilocks::new(3144134277);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(2600822924);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - Goldilocks::new(1013904242);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(528734635);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - Goldilocks::new(2773480762);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(1541459225);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[85] - Goldilocks::new(4294967295);
-    tmp_3[0] = tmp_3[0] * evals[697];
-    tmp_3[0] = tmp_3[0] - Goldilocks::new(1);
-    tmp_3[0] = tmp_3[84] * tmp_3[0];
-    tmp_3[0] = tmp_3[34] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[5] = challenges[2] * tmp_3[0];
-    tmp_3[13] = evals[954].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[13] * evals[946];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_14(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[67] = evals[954] * evals[950];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[16] = tmp_3[45] * tmp_3[0];
-    tmp_3[0] = tmp_3[35] * evals[679];
-    tmp_3[8] = evals[686] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[46] * tmp_3[0];
-    tmp_3[8] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[36] * evals[577];
-    tmp_3[16] = evals[583] * evals[581];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[16] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[38] * evals[537];
-    tmp_3[8] = evals[542] * evals[541];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[8] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[40] * evals[477];
-    tmp_3[16] = evals[481] * evals[473];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[37] * tmp_3[0];
-    tmp_3[16] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[42] * evals[436];
-    tmp_3[8] = evals[439] * evals[432];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[39] * tmp_3[0];
-    tmp_3[8] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[17] * evals[377];
-    tmp_3[16] = evals[379] * evals[374];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[41] * tmp_3[0];
-    tmp_3[8] = tmp_3[8] + tmp_3[0];
-    tmp_3[2] = tmp_3[2] * evals[342];
-    tmp_3[0] = evals[343] * evals[340];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[0] = tmp_3[43] * tmp_3[0];
-    tmp_3[8] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[85] * Goldilocks::new(4294967296);
-    tmp_3[4] = tmp_3[84] + tmp_3[0];
-    tmp_3[0] = tmp_3[44] * tmp_3[4];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[0] = tmp_3[5] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[5] = tmp_3[46] * tmp_3[71];
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[5] = tmp_3[45] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[5] = tmp_3[46] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(64);
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[0] = tmp_3[5] + tmp_3[0];
-    tmp_3[5] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(11);
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[0] = tmp_3[5] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[16] = evals[660] * evals[2];
-    tmp_3[0] = evals[94] * Goldilocks::new(256);
-    tmp_3[0] = evals[93] + tmp_3[0];
-    tmp_3[5] = evals[129] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[130] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[6] = evals[678] - tmp_3[0];
-    tmp_3[0] = evals[103] * Goldilocks::new(256);
-    tmp_3[0] = evals[102] + tmp_3[0];
-    tmp_3[5] = evals[138] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[5];
-    tmp_3[5] = evals[139] * Goldilocks::new(16777216);
-    tmp_3[7] = tmp_3[0] + tmp_3[5];
-    tmp_3[0] = tmp_3[7] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[6] - tmp_3[0];
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[112] * Goldilocks::new(256);
-    tmp_3[0] = evals[111] + tmp_3[0];
-    tmp_3[8] = evals[147] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[148] * Goldilocks::new(16777216);
-    tmp_3[1] = tmp_3[0] + tmp_3[8];
-    tmp_3[5] = evals[679] - tmp_3[1];
-    tmp_3[0] = evals[121] * Goldilocks::new(256);
-    tmp_3[0] = evals[120] + tmp_3[0];
-    tmp_3[8] = evals[156] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[157] * Goldilocks::new(16777216);
-    tmp_3[11] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[11] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[5] - tmp_3[0];
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[193] * Goldilocks::new(256);
-    tmp_3[0] = evals[192] + tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_15(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[2] = evals[228] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[229] * Goldilocks::new(16777216);
-    tmp_3[15] = tmp_3[0] + tmp_3[2];
-    tmp_3[5] = evals[680] - tmp_3[15];
-    tmp_3[0] = evals[166] * Goldilocks::new(256);
-    tmp_3[0] = evals[165] + tmp_3[0];
-    tmp_3[2] = evals[201] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[202] * Goldilocks::new(16777216);
-    tmp_3[14] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = tmp_3[14] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[5] - tmp_3[0];
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[175] * Goldilocks::new(256);
-    tmp_3[0] = evals[174] + tmp_3[0];
-    tmp_3[8] = evals[210] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[211] * Goldilocks::new(16777216);
-    tmp_3[12] = tmp_3[0] + tmp_3[8];
-    tmp_3[5] = evals[681] - tmp_3[12];
-    tmp_3[0] = evals[184] * Goldilocks::new(256);
-    tmp_3[0] = evals[183] + tmp_3[0];
-    tmp_3[8] = evals[219] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[220] * Goldilocks::new(16777216);
-    tmp_3[8] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[8] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[5] - tmp_3[0];
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[954];
-    tmp_3[2] = evals[573] * evals[687];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[532] * evals[585];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[471] * evals[545];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[430] * evals[485];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[372] * evals[444];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[338] * evals[384];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[288] * evals[347];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = evals[661] * tmp_3[0];
-    tmp_3[4] = tmp_3[49] * tmp_3[4];
-    tmp_3[0] = tmp_3[0] - tmp_3[4];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - evals[946];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[950];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - evals[679];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[683];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - evals[577];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[581];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] - evals[537];
-    tmp_3[0] = tmp_3[53] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[3] = tmp_3[3] - evals[541];
-    tmp_3[3] = tmp_3[53] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[946];
-    tmp_3[3] = evals[573] * evals[680];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[532] * evals[579];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[471] * evals[540];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[430] * evals[481];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[372] * evals[441];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[338] * evals[382];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[288] * evals[346];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_16(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = tmp_3[78] * tmp_3[84];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[3] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[947];
-    tmp_3[16] = evals[573] * evals[681];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[532] * evals[580];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[471] * evals[541];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[430] * evals[482];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[372] * evals[442];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[338] * evals[383];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = tmp_3[78] * tmp_3[85];
-    tmp_3[0] = tmp_3[0] - tmp_3[2];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[3] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - evals[959];
-    tmp_3[0] = tmp_3[54] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[55] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[736] - evals[588];
-    tmp_3[0] = tmp_3[56] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[737];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[738];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[739];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[736] - evals[663];
-    tmp_3[0] = tmp_3[57] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[737];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[738];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[739];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[58] * evals[2];
-    tmp_3[6] = tmp_3[9] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[7] = evals[679] - tmp_3[7];
-    tmp_3[7] = tmp_3[9] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[1] = evals[680] - tmp_3[1];
-    tmp_3[1] = tmp_3[9] * tmp_3[1];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[11] = evals[681] - tmp_3[11];
-    tmp_3[11] = tmp_3[9] * tmp_3[11];
-    tmp_3[0] = tmp_3[0] + tmp_3[11];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[15] = evals[682] - tmp_3[15];
-    tmp_3[15] = tmp_3[9] * tmp_3[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[14] = evals[683] - tmp_3[14];
-    tmp_3[14] = tmp_3[9] * tmp_3[14];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[12] = evals[684] - tmp_3[12];
-    tmp_3[12] = tmp_3[9] * tmp_3[12];
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[8] = evals[685] - tmp_3[8];
-    tmp_3[8] = tmp_3[9] * tmp_3[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[256] * Goldilocks::new(256);
-    tmp_3[0] = evals[255] + tmp_3[0];
-    tmp_3[8] = evals[296] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[297] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[686] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_17(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[265] * Goldilocks::new(256);
-    tmp_3[0] = evals[264] + tmp_3[0];
-    tmp_3[12] = evals[350] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[351] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = evals[687] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[238] * Goldilocks::new(256);
-    tmp_3[0] = evals[237] + tmp_3[0];
-    tmp_3[8] = evals[273] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[274] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[688] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[247] * Goldilocks::new(256);
-    tmp_3[0] = evals[246] + tmp_3[0];
-    tmp_3[12] = evals[282] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[283] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = evals[689] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[450] * Goldilocks::new(256);
-    tmp_3[0] = evals[449] + tmp_3[0];
-    tmp_3[8] = evals[702] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[703] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[690] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[491] * Goldilocks::new(256);
-    tmp_3[0] = evals[490] + tmp_3[0];
-    tmp_3[12] = evals[962] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[963] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = evals[691] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[12] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[552] * Goldilocks::new(256);
-    tmp_3[0] = evals[551] + tmp_3[0];
-    tmp_3[8] = evals[977] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[978] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[692] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[12] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[389] * Goldilocks::new(256);
-    tmp_3[0] = evals[388] + tmp_3[0];
-    tmp_3[12] = evals[591] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[12] = evals[592] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[0] = evals[693] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[703] * Goldilocks::new(256);
-    tmp_3[0] = evals[702] + tmp_3[0];
-    tmp_3[8] = evals[988] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[989] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[10] = tmp_3[0] - tmp_3[10];
-    tmp_3[0] = tmp_3[59] * tmp_3[10];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[60] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[61] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[10] = tmp_3[62] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[70].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[70] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[71].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[71] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[81].sub_from_scalar(Goldilocks::new(1));
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_18(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[81] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[773] * Goldilocks::new(256);
-    tmp_3[0] = evals[772] + tmp_3[0];
-    tmp_3[10] = evals[774] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[775] * Goldilocks::new(16777216);
-    tmp_3[12] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[713] * Goldilocks::new(65536);
-    tmp_3[4] = evals[712] + tmp_3[0];
-    tmp_3[9] = tmp_3[12] - tmp_3[4];
-    tmp_3[0] = evals[725] * Goldilocks::new(256);
-    tmp_3[0] = evals[724] + tmp_3[0];
-    tmp_3[10] = evals[726] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[727] * Goldilocks::new(16777216);
-    tmp_3[15] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[9] - tmp_3[15];
-    tmp_3[9] = evals[753] * Goldilocks::new(65536);
-    tmp_3[90] = evals[752] + tmp_3[9];
-    tmp_3[9] = tmp_3[0] - tmp_3[90];
-    tmp_3[0] = tmp_3[9] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[9] = tmp_3[9] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[0] * tmp_3[9];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[805] * Goldilocks::new(256);
-    tmp_3[0] = evals[804] + tmp_3[0];
-    tmp_3[8] = evals[806] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[807] * Goldilocks::new(16777216);
-    tmp_3[14] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = evals[566] * Goldilocks::new(256);
-    tmp_3[0] = evals[565] + tmp_3[0];
-    tmp_3[8] = evals[567] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[568] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[18] * tmp_3[0];
-    tmp_3[9] = tmp_3[19] + tmp_3[0];
-    tmp_3[0] = evals[365] * Goldilocks::new(256);
-    tmp_3[0] = evals[364] + tmp_3[0];
-    tmp_3[8] = evals[366] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[367] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[20] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[8] = tmp_3[14] - tmp_3[0];
-    tmp_3[0] = evals[789] * Goldilocks::new(256);
-    tmp_3[0] = evals[788] + tmp_3[0];
-    tmp_3[9] = evals[790] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = evals[791] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[8] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[8];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[853] * Goldilocks::new(256);
-    tmp_3[0] = evals[852] + tmp_3[0];
-    tmp_3[10] = evals[854] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[855] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = tmp_3[0] - tmp_3[12];
-    tmp_3[86] = evals[831] + evals[832];
-    tmp_3[87] = evals[833] + evals[834];
-    tmp_3[0] = tmp_3[87] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[88] = evals[828] + evals[835];
-    tmp_3[12] = tmp_3[88] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[89] = evals[829] + evals[830];
-    tmp_3[12] = tmp_3[89] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[12];
-    tmp_3[10] = tmp_3[10] - tmp_3[0];
-    tmp_3[0] = evals[761] * Goldilocks::new(65536);
-    tmp_3[91] = evals[760] + tmp_3[0];
-    tmp_3[0] = tmp_3[10] - tmp_3[91];
-    tmp_3[10] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[10] = tmp_3[0] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[885] * Goldilocks::new(256);
-    tmp_3[0] = evals[884] + tmp_3[0];
-    tmp_3[8] = evals[886] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[887] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = tmp_3[0] - tmp_3[14];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_19(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[869] * Goldilocks::new(256);
-    tmp_3[0] = evals[868] + tmp_3[0];
-    tmp_3[14] = evals[870] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[871] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[8] - tmp_3[0];
-    tmp_3[8] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[8];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[910].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[910] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[464] * Goldilocks::new(256);
-    tmp_3[0] = evals[463] + tmp_3[0];
-    tmp_3[10] = evals[465] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[466] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[4] - tmp_3[0];
-    tmp_3[0] = tmp_3[21] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[522] * Goldilocks::new(256);
-    tmp_3[0] = evals[521] + tmp_3[0];
-    tmp_3[8] = evals[523] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[520] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[530] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[530];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[10] = tmp_3[22] * tmp_3[0];
-    tmp_3[0] = evals[328] * Goldilocks::new(256);
-    tmp_3[0] = evals[327] + tmp_3[0];
-    tmp_3[8] = evals[329] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[326] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[336] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[336];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[0] = tmp_3[23] * tmp_3[0];
-    tmp_3[8] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = evals[623] * Goldilocks::new(256);
-    tmp_3[0] = evals[622] + tmp_3[0];
-    tmp_3[10] = evals[624] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[621] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[10] = evals[631] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[10];
-    tmp_3[0] = tmp_3[0] + evals[631];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[0] = tmp_3[24] * tmp_3[0];
-    tmp_3[10] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = evals[420] * Goldilocks::new(256);
-    tmp_3[0] = evals[419] + tmp_3[0];
-    tmp_3[8] = evals[421] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[418] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[8] = evals[428] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[8];
-    tmp_3[0] = tmp_3[0] + evals[428];
-    tmp_3[0] = tmp_3[15] - tmp_3[0];
-    tmp_3[0] = tmp_3[25] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[741] * Goldilocks::new(256);
-    tmp_3[0] = evals[740] + tmp_3[0];
-    tmp_3[14] = evals[742] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[743] * Goldilocks::new(16777216);
-    tmp_3[9] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = evals[606] * Goldilocks::new(256);
-    tmp_3[0] = evals[605] + tmp_3[0];
-    tmp_3[14] = evals[607] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[608] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[10] = tmp_3[26] * tmp_3[0];
-    tmp_3[0] = evals[403] * Goldilocks::new(256);
-    tmp_3[0] = evals[402] + tmp_3[0];
-    tmp_3[14] = evals[404] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_20(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[14] = evals[405] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[27] * tmp_3[0];
-    tmp_3[14] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = evals[505] * Goldilocks::new(256);
-    tmp_3[0] = evals[504] + tmp_3[0];
-    tmp_3[10] = evals[506] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[507] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[28] * tmp_3[0];
-    tmp_3[10] = tmp_3[14] + tmp_3[0];
-    tmp_3[0] = evals[311] * Goldilocks::new(256);
-    tmp_3[0] = evals[310] + tmp_3[0];
-    tmp_3[14] = evals[312] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[313] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = tmp_3[29] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - Goldilocks::new(1779033703);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(1359893119);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - Goldilocks::new(3144134277);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(2600822924);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - Goldilocks::new(1013904242);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(528734635);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - Goldilocks::new(2773480762);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - Goldilocks::new(1541459225);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[91] - Goldilocks::new(4294967295);
-    tmp_3[0] = tmp_3[0] * evals[698];
-    tmp_3[0] = tmp_3[0] - Goldilocks::new(1);
-    tmp_3[0] = tmp_3[90] * tmp_3[0];
-    tmp_3[0] = tmp_3[34] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[5] = evals[972].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[5] * evals[966];
-    tmp_3[8] = evals[972] * evals[970];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = tmp_3[45] * tmp_3[0];
-    tmp_3[0] = tmp_3[13] * evals[947];
-    tmp_3[69] = evals[954] * evals[951];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[0] = tmp_3[46] * tmp_3[0];
-    tmp_3[10] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[35] * evals[680];
-    tmp_3[8] = evals[686] * evals[684];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[8] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[36] * evals[578];
-    tmp_3[10] = evals[583] * evals[582];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[10] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[38] * evals[538];
-    tmp_3[8] = evals[542] * evals[534];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[37] * tmp_3[0];
-    tmp_3[8] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[40] * evals[478];
-    tmp_3[10] = evals[481] * evals[474];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[39] * tmp_3[0];
-    tmp_3[10] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = tmp_3[42] * evals[437];
-    tmp_3[8] = evals[439] * evals[433];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[41] * tmp_3[0];
-    tmp_3[10] = tmp_3[10] + tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_21(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[17] = tmp_3[17] * evals[378];
-    tmp_3[0] = evals[379] * evals[375];
-    tmp_3[0] = tmp_3[17] + tmp_3[0];
-    tmp_3[0] = tmp_3[43] * tmp_3[0];
-    tmp_3[10] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[91] * Goldilocks::new(4294967296);
-    tmp_3[12] = tmp_3[90] + tmp_3[0];
-    tmp_3[0] = tmp_3[44] * tmp_3[12];
-    tmp_3[0] = tmp_3[10] - tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[14] = tmp_3[47] * tmp_3[71];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[14] = tmp_3[45] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[14] = tmp_3[46] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(64);
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[14] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - Goldilocks::new(11);
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[0] = tmp_3[14] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[8] = evals[660] * evals[1];
-    tmp_3[0] = evals[89] * Goldilocks::new(256);
-    tmp_3[0] = evals[88] + tmp_3[0];
-    tmp_3[14] = evals[122] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[123] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[11] = evals[678] - tmp_3[0];
-    tmp_3[0] = evals[96] * Goldilocks::new(256);
-    tmp_3[0] = evals[95] + tmp_3[0];
-    tmp_3[14] = evals[131] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[14];
-    tmp_3[14] = evals[132] * Goldilocks::new(16777216);
-    tmp_3[1] = tmp_3[0] + tmp_3[14];
-    tmp_3[0] = tmp_3[1] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[11] - tmp_3[0];
-    tmp_3[0] = tmp_3[8] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[17] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[105] * Goldilocks::new(256);
-    tmp_3[0] = evals[104] + tmp_3[0];
-    tmp_3[10] = evals[140] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[141] * Goldilocks::new(16777216);
-    tmp_3[7] = tmp_3[0] + tmp_3[10];
-    tmp_3[14] = evals[679] - tmp_3[7];
-    tmp_3[0] = evals[114] * Goldilocks::new(256);
-    tmp_3[0] = evals[113] + tmp_3[0];
-    tmp_3[10] = evals[149] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[150] * Goldilocks::new(16777216);
-    tmp_3[6] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[6] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[14] - tmp_3[0];
-    tmp_3[0] = tmp_3[8] * tmp_3[0];
-    tmp_3[0] = tmp_3[17] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[186] * Goldilocks::new(256);
-    tmp_3[0] = evals[185] + tmp_3[0];
-    tmp_3[17] = evals[221] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[222] * Goldilocks::new(16777216);
-    tmp_3[3] = tmp_3[0] + tmp_3[17];
-    tmp_3[14] = evals[680] - tmp_3[3];
-    tmp_3[0] = evals[159] * Goldilocks::new(256);
-    tmp_3[0] = evals[158] + tmp_3[0];
-    tmp_3[17] = evals[194] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[195] * Goldilocks::new(16777216);
-    tmp_3[2] = tmp_3[0] + tmp_3[17];
-    tmp_3[0] = tmp_3[2] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[14] - tmp_3[0];
-    tmp_3[0] = tmp_3[8] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[17] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[168] * Goldilocks::new(256);
-    tmp_3[0] = evals[167] + tmp_3[0];
-    tmp_3[10] = evals[203] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[204] * Goldilocks::new(16777216);
-    tmp_3[16] = tmp_3[0] + tmp_3[10];
-    tmp_3[14] = evals[681] - tmp_3[16];
-    tmp_3[0] = evals[177] * Goldilocks::new(256);
-    tmp_3[0] = evals[176] + tmp_3[0];
-    tmp_3[10] = evals[212] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[213] * Goldilocks::new(16777216);
-    tmp_3[10] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[10] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[14] - tmp_3[0];
-    tmp_3[0] = tmp_3[8] * tmp_3[0];
-    tmp_3[0] = tmp_3[17] + tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_22(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[972];
-    tmp_3[17] = evals[573] * evals[955];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[532] * evals[688];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[471] * evals[586];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[430] * evals[546];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[372] * evals[486];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[338] * evals[445];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = evals[288] * evals[385];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[0] = evals[661] * tmp_3[0];
-    tmp_3[12] = tmp_3[49] * tmp_3[12];
-    tmp_3[0] = tmp_3[0] - tmp_3[12];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - evals[966];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[970];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - evals[947];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[951];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - evals[680];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] - evals[684];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] - evals[578];
-    tmp_3[0] = tmp_3[53] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[15] = tmp_3[15] - evals[582];
-    tmp_3[15] = tmp_3[53] * tmp_3[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[8] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[966];
-    tmp_3[15] = evals[573] * evals[948];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[532] * evals[682];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[471] * evals[581];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[430] * evals[542];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[372] * evals[483];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[338] * evals[443];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = evals[288] * evals[384];
-    tmp_3[0] = tmp_3[0] + tmp_3[15];
-    tmp_3[15] = tmp_3[78] * tmp_3[90];
-    tmp_3[0] = tmp_3[0] - tmp_3[15];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[8] + tmp_3[0];
-    tmp_3[15] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[967];
-    tmp_3[8] = evals[573] * evals[949];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[532] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[471] * evals[582];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[430] * evals[543];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[372] * evals[484];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[8] = evals[338] * evals[444];
-    tmp_3[0] = tmp_3[0] + tmp_3[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[17];
-    tmp_3[17] = tmp_3[78] * tmp_3[91];
-    tmp_3[0] = tmp_3[0] - tmp_3[17];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] + tmp_3[0];
-    tmp_3[15] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] - evals[974];
-    tmp_3[0] = tmp_3[54] * tmp_3[0];
-    tmp_3[0] = tmp_3[15] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[55] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[740] - evals[694];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_23(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[56] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[741];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[742];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[56] * evals[743];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[740] - evals[663];
-    tmp_3[0] = tmp_3[57] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[741];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[742];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[57] * evals[743];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[58] * evals[1];
-    tmp_3[11] = tmp_3[9] * tmp_3[11];
-    tmp_3[0] = tmp_3[0] + tmp_3[11];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[1] = evals[679] - tmp_3[1];
-    tmp_3[1] = tmp_3[9] * tmp_3[1];
-    tmp_3[0] = tmp_3[0] + tmp_3[1];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[7] = evals[680] - tmp_3[7];
-    tmp_3[7] = tmp_3[9] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[6] = evals[681] - tmp_3[6];
-    tmp_3[6] = tmp_3[9] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[3] = evals[682] - tmp_3[3];
-    tmp_3[3] = tmp_3[9] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[2] = evals[683] - tmp_3[2];
-    tmp_3[2] = tmp_3[9] * tmp_3[2];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[16] = evals[684] - tmp_3[16];
-    tmp_3[16] = tmp_3[9] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[10] = evals[685] - tmp_3[10];
-    tmp_3[10] = tmp_3[9] * tmp_3[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[249] * Goldilocks::new(256);
-    tmp_3[0] = evals[248] + tmp_3[0];
-    tmp_3[10] = evals[284] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[285] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[686] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[258] * Goldilocks::new(256);
-    tmp_3[0] = evals[257] + tmp_3[0];
-    tmp_3[16] = evals[298] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[299] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[687] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[231] * Goldilocks::new(256);
-    tmp_3[0] = evals[230] + tmp_3[0];
-    tmp_3[10] = evals[266] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[267] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[688] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[240] * Goldilocks::new(256);
-    tmp_3[0] = evals[239] + tmp_3[0];
-    tmp_3[16] = evals[275] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[276] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[689] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[391] * Goldilocks::new(256);
-    tmp_3[0] = evals[390] + tmp_3[0];
-    tmp_3[10] = evals[593] * Goldilocks::new(65536);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_24(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[594] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[690] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[452] * Goldilocks::new(256);
-    tmp_3[0] = evals[451] + tmp_3[0];
-    tmp_3[16] = evals[704] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[705] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[691] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[493] * Goldilocks::new(256);
-    tmp_3[0] = evals[492] + tmp_3[0];
-    tmp_3[10] = evals[964] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[965] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[692] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[353] * Goldilocks::new(256);
-    tmp_3[0] = evals[352] + tmp_3[0];
-    tmp_3[16] = evals[553] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[554] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[693] - tmp_3[0];
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[705] * Goldilocks::new(256);
-    tmp_3[0] = evals[704] + tmp_3[0];
-    tmp_3[10] = evals[990] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[991] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[4] = tmp_3[0] - tmp_3[4];
-    tmp_3[0] = tmp_3[59] * tmp_3[4];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[60] * tmp_3[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[9] = tmp_3[61] * tmp_3[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[4] = tmp_3[62] * tmp_3[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[72].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[72] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[73].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[73] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[4] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[82].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[82] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[4] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[777] * Goldilocks::new(256);
-    tmp_3[0] = evals[776] + tmp_3[0];
-    tmp_3[4] = evals[778] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[779] * Goldilocks::new(16777216);
-    tmp_3[16] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = evals[715] * Goldilocks::new(65536);
-    tmp_3[3] = evals[714] + tmp_3[0];
-    tmp_3[9] = tmp_3[16] - tmp_3[3];
-    tmp_3[0] = evals[729] * Goldilocks::new(256);
-    tmp_3[0] = evals[728] + tmp_3[0];
-    tmp_3[4] = evals[730] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[731] * Goldilocks::new(16777216);
-    tmp_3[2] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = tmp_3[9] - tmp_3[2];
-    tmp_3[9] = evals[755] * Goldilocks::new(65536);
-    tmp_3[7] = evals[754] + tmp_3[9];
-    tmp_3[9] = tmp_3[0] - tmp_3[7];
-    tmp_3[0] = tmp_3[9] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[9] = tmp_3[9] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[0] * tmp_3[9];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[809] * Goldilocks::new(256);
-    tmp_3[0] = evals[808] + tmp_3[0];
-    tmp_3[10] = evals[810] * Goldilocks::new(65536);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_25(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[811] * Goldilocks::new(16777216);
-    tmp_3[4] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = evals[570] * Goldilocks::new(256);
-    tmp_3[0] = evals[569] + tmp_3[0];
-    tmp_3[10] = evals[571] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[10] = evals[572] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[18] * tmp_3[0];
-    tmp_3[18] = tmp_3[19] + tmp_3[0];
-    tmp_3[0] = evals[369] * Goldilocks::new(256);
-    tmp_3[0] = evals[368] + tmp_3[0];
-    tmp_3[19] = evals[370] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[19];
-    tmp_3[19] = evals[371] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[19];
-    tmp_3[0] = tmp_3[20] * tmp_3[0];
-    tmp_3[0] = tmp_3[18] + tmp_3[0];
-    tmp_3[20] = tmp_3[4] - tmp_3[0];
-    tmp_3[0] = evals[793] * Goldilocks::new(256);
-    tmp_3[0] = evals[792] + tmp_3[0];
-    tmp_3[18] = evals[794] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[18];
-    tmp_3[18] = evals[795] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[18];
-    tmp_3[0] = tmp_3[20] - tmp_3[0];
-    tmp_3[20] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[20];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[20] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[857] * Goldilocks::new(256);
-    tmp_3[0] = evals[856] + tmp_3[0];
-    tmp_3[9] = evals[858] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = evals[859] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = tmp_3[0] - tmp_3[16];
-    tmp_3[18] = evals[839] + evals[840];
-    tmp_3[19] = evals[841] + evals[842];
-    tmp_3[0] = tmp_3[19] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[18] + tmp_3[0];
-    tmp_3[10] = evals[836] + evals[843];
-    tmp_3[16] = tmp_3[10] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[6] = evals[837] + evals[838];
-    tmp_3[16] = tmp_3[6] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[9] = tmp_3[9] - tmp_3[0];
-    tmp_3[0] = evals[763] * Goldilocks::new(65536);
-    tmp_3[16] = evals[762] + tmp_3[0];
-    tmp_3[0] = tmp_3[9] - tmp_3[16];
-    tmp_3[9] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[9] = tmp_3[0] * tmp_3[9];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(8589934592);
-    tmp_3[0] = tmp_3[9] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[20] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[889] * Goldilocks::new(256);
-    tmp_3[0] = evals[888] + tmp_3[0];
-    tmp_3[20] = evals[890] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[20] = evals[891] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[20] = tmp_3[0] - tmp_3[4];
-    tmp_3[0] = evals[873] * Goldilocks::new(256);
-    tmp_3[0] = evals[872] + tmp_3[0];
-    tmp_3[4] = evals[874] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[4] = evals[875] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[4];
-    tmp_3[0] = tmp_3[20] - tmp_3[0];
-    tmp_3[20] = tmp_3[0] + Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] * tmp_3[20];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[9] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[911].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[911] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[9] + tmp_3[0];
-    tmp_3[20] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[468] * Goldilocks::new(256);
-    tmp_3[0] = evals[467] + tmp_3[0];
-    tmp_3[9] = evals[469] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[9] = evals[470] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[9];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[21] * tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[20] + tmp_3[0];
-    tmp_3[21] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[526] * Goldilocks::new(256);
-    tmp_3[0] = evals[525] + tmp_3[0];
-    tmp_3[20] = evals[527] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[20] = evals[524] * Goldilocks::new(16777216);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_26(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[20] = evals[531] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[20];
-    tmp_3[0] = tmp_3[0] + evals[531];
-    tmp_3[0] = tmp_3[2] - tmp_3[0];
-    tmp_3[20] = tmp_3[22] * tmp_3[0];
-    tmp_3[0] = evals[332] * Goldilocks::new(256);
-    tmp_3[0] = evals[331] + tmp_3[0];
-    tmp_3[22] = evals[333] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[22];
-    tmp_3[22] = evals[330] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[22];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[22] = evals[337] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[22];
-    tmp_3[0] = tmp_3[0] + evals[337];
-    tmp_3[0] = tmp_3[2] - tmp_3[0];
-    tmp_3[0] = tmp_3[23] * tmp_3[0];
-    tmp_3[23] = tmp_3[20] + tmp_3[0];
-    tmp_3[0] = evals[627] * Goldilocks::new(256);
-    tmp_3[0] = evals[626] + tmp_3[0];
-    tmp_3[20] = evals[628] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[20] = evals[625] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[20];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[20] = evals[632] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[20];
-    tmp_3[0] = tmp_3[0] + evals[632];
-    tmp_3[0] = tmp_3[2] - tmp_3[0];
-    tmp_3[0] = tmp_3[24] * tmp_3[0];
-    tmp_3[24] = tmp_3[23] + tmp_3[0];
-    tmp_3[0] = evals[424] * Goldilocks::new(256);
-    tmp_3[0] = evals[423] + tmp_3[0];
-    tmp_3[23] = evals[425] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[23];
-    tmp_3[23] = evals[422] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[23];
-    tmp_3[0] = tmp_3[0] * Goldilocks::new(2);
-    tmp_3[23] = evals[429] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[0] - tmp_3[23];
-    tmp_3[0] = tmp_3[0] + evals[429];
-    tmp_3[0] = tmp_3[2] - tmp_3[0];
-    tmp_3[0] = tmp_3[25] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[21] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[745] * Goldilocks::new(256);
-    tmp_3[0] = evals[744] + tmp_3[0];
-    tmp_3[21] = evals[746] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[21];
-    tmp_3[21] = evals[747] * Goldilocks::new(16777216);
-    tmp_3[25] = tmp_3[0] + tmp_3[21];
-    tmp_3[0] = evals[610] * Goldilocks::new(256);
-    tmp_3[0] = evals[609] + tmp_3[0];
-    tmp_3[21] = evals[611] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[21];
-    tmp_3[21] = evals[612] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[21];
-    tmp_3[0] = tmp_3[25] - tmp_3[0];
-    tmp_3[21] = tmp_3[26] * tmp_3[0];
-    tmp_3[0] = evals[407] * Goldilocks::new(256);
-    tmp_3[0] = evals[406] + tmp_3[0];
-    tmp_3[26] = evals[408] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[26];
-    tmp_3[26] = evals[409] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[26];
-    tmp_3[0] = tmp_3[25] - tmp_3[0];
-    tmp_3[0] = tmp_3[27] * tmp_3[0];
-    tmp_3[27] = tmp_3[21] + tmp_3[0];
-    tmp_3[0] = evals[509] * Goldilocks::new(256);
-    tmp_3[0] = evals[508] + tmp_3[0];
-    tmp_3[21] = evals[510] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[21];
-    tmp_3[21] = evals[511] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[21];
-    tmp_3[0] = tmp_3[25] - tmp_3[0];
-    tmp_3[0] = tmp_3[28] * tmp_3[0];
-    tmp_3[28] = tmp_3[27] + tmp_3[0];
-    tmp_3[0] = evals[315] * Goldilocks::new(256);
-    tmp_3[0] = evals[314] + tmp_3[0];
-    tmp_3[27] = evals[316] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[27];
-    tmp_3[27] = evals[317] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[27];
-    tmp_3[0] = tmp_3[25] - tmp_3[0];
-    tmp_3[0] = tmp_3[29] * tmp_3[0];
-    tmp_3[0] = tmp_3[28] + tmp_3[0];
-    tmp_3[0] = tmp_3[79] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(1779033703);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - Goldilocks::new(1359893119);
-    tmp_3[0] = tmp_3[30] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_27(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(3144134277);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - Goldilocks::new(2600822924);
-    tmp_3[0] = tmp_3[31] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(1013904242);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - Goldilocks::new(528734635);
-    tmp_3[0] = tmp_3[32] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - Goldilocks::new(2773480762);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - Goldilocks::new(1541459225);
-    tmp_3[0] = tmp_3[33] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[24] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[16] - Goldilocks::new(4294967295);
-    tmp_3[0] = tmp_3[0] * evals[699];
-    tmp_3[0] = tmp_3[0] - Goldilocks::new(1);
-    tmp_3[0] = tmp_3[7] * tmp_3[0];
-    tmp_3[0] = tmp_3[34] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] + tmp_3[0];
-    tmp_3[34] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[982].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[0] * evals[979];
-    tmp_3[24] = evals[982] * evals[981];
-    tmp_3[0] = tmp_3[0] + tmp_3[24];
-    tmp_3[24] = tmp_3[45] * tmp_3[0];
-    tmp_3[5] = tmp_3[5] * evals[967];
-    tmp_3[0] = evals[972] * evals[971];
-    tmp_3[0] = tmp_3[5] + tmp_3[0];
-    tmp_3[0] = tmp_3[46] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[13] = tmp_3[13] * evals[948];
-    tmp_3[0] = evals[954] * evals[952];
-    tmp_3[0] = tmp_3[13] + tmp_3[0];
-    tmp_3[0] = tmp_3[47] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[35] = tmp_3[35] * evals[681];
-    tmp_3[0] = evals[686] * evals[685];
-    tmp_3[0] = tmp_3[35] + tmp_3[0];
-    tmp_3[0] = tmp_3[48] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[36] = tmp_3[36] * evals[579];
-    tmp_3[0] = evals[583] * evals[575];
-    tmp_3[0] = tmp_3[36] + tmp_3[0];
-    tmp_3[0] = tmp_3[37] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[38] = tmp_3[38] * evals[539];
-    tmp_3[0] = evals[542] * evals[535];
-    tmp_3[0] = tmp_3[38] + tmp_3[0];
-    tmp_3[0] = tmp_3[39] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[40] = tmp_3[40] * evals[479];
-    tmp_3[0] = evals[481] * evals[475];
-    tmp_3[0] = tmp_3[40] + tmp_3[0];
-    tmp_3[0] = tmp_3[41] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[42] = tmp_3[42] * evals[438];
-    tmp_3[0] = evals[439] * evals[434];
-    tmp_3[0] = tmp_3[42] + tmp_3[0];
-    tmp_3[0] = tmp_3[43] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] + tmp_3[0];
-    tmp_3[0] = tmp_3[16] * Goldilocks::new(4294967296);
-    tmp_3[0] = tmp_3[7] + tmp_3[0];
-    tmp_3[44] = tmp_3[44] * tmp_3[0];
-    tmp_3[24] = tmp_3[24] - tmp_3[44];
-    tmp_3[24] = tmp_3[34] + tmp_3[24];
-    tmp_3[24] = challenges[2] * tmp_3[24];
-    tmp_3[34] = tmp_3[48] * tmp_3[71];
-    tmp_3[24] = tmp_3[24] + tmp_3[34];
-    tmp_3[24] = challenges[2] * tmp_3[24];
-    tmp_3[45] = tmp_3[45] * tmp_3[25];
-    tmp_3[24] = tmp_3[24] + tmp_3[45];
-    tmp_3[24] = challenges[2] * tmp_3[24];
-    tmp_3[46] = tmp_3[46] * tmp_3[25];
-    tmp_3[24] = tmp_3[24] + tmp_3[46];
-    tmp_3[46] = challenges[2] * tmp_3[24];
-    tmp_3[24] = tmp_3[25] - Goldilocks::new(64);
-    tmp_3[24] = tmp_3[47] * tmp_3[24];
-    tmp_3[24] = tmp_3[46] + tmp_3[24];
-    tmp_3[46] = challenges[2] * tmp_3[24];
-    tmp_3[24] = tmp_3[25] - Goldilocks::new(11);
-    tmp_3[24] = tmp_3[48] * tmp_3[24];
-    tmp_3[24] = tmp_3[46] + tmp_3[24];
-    tmp_3[48] = challenges[2] * tmp_3[24];
-    tmp_3[45] = evals[660] * evals[0];
-    tmp_3[24] = evals[86] * Goldilocks::new(256);
-    tmp_3[24] = evals[85] + tmp_3[24];
-    tmp_3[46] = evals[115] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[46];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_28(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[46] = evals[116] * Goldilocks::new(16777216);
-    tmp_3[24] = tmp_3[24] + tmp_3[46];
-    tmp_3[34] = evals[678] - tmp_3[24];
-    tmp_3[24] = evals[91] * Goldilocks::new(256);
-    tmp_3[24] = evals[90] + tmp_3[24];
-    tmp_3[46] = evals[124] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[46];
-    tmp_3[46] = evals[125] * Goldilocks::new(16777216);
-    tmp_3[44] = tmp_3[24] + tmp_3[46];
-    tmp_3[24] = tmp_3[44] * Goldilocks::new(4294967296);
-    tmp_3[24] = tmp_3[34] - tmp_3[24];
-    tmp_3[24] = tmp_3[45] * tmp_3[24];
-    tmp_3[24] = tmp_3[48] + tmp_3[24];
-    tmp_3[47] = challenges[2] * tmp_3[24];
-    tmp_3[24] = evals[98] * Goldilocks::new(256);
-    tmp_3[24] = evals[97] + tmp_3[24];
-    tmp_3[48] = evals[133] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[48];
-    tmp_3[48] = evals[134] * Goldilocks::new(16777216);
-    tmp_3[43] = tmp_3[24] + tmp_3[48];
-    tmp_3[46] = evals[679] - tmp_3[43];
-    tmp_3[24] = evals[107] * Goldilocks::new(256);
-    tmp_3[24] = evals[106] + tmp_3[24];
-    tmp_3[48] = evals[142] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[48];
-    tmp_3[48] = evals[143] * Goldilocks::new(16777216);
-    tmp_3[42] = tmp_3[24] + tmp_3[48];
-    tmp_3[24] = tmp_3[42] * Goldilocks::new(4294967296);
-    tmp_3[24] = tmp_3[46] - tmp_3[24];
-    tmp_3[24] = tmp_3[45] * tmp_3[24];
-    tmp_3[24] = tmp_3[47] + tmp_3[24];
-    tmp_3[48] = challenges[2] * tmp_3[24];
-    tmp_3[24] = evals[179] * Goldilocks::new(256);
-    tmp_3[24] = evals[178] + tmp_3[24];
-    tmp_3[47] = evals[214] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[215] * Goldilocks::new(16777216);
-    tmp_3[41] = tmp_3[24] + tmp_3[47];
-    tmp_3[46] = evals[680] - tmp_3[41];
-    tmp_3[24] = evals[152] * Goldilocks::new(256);
-    tmp_3[24] = evals[151] + tmp_3[24];
-    tmp_3[47] = evals[187] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[188] * Goldilocks::new(16777216);
-    tmp_3[40] = tmp_3[24] + tmp_3[47];
-    tmp_3[24] = tmp_3[40] * Goldilocks::new(4294967296);
-    tmp_3[24] = tmp_3[46] - tmp_3[24];
-    tmp_3[24] = tmp_3[45] * tmp_3[24];
-    tmp_3[24] = tmp_3[48] + tmp_3[24];
-    tmp_3[47] = challenges[2] * tmp_3[24];
-    tmp_3[24] = evals[161] * Goldilocks::new(256);
-    tmp_3[24] = evals[160] + tmp_3[24];
-    tmp_3[48] = evals[196] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[48];
-    tmp_3[48] = evals[197] * Goldilocks::new(16777216);
-    tmp_3[39] = tmp_3[24] + tmp_3[48];
-    tmp_3[46] = evals[681] - tmp_3[39];
-    tmp_3[24] = evals[170] * Goldilocks::new(256);
-    tmp_3[24] = evals[169] + tmp_3[24];
-    tmp_3[48] = evals[205] * Goldilocks::new(65536);
-    tmp_3[24] = tmp_3[24] + tmp_3[48];
-    tmp_3[48] = evals[206] * Goldilocks::new(16777216);
-    tmp_3[48] = tmp_3[24] + tmp_3[48];
-    tmp_3[24] = tmp_3[48] * Goldilocks::new(4294967296);
-    tmp_3[24] = tmp_3[46] - tmp_3[24];
-    tmp_3[24] = tmp_3[45] * tmp_3[24];
-    tmp_3[24] = tmp_3[47] + tmp_3[24];
-    tmp_3[45] = challenges[2] * tmp_3[24];
-    tmp_3[24] = evals[658] * evals[982];
-    tmp_3[47] = evals[573] * evals[973];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[532] * evals[956];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[471] * evals[689];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[430] * evals[587];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[372] * evals[547];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[338] * evals[487];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[47] = evals[288] * evals[446];
-    tmp_3[24] = tmp_3[24] + tmp_3[47];
-    tmp_3[24] = evals[661] * tmp_3[24];
-    tmp_3[0] = tmp_3[49] * tmp_3[0];
-    tmp_3[0] = tmp_3[24] - tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[979];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - evals[981];
-    tmp_3[0] = tmp_3[50] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[967];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_29(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[2] - evals[971];
-    tmp_3[0] = tmp_3[51] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[948];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] - evals[952];
-    tmp_3[0] = tmp_3[52] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[45] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - evals[681];
-    tmp_3[0] = tmp_3[53] * tmp_3[0];
-    tmp_3[0] = tmp_3[45] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[2] = tmp_3[2] - evals[685];
-    tmp_3[2] = tmp_3[53] * tmp_3[2];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[53] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[979];
-    tmp_3[2] = evals[573] * evals[968];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[532] * evals[950];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[471] * evals[684];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[430] * evals[583];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[372] * evals[544];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[338] * evals[485];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = evals[288] * evals[445];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[2] = tmp_3[78] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] - tmp_3[2];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[53] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[658] * evals[980];
-    tmp_3[53] = evals[573] * evals[969];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[53] = evals[532] * evals[951];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[53] = evals[471] * evals[685];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[53] = evals[430] * evals[584];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[53] = evals[372] * evals[545];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[53] = evals[338] * evals[486];
-    tmp_3[0] = tmp_3[0] + tmp_3[53];
-    tmp_3[0] = tmp_3[0] + tmp_3[47];
-    tmp_3[47] = tmp_3[78] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] - tmp_3[47];
-    tmp_3[0] = evals[662] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[2] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[25] - evals[983];
-    tmp_3[0] = tmp_3[54] * tmp_3[0];
-    tmp_3[0] = tmp_3[2] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[25] = tmp_3[55] * tmp_3[25];
-    tmp_3[0] = tmp_3[0] + tmp_3[25];
-    tmp_3[25] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[744] - evals[958];
-    tmp_3[0] = tmp_3[56] * tmp_3[0];
-    tmp_3[0] = tmp_3[25] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[25] = tmp_3[56] * evals[745];
-    tmp_3[0] = tmp_3[0] + tmp_3[25];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[25] = tmp_3[56] * evals[746];
-    tmp_3[0] = tmp_3[0] + tmp_3[25];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[56] = tmp_3[56] * evals[747];
-    tmp_3[0] = tmp_3[0] + tmp_3[56];
-    tmp_3[56] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[744] - evals[663];
-    tmp_3[0] = tmp_3[57] * tmp_3[0];
-    tmp_3[0] = tmp_3[56] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[56] = tmp_3[57] * evals[745];
-    tmp_3[0] = tmp_3[0] + tmp_3[56];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[56] = tmp_3[57] * evals[746];
-    tmp_3[0] = tmp_3[0] + tmp_3[56];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[57] = tmp_3[57] * evals[747];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[58] = tmp_3[58] * evals[0];
-    tmp_3[34] = tmp_3[58] * tmp_3[34];
-    tmp_3[0] = tmp_3[0] + tmp_3[34];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[44] = evals[679] - tmp_3[44];
-    tmp_3[44] = tmp_3[58] * tmp_3[44];
-    tmp_3[0] = tmp_3[0] + tmp_3[44];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_30(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[43] = evals[680] - tmp_3[43];
-    tmp_3[43] = tmp_3[58] * tmp_3[43];
-    tmp_3[0] = tmp_3[0] + tmp_3[43];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[42] = evals[681] - tmp_3[42];
-    tmp_3[42] = tmp_3[58] * tmp_3[42];
-    tmp_3[0] = tmp_3[0] + tmp_3[42];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[41] = evals[682] - tmp_3[41];
-    tmp_3[41] = tmp_3[58] * tmp_3[41];
-    tmp_3[0] = tmp_3[0] + tmp_3[41];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[40] = evals[683] - tmp_3[40];
-    tmp_3[40] = tmp_3[58] * tmp_3[40];
-    tmp_3[0] = tmp_3[0] + tmp_3[40];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[39] = evals[684] - tmp_3[39];
-    tmp_3[39] = tmp_3[58] * tmp_3[39];
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[685] - tmp_3[48];
-    tmp_3[48] = tmp_3[58] * tmp_3[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[39] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[242] * Goldilocks::new(256);
-    tmp_3[0] = evals[241] + tmp_3[0];
-    tmp_3[48] = evals[277] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[278] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = evals[686] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[39] + tmp_3[0];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[251] * Goldilocks::new(256);
-    tmp_3[0] = evals[250] + tmp_3[0];
-    tmp_3[39] = evals[286] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[39] = evals[287] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = evals[687] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[39] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[224] * Goldilocks::new(256);
-    tmp_3[0] = evals[223] + tmp_3[0];
-    tmp_3[48] = evals[259] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[260] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = evals[688] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[39] + tmp_3[0];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[233] * Goldilocks::new(256);
-    tmp_3[0] = evals[232] + tmp_3[0];
-    tmp_3[39] = evals[268] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[39] = evals[269] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = evals[689] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[39] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[355] * Goldilocks::new(256);
-    tmp_3[0] = evals[354] + tmp_3[0];
-    tmp_3[48] = evals[555] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[556] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = evals[690] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[39] + tmp_3[0];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[393] * Goldilocks::new(256);
-    tmp_3[0] = evals[392] + tmp_3[0];
-    tmp_3[39] = evals[595] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[39] = evals[596] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = evals[691] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[39] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[454] * Goldilocks::new(256);
-    tmp_3[0] = evals[453] + tmp_3[0];
-    tmp_3[48] = evals[706] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[707] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = evals[692] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[39] + tmp_3[0];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[301] * Goldilocks::new(256);
-    tmp_3[0] = evals[300] + tmp_3[0];
-    tmp_3[39] = evals[494] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[39] = evals[495] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_31(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[693] - tmp_3[0];
-    tmp_3[0] = tmp_3[58] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[707] * Goldilocks::new(256);
-    tmp_3[0] = evals[706] + tmp_3[0];
-    tmp_3[48] = evals[992] * Goldilocks::new(65536);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[993] * Goldilocks::new(16777216);
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[59] = tmp_3[59] * tmp_3[0];
-    tmp_3[58] = tmp_3[58] + tmp_3[59];
-    tmp_3[58] = challenges[2] * tmp_3[58];
-    tmp_3[60] = tmp_3[60] * tmp_3[0];
-    tmp_3[58] = tmp_3[58] + tmp_3[60];
-    tmp_3[58] = challenges[2] * tmp_3[58];
-    tmp_3[61] = tmp_3[61] * tmp_3[0];
-    tmp_3[58] = tmp_3[58] + tmp_3[61];
-    tmp_3[58] = challenges[2] * tmp_3[58];
-    tmp_3[0] = tmp_3[62] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[74].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[74] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[75].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[75] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[83].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[83] * tmp_3[0];
-    tmp_3[0] = tmp_3[63] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] * evals[681];
-    tmp_3[63] = evals[679] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[62] = evals[680] * evals[682];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[0] = evals[684] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[61] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] * evals[682];
-    tmp_3[58] = evals[679] * evals[681];
-    tmp_3[0] = tmp_3[0] + tmp_3[58];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[62] = evals[680] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[0] = evals[685] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[61] + tmp_3[0];
-    tmp_3[61] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[678] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[62] = evals[680] * evals[681];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[62] = evals[679] * evals[682];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[0] = evals[686] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[61] + tmp_3[0];
-    tmp_3[61] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] * evals[690];
-    tmp_3[62] = evals[688] * evals[692];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[63] = evals[689] * evals[691];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[0] = evals[693] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[61] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] * evals[691];
-    tmp_3[61] = evals[688] * evals[690];
-    tmp_3[0] = tmp_3[0] + tmp_3[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[63] = evals[689] * evals[692];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[0] = evals[694] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[687] * evals[692];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[63] = evals[689] * evals[690];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[63] = evals[688] * evals[691];
-    tmp_3[0] = tmp_3[0] + tmp_3[63];
-    tmp_3[0] = evals[695] - tmp_3[0];
-    tmp_3[0] = evals[664] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[63] = evals[653] * evals[678];
-    tmp_3[43] = tmp_3[63] + tmp_3[64];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_32(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[44] = evals[655] * evals[684];
-    tmp_3[0] = tmp_3[43] + tmp_3[44];
-    tmp_3[34] = evals[656] * evals[687];
-    tmp_3[0] = tmp_3[0] + tmp_3[34];
-    tmp_3[62] = evals[942] * evals[678];
-    tmp_3[0] = tmp_3[0] + tmp_3[62];
-    tmp_3[61] = evals[943] * evals[681];
-    tmp_3[0] = tmp_3[0] + tmp_3[61];
-    tmp_3[0] = evals[946] - tmp_3[0];
-    tmp_3[0] = evals[666] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[60] = evals[653] * evals[679];
-    tmp_3[59] = evals[654] * evals[682];
-    tmp_3[57] = tmp_3[60] + tmp_3[59];
-    tmp_3[0] = tmp_3[57] + tmp_3[65];
-    tmp_3[56] = evals[656] * evals[688];
-    tmp_3[0] = tmp_3[0] + tmp_3[56];
-    tmp_3[3] = evals[942] * evals[679];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[48] = evals[943] * evals[682];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = evals[947] - tmp_3[0];
-    tmp_3[0] = evals[666] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[58] = challenges[2] * tmp_3[0];
-    tmp_3[39] = evals[653] * evals[680];
-    tmp_3[40] = evals[654] * evals[683];
-    tmp_3[25] = tmp_3[39] + tmp_3[40];
-    tmp_3[55] = evals[655] * evals[686];
-    tmp_3[0] = tmp_3[25] + tmp_3[55];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[41] = evals[942] * evals[680];
-    tmp_3[0] = tmp_3[0] + tmp_3[41];
-    tmp_3[42] = evals[943] * evals[683];
-    tmp_3[0] = tmp_3[0] + tmp_3[42];
-    tmp_3[0] = evals[948] - tmp_3[0];
-    tmp_3[0] = evals[666] * tmp_3[0];
-    tmp_3[0] = tmp_3[58] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[64] = tmp_3[63] - tmp_3[64];
-    tmp_3[58] = evals[657] * evals[684];
-    tmp_3[63] = tmp_3[64] + tmp_3[58];
-    tmp_3[2] = evals[941] * evals[687];
-    tmp_3[63] = tmp_3[63] - tmp_3[2];
-    tmp_3[62] = tmp_3[63] + tmp_3[62];
-    tmp_3[61] = tmp_3[62] - tmp_3[61];
-    tmp_3[61] = evals[949] - tmp_3[61];
-    tmp_3[61] = evals[666] * tmp_3[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[61];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[60] = tmp_3[60] - tmp_3[59];
-    tmp_3[61] = evals[657] * evals[685];
-    tmp_3[59] = tmp_3[60] + tmp_3[61];
-    tmp_3[62] = evals[941] * evals[688];
-    tmp_3[59] = tmp_3[59] - tmp_3[62];
-    tmp_3[3] = tmp_3[59] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] - tmp_3[48];
-    tmp_3[3] = evals[950] - tmp_3[3];
-    tmp_3[3] = evals[666] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[40] = tmp_3[39] - tmp_3[40];
-    tmp_3[3] = evals[657] * evals[686];
-    tmp_3[39] = tmp_3[40] + tmp_3[3];
-    tmp_3[48] = evals[941] * evals[689];
-    tmp_3[39] = tmp_3[39] - tmp_3[48];
-    tmp_3[39] = tmp_3[39] + tmp_3[41];
-    tmp_3[39] = tmp_3[39] - tmp_3[42];
-    tmp_3[39] = evals[951] - tmp_3[39];
-    tmp_3[39] = evals[666] * tmp_3[39];
-    tmp_3[0] = tmp_3[0] + tmp_3[39];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[43] = tmp_3[43] - tmp_3[44];
-    tmp_3[34] = tmp_3[43] - tmp_3[34];
-    tmp_3[43] = evals[942] * evals[684];
-    tmp_3[34] = tmp_3[34] + tmp_3[43];
-    tmp_3[44] = evals[944] * evals[687];
-    tmp_3[34] = tmp_3[34] + tmp_3[44];
-    tmp_3[34] = evals[952] - tmp_3[34];
-    tmp_3[34] = evals[666] * tmp_3[34];
-    tmp_3[0] = tmp_3[0] + tmp_3[34];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[57] = tmp_3[57] - tmp_3[65];
-    tmp_3[56] = tmp_3[57] - tmp_3[56];
-    tmp_3[57] = evals[942] * evals[685];
-    tmp_3[56] = tmp_3[56] + tmp_3[57];
-    tmp_3[65] = evals[944] * evals[688];
-    tmp_3[56] = tmp_3[56] + tmp_3[65];
-    tmp_3[56] = evals[953] - tmp_3[56];
-    tmp_3[56] = evals[666] * tmp_3[56];
-    tmp_3[0] = tmp_3[0] + tmp_3[56];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[25] = tmp_3[25] - tmp_3[55];
-    tmp_3[25] = tmp_3[25] - tmp_3[66];
-    tmp_3[66] = evals[942] * evals[686];
-    tmp_3[25] = tmp_3[25] + tmp_3[66];
-    tmp_3[55] = evals[944] * evals[689];
-    tmp_3[25] = tmp_3[25] + tmp_3[55];
-    tmp_3[25] = evals[954] - tmp_3[25];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_33(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[25] = evals[666] * tmp_3[25];
-    tmp_3[0] = tmp_3[0] + tmp_3[25];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[58] = tmp_3[64] - tmp_3[58];
-    tmp_3[2] = tmp_3[58] + tmp_3[2];
-    tmp_3[2] = tmp_3[2] + tmp_3[43];
-    tmp_3[2] = tmp_3[2] - tmp_3[44];
-    tmp_3[2] = evals[955] - tmp_3[2];
-    tmp_3[2] = evals[666] * tmp_3[2];
-    tmp_3[0] = tmp_3[0] + tmp_3[2];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[60] = tmp_3[60] - tmp_3[61];
-    tmp_3[60] = tmp_3[60] + tmp_3[62];
-    tmp_3[57] = tmp_3[60] + tmp_3[57];
-    tmp_3[57] = tmp_3[57] - tmp_3[65];
-    tmp_3[57] = evals[956] - tmp_3[57];
-    tmp_3[57] = evals[666] * tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[3] = tmp_3[40] - tmp_3[3];
-    tmp_3[3] = tmp_3[3] + tmp_3[48];
-    tmp_3[3] = tmp_3[3] + tmp_3[66];
-    tmp_3[3] = tmp_3[3] - tmp_3[55];
-    tmp_3[3] = evals[957] - tmp_3[3];
-    tmp_3[3] = evals[666] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[55] = challenges[2] * tmp_3[0];
-    tmp_3[3] = evals[693] * evals[693];
-    tmp_3[0] = evals[694] * evals[695];
-    tmp_3[40] = tmp_3[0] + tmp_3[0];
-    tmp_3[3] = tmp_3[3] + tmp_3[40];
-    tmp_3[3] = evals[949] - tmp_3[3];
-    tmp_3[3] = evals[665] * tmp_3[3];
-    tmp_3[3] = tmp_3[55] + tmp_3[3];
-    tmp_3[48] = challenges[2] * tmp_3[3];
-    tmp_3[0] = evals[690] * evals[949];
-    tmp_3[3] = evals[691] * evals[951];
-    tmp_3[55] = evals[692] * evals[950];
-    tmp_3[57] = tmp_3[3] + tmp_3[55];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[66] = evals[952] - tmp_3[0];
-    tmp_3[55] = evals[687] * evals[693];
-    tmp_3[0] = evals[688] * evals[695];
-    tmp_3[3] = evals[689] * evals[694];
-    tmp_3[3] = tmp_3[0] + tmp_3[3];
-    tmp_3[55] = tmp_3[55] + tmp_3[3];
-    tmp_3[55] = tmp_3[66] - tmp_3[55];
-    tmp_3[55] = tmp_3[55] - evals[684];
-    tmp_3[55] = evals[665] * tmp_3[55];
-    tmp_3[48] = tmp_3[48] + tmp_3[55];
-    tmp_3[0] = challenges[2] * tmp_3[48];
-    tmp_3[55] = evals[952] * evals[949];
-    tmp_3[48] = evals[953] * evals[951];
-    tmp_3[65] = tmp_3[48] + tmp_3[67];
-    tmp_3[55] = tmp_3[55] + tmp_3[65];
-    tmp_3[66] = evals[946] - tmp_3[55];
-    tmp_3[67] = evals[681] * evals[693];
-    tmp_3[55] = evals[682] * evals[695];
-    tmp_3[48] = evals[683] * evals[694];
-    tmp_3[48] = tmp_3[55] + tmp_3[48];
-    tmp_3[67] = tmp_3[67] + tmp_3[48];
-    tmp_3[66] = tmp_3[66] - tmp_3[67];
-    tmp_3[66] = tmp_3[66] - evals[678];
-    tmp_3[66] = evals[665] * tmp_3[66];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[68] = tmp_3[68] + tmp_3[68];
-    tmp_3[40] = tmp_3[68] + tmp_3[40];
-    tmp_3[66] = evals[695] * evals[695];
-    tmp_3[40] = tmp_3[40] + tmp_3[66];
-    tmp_3[40] = evals[950] - tmp_3[40];
-    tmp_3[40] = evals[665] * tmp_3[40];
-    tmp_3[0] = tmp_3[0] + tmp_3[40];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] * evals[950];
-    tmp_3[40] = evals[691] * evals[949];
-    tmp_3[0] = tmp_3[0] + tmp_3[40];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[67] = evals[692] * evals[951];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[40] = evals[953] - tmp_3[0];
-    tmp_3[0] = evals[687] * evals[694];
-    tmp_3[57] = evals[688] * evals[693];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[689] * evals[695];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[40] - tmp_3[0];
-    tmp_3[0] = tmp_3[0] - evals[685];
-    tmp_3[0] = evals[665] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[40] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[952] * evals[950];
-    tmp_3[68] = evals[953] * evals[949];
-    tmp_3[0] = tmp_3[0] + tmp_3[68];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[68] = evals[947] - tmp_3[0];
-    tmp_3[0] = evals[681] * evals[694];
-    tmp_3[65] = evals[682] * evals[693];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_34(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[48] = evals[683] * evals[695];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = tmp_3[68] - tmp_3[0];
-    tmp_3[0] = tmp_3[0] - evals[679];
-    tmp_3[0] = evals[665] * tmp_3[0];
-    tmp_3[0] = tmp_3[40] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[40] = evals[693] * evals[695];
-    tmp_3[0] = evals[694] * evals[694];
-    tmp_3[0] = tmp_3[40] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[40];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = evals[951] - tmp_3[0];
-    tmp_3[0] = evals[665] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[66] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] * evals[951];
-    tmp_3[68] = evals[691] * evals[950];
-    tmp_3[0] = tmp_3[0] + tmp_3[68];
-    tmp_3[68] = evals[692] * evals[949];
-    tmp_3[0] = tmp_3[0] + tmp_3[68];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[68] = evals[954] - tmp_3[0];
-    tmp_3[0] = evals[687] * evals[695];
-    tmp_3[67] = evals[688] * evals[694];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[67] = evals[689] * evals[693];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[68] - tmp_3[0];
-    tmp_3[0] = tmp_3[0] - evals[686];
-    tmp_3[0] = evals[665] * tmp_3[0];
-    tmp_3[0] = tmp_3[66] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[952] * evals[951];
-    tmp_3[66] = evals[953] * evals[950];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[66] = evals[954] * evals[949];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[66] = evals[948] - tmp_3[0];
-    tmp_3[0] = evals[681] * evals[695];
-    tmp_3[69] = evals[682] * evals[694];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[69] = evals[683] * evals[693];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = tmp_3[66] - tmp_3[0];
-    tmp_3[0] = tmp_3[0] - evals[680];
-    tmp_3[0] = evals[665] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[690].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[69] = evals[691].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = tmp_3[48] * tmp_3[69];
-    tmp_3[66] = evals[667] * tmp_3[0];
-    tmp_3[0] = evals[678] - evals[692];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[679] - evals[693];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[680] - evals[694];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[690] * tmp_3[69];
-    tmp_3[66] = evals[667] * tmp_3[0];
-    tmp_3[0] = evals[681] - evals[692];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[682] - evals[693];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[683] - evals[694];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] * evals[691];
-    tmp_3[66] = evals[667] * tmp_3[0];
-    tmp_3[0] = evals[684] - evals[692];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[685] - evals[693];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[68] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[686] - evals[694];
-    tmp_3[0] = tmp_3[66] * tmp_3[0];
-    tmp_3[0] = tmp_3[68] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[68] = evals[667] * tmp_3[70];
-    tmp_3[70] = evals[687] - evals[692];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_35(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[70] = tmp_3[68] * tmp_3[70];
-    tmp_3[0] = tmp_3[0] + tmp_3[70];
-    tmp_3[70] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[688] - evals[693];
-    tmp_3[0] = tmp_3[68] * tmp_3[0];
-    tmp_3[0] = tmp_3[70] + tmp_3[0];
-    tmp_3[70] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[689] - evals[694];
-    tmp_3[0] = tmp_3[68] * tmp_3[0];
-    tmp_3[0] = tmp_3[70] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[690] * tmp_3[48];
-    tmp_3[48] = evals[667] * tmp_3[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[69] = evals[691] * tmp_3[69];
-    tmp_3[69] = evals[667] * tmp_3[69];
-    tmp_3[0] = tmp_3[0] + tmp_3[69];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[69] = evals[678] - evals[687];
-    tmp_3[0] = evals[682] - evals[678];
-    tmp_3[0] = evals[686] * tmp_3[0];
-    tmp_3[0] = tmp_3[69] + tmp_3[0];
-    tmp_3[0] = evals[668] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[69] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[679] - evals[688];
-    tmp_3[0] = evals[683] - evals[679];
-    tmp_3[0] = evals[686] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[0] = evals[668] * tmp_3[0];
-    tmp_3[0] = tmp_3[69] + tmp_3[0];
-    tmp_3[48] = challenges[2] * tmp_3[0];
-    tmp_3[69] = evals[680] - evals[689];
-    tmp_3[0] = evals[684] - evals[680];
-    tmp_3[0] = evals[686] * tmp_3[0];
-    tmp_3[0] = tmp_3[69] + tmp_3[0];
-    tmp_3[0] = evals[668] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[69] = challenges[2] * tmp_3[0];
-    tmp_3[48] = evals[681] - evals[690];
-    tmp_3[0] = evals[685] - evals[681];
-    tmp_3[0] = evals[686] * tmp_3[0];
-    tmp_3[0] = tmp_3[48] + tmp_3[0];
-    tmp_3[0] = evals[668] * tmp_3[0];
-    tmp_3[0] = tmp_3[69] + tmp_3[0];
-    tmp_3[0] = challenges[2] * tmp_3[0];
-    tmp_3[71] = evals[668] * tmp_3[71];
-    tmp_3[0] = tmp_3[0] + tmp_3[71];
-    tmp_3[60] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[782] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[764];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[732];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[69] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[783] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[765];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[733];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[71] = tmp_3[0] + challenges[1];
-    tmp_3[70] = tmp_3[69] * tmp_3[71];
-    tmp_3[0] = evals[780] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[766];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[734];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[70] * tmp_3[48];
-    tmp_3[0] = evals[781] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[767];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[735];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[68] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[66] * tmp_3[68];
-    tmp_3[0] = evals[813] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[812];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[796];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[716];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[65] = tmp_3[67] * tmp_3[3];
-    tmp_3[0] = evals[815] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[814];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_36(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[797];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[717];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[40] = tmp_3[0] + challenges[1];
-    tmp_3[55] = tmp_3[65] * tmp_3[40];
-    tmp_3[0] = evals[817] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[816];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[798];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[718];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[57] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[55] * tmp_3[57];
-    tmp_3[0] = evals[915] * tmp_3[0];
-    tmp_3[62] = tmp_3[79].sub_from_scalar(Goldilocks::new(0));
-    tmp_3[71] = tmp_3[62] * tmp_3[71];
-    tmp_3[69] = tmp_3[62] * tmp_3[69];
-    tmp_3[69] = tmp_3[71] + tmp_3[69];
-    tmp_3[48] = tmp_3[69] * tmp_3[48];
-    tmp_3[70] = tmp_3[62] * tmp_3[70];
-    tmp_3[48] = tmp_3[48] + tmp_3[70];
-    tmp_3[48] = tmp_3[48] * tmp_3[68];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[48] = tmp_3[48] + tmp_3[66];
-    tmp_3[3] = tmp_3[48] * tmp_3[3];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[3] = tmp_3[3] * tmp_3[40];
-    tmp_3[65] = tmp_3[62] * tmp_3[65];
-    tmp_3[3] = tmp_3[3] + tmp_3[65];
-    tmp_3[3] = tmp_3[3] * tmp_3[57];
-    tmp_3[55] = tmp_3[62] * tmp_3[55];
-    tmp_3[3] = tmp_3[3] + tmp_3[55];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[60] + tmp_3[0];
-    tmp_3[70] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[819] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[818];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[799];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[719];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[863] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[844];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[780];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[60] = tmp_3[0] + challenges[1];
-    tmp_3[57] = tmp_3[3] * tmp_3[60];
-    tmp_3[0] = evals[860] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[845];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[781];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[55] = tmp_3[0] + challenges[1];
-    tmp_3[40] = tmp_3[57] * tmp_3[55];
-    tmp_3[0] = evals[861] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[846];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[782];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[65] = tmp_3[0] + challenges[1];
-    tmp_3[48] = tmp_3[40] * tmp_3[65];
-    tmp_3[0] = evals[862] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[847];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[783];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[67] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[48] * tmp_3[67];
-    tmp_3[0] = evals[892] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[876];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[72];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[72] = tmp_3[0] + challenges[1];
-    tmp_3[68] = tmp_3[66] * tmp_3[72];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_37(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[893] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[877];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[73];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[73] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[68] * tmp_3[73];
-    tmp_3[0] = evals[916] * tmp_3[0];
-    tmp_3[60] = tmp_3[62] * tmp_3[60];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[60] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[55];
-    tmp_3[57] = tmp_3[62] * tmp_3[57];
-    tmp_3[3] = tmp_3[3] + tmp_3[57];
-    tmp_3[3] = tmp_3[3] * tmp_3[65];
-    tmp_3[40] = tmp_3[62] * tmp_3[40];
-    tmp_3[3] = tmp_3[3] + tmp_3[40];
-    tmp_3[3] = tmp_3[3] * tmp_3[67];
-    tmp_3[48] = tmp_3[62] * tmp_3[48];
-    tmp_3[3] = tmp_3[3] + tmp_3[48];
-    tmp_3[3] = tmp_3[3] * tmp_3[72];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[3] = tmp_3[3] + tmp_3[66];
-    tmp_3[3] = tmp_3[3] * tmp_3[73];
-    tmp_3[68] = tmp_3[62] * tmp_3[68];
-    tmp_3[3] = tmp_3[3] + tmp_3[68];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[70] + tmp_3[0];
-    tmp_3[40] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[894] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[878];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[74];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[70] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[895] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[879];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[75];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[74] = tmp_3[0] + challenges[1];
-    tmp_3[68] = tmp_3[70] * tmp_3[74];
-    tmp_3[75] = tmp_3[76] * challenges[0];
-    tmp_3[76] = evals[573] * Goldilocks::new(2);
-    tmp_3[0] = evals[532] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[76] + tmp_3[0];
-    tmp_3[76] = evals[471] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[430] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[372] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[338] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[288] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[279] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[270] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[261] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[252] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[0] = tmp_3[0] + evals[243];
-    tmp_3[76] = evals[234] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[225] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[216] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[207] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[198] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[189] * Goldilocks::new(13);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[180] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[171] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[162] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[153] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[144] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[135] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[126] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[117] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[108] * Goldilocks::new(13);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_38(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[99] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[92] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[87] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[0] = tmp_3[0] + evals[84];
-    tmp_3[76] = evals[79] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[78] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[77] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[76] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[67] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[66] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[56] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[55] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[54] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[45] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[44] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[43] * Goldilocks::new(13);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[33] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[32] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[31] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[14] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[0] = tmp_3[0] + evals[13];
-    tmp_3[76] = evals[12] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[11] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[2] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[1] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[76];
-    tmp_3[76] = evals[0] * Goldilocks::new(7);
-    tmp_3[57] = tmp_3[0] + tmp_3[76];
-    tmp_3[65] = evals[659] * Goldilocks::new(4);
-    tmp_3[76] = tmp_3[65] * Goldilocks::new(16);
-    tmp_3[0] = tmp_3[57] + tmp_3[76];
-    tmp_3[0] = tmp_3[75] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(500);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[73] = tmp_3[68] * tmp_3[3];
-    tmp_3[75] = tmp_3[77] * challenges[0];
-    tmp_3[77] = evals[573] * Goldilocks::new(3);
-    tmp_3[77] = evals[658] + tmp_3[77];
-    tmp_3[0] = evals[532] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[77] + tmp_3[0];
-    tmp_3[77] = evals[471] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[430] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[372] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[338] * Goldilocks::new(13);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[288] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[279] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[270] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[252] * Goldilocks::new(13);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[243] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[234] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[225] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[216] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[207] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[198] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[189] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[180] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[171] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[153] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_39(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + evals[144];
-    tmp_3[77] = evals[135] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[126] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[117] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[108] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[92] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[87] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[84] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[79] * Goldilocks::new(13);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[78] * Goldilocks::new(11);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[77] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[76] * Goldilocks::new(8);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[67] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[66] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[0] = tmp_3[0] + evals[57];
-    tmp_3[77] = evals[56] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[55] * Goldilocks::new(14);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[54] * Goldilocks::new(5);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[45] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[0] = tmp_3[0] + evals[44];
-    tmp_3[77] = evals[43] * Goldilocks::new(3);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[34] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[33] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[32] * Goldilocks::new(7);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[31] * Goldilocks::new(15);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[13] * Goldilocks::new(9);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[12] * Goldilocks::new(6);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[11] * Goldilocks::new(10);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[2] * Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[1] * Goldilocks::new(4);
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[77] = evals[0] * Goldilocks::new(13);
-    tmp_3[55] = tmp_3[0] + tmp_3[77];
-    tmp_3[76] = tmp_3[55] + tmp_3[76];
-    tmp_3[75] = tmp_3[75] + tmp_3[76];
-    tmp_3[75] = tmp_3[75] * challenges[0];
-    tmp_3[75] = tmp_3[75] + Goldilocks::new(500);
-    tmp_3[76] = tmp_3[75] + challenges[1];
-    tmp_3[77] = tmp_3[73] * tmp_3[76];
-    tmp_3[75] = evals[750] * challenges[0];
-    tmp_3[75] = tmp_3[75] + Goldilocks::new(250);
-    tmp_3[0] = tmp_3[75] + challenges[1];
-    tmp_3[72] = tmp_3[77] * tmp_3[0];
-    tmp_3[75] = evals[758] * challenges[0];
-    tmp_3[75] = tmp_3[75] + Goldilocks::new(250);
-    tmp_3[66] = tmp_3[75] + challenges[1];
-    tmp_3[67] = tmp_3[72] * tmp_3[66];
-    tmp_3[75] = evals[710] * challenges[0];
-    tmp_3[75] = tmp_3[75] + Goldilocks::new(250);
-    tmp_3[48] = tmp_3[75] + challenges[1];
-    tmp_3[75] = tmp_3[67] * tmp_3[48];
-    tmp_3[75] = evals[917] * tmp_3[75];
-    tmp_3[74] = tmp_3[62] * tmp_3[74];
-    tmp_3[70] = tmp_3[62] * tmp_3[70];
-    tmp_3[70] = tmp_3[74] + tmp_3[70];
-    tmp_3[70] = tmp_3[70] * tmp_3[3];
-    tmp_3[3] = tmp_3[78] * Goldilocks::new(6);
-    tmp_3[78] = evals[279] + evals[270];
-    tmp_3[78] = tmp_3[78] + evals[261];
-    tmp_3[78] = tmp_3[78] + evals[252];
-    tmp_3[78] = tmp_3[78] + evals[243];
-    tmp_3[78] = tmp_3[78] + evals[234];
-    tmp_3[78] = tmp_3[78] + evals[225];
-    tmp_3[78] = tmp_3[78] + evals[216];
-    tmp_3[78] = tmp_3[78] + evals[207];
-    tmp_3[78] = tmp_3[78] + evals[198];
-    tmp_3[78] = tmp_3[78] + evals[189];
-    tmp_3[78] = tmp_3[78] + evals[180];
-    tmp_3[78] = tmp_3[78] + evals[171];
-    tmp_3[78] = tmp_3[78] + evals[162];
-    tmp_3[78] = tmp_3[78] + evals[153];
-    tmp_3[78] = tmp_3[78] + evals[144];
-    tmp_3[78] = tmp_3[78] + evals[135];
-    tmp_3[78] = tmp_3[78] + evals[126];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_40(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[78] = tmp_3[78] + evals[117];
-    tmp_3[78] = tmp_3[78] + evals[108];
-    tmp_3[78] = tmp_3[78] + evals[99];
-    tmp_3[78] = tmp_3[78] + evals[92];
-    tmp_3[78] = tmp_3[78] + evals[87];
-    tmp_3[78] = tmp_3[78] + evals[84];
-    tmp_3[78] = tmp_3[78] + evals[79];
-    tmp_3[78] = tmp_3[78] + evals[78];
-    tmp_3[78] = tmp_3[78] + evals[77];
-    tmp_3[78] = tmp_3[78] + evals[76];
-    tmp_3[78] = tmp_3[78] + evals[67];
-    tmp_3[78] = tmp_3[78] + evals[66];
-    tmp_3[78] = tmp_3[78] + evals[57];
-    tmp_3[78] = tmp_3[78] + evals[56];
-    tmp_3[78] = tmp_3[78] + evals[55];
-    tmp_3[78] = tmp_3[78] + evals[54];
-    tmp_3[78] = tmp_3[78] + evals[45];
-    tmp_3[78] = tmp_3[78] + evals[44];
-    tmp_3[78] = tmp_3[78] + evals[43];
-    tmp_3[78] = tmp_3[78] + evals[34];
-    tmp_3[78] = tmp_3[78] + evals[33];
-    tmp_3[78] = tmp_3[78] + evals[32];
-    tmp_3[78] = tmp_3[78] + evals[31];
-    tmp_3[78] = tmp_3[78] + evals[14];
-    tmp_3[78] = tmp_3[78] + evals[13];
-    tmp_3[78] = tmp_3[78] + evals[12];
-    tmp_3[78] = tmp_3[78] + evals[11];
-    tmp_3[78] = tmp_3[78] + evals[2];
-    tmp_3[78] = tmp_3[78] + evals[1];
-    tmp_3[78] = tmp_3[78] + evals[0];
-    tmp_3[3] = tmp_3[3] - tmp_3[78];
-    tmp_3[78] = tmp_3[79] * tmp_3[3];
-    tmp_3[68] = tmp_3[78] * tmp_3[68];
-    tmp_3[68] = tmp_3[70] + tmp_3[68];
-    tmp_3[68] = tmp_3[68] * tmp_3[76];
-    tmp_3[73] = tmp_3[78] * tmp_3[73];
-    tmp_3[68] = tmp_3[68] + tmp_3[73];
-    tmp_3[0] = tmp_3[68] * tmp_3[0];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[0] = tmp_3[0] * tmp_3[66];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[0] = tmp_3[0] + tmp_3[72];
-    tmp_3[0] = tmp_3[0] * tmp_3[48];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[0] = tmp_3[75] - tmp_3[0];
-    tmp_3[0] = tmp_3[40] + tmp_3[0];
-    tmp_3[79] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[751] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[75] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[759] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[40] = tmp_3[0] + challenges[1];
-    tmp_3[48] = tmp_3[75] * tmp_3[40];
-    tmp_3[0] = evals[711] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[67] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[48] * tmp_3[67];
-    tmp_3[0] = evals[786] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[768];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[736];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[72] = tmp_3[0] + challenges[1];
-    tmp_3[68] = tmp_3[66] * tmp_3[72];
-    tmp_3[0] = evals[787] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[769];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[737];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[77] = tmp_3[0] + challenges[1];
-    tmp_3[76] = tmp_3[68] * tmp_3[77];
-    tmp_3[0] = evals[784] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[770];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[738];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[73] = tmp_3[0] + challenges[1];
-    tmp_3[3] = tmp_3[76] * tmp_3[73];
-    tmp_3[0] = evals[785] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[771];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[739];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[70] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[3] * tmp_3[70];
-    tmp_3[0] = evals[918] * tmp_3[0];
-    tmp_3[40] = tmp_3[62] * tmp_3[40];
-    tmp_3[75] = tmp_3[62] * tmp_3[75];
-    tmp_3[40] = tmp_3[40] + tmp_3[75];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_41(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[40] = tmp_3[40] * tmp_3[67];
-    tmp_3[48] = tmp_3[62] * tmp_3[48];
-    tmp_3[40] = tmp_3[40] + tmp_3[48];
-    tmp_3[40] = tmp_3[40] * tmp_3[72];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[40] = tmp_3[40] + tmp_3[66];
-    tmp_3[40] = tmp_3[40] * tmp_3[77];
-    tmp_3[68] = tmp_3[62] * tmp_3[68];
-    tmp_3[40] = tmp_3[40] + tmp_3[68];
-    tmp_3[40] = tmp_3[40] * tmp_3[73];
-    tmp_3[76] = tmp_3[62] * tmp_3[76];
-    tmp_3[40] = tmp_3[40] + tmp_3[76];
-    tmp_3[40] = tmp_3[40] * tmp_3[70];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[40] + tmp_3[3];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[79] + tmp_3[0];
-    tmp_3[75] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[821] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[820];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[800];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[720];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[823] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[822];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[801];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[721];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[79] = tmp_3[0] + challenges[1];
-    tmp_3[70] = tmp_3[3] * tmp_3[79];
-    tmp_3[0] = evals[825] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[824];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[802];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[722];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[40] = tmp_3[0] + challenges[1];
-    tmp_3[73] = tmp_3[70] * tmp_3[40];
-    tmp_3[0] = evals[827] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[826];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[803];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[723];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[76] = tmp_3[0] + challenges[1];
-    tmp_3[77] = tmp_3[73] * tmp_3[76];
-    tmp_3[0] = evals[867] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[848];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[784];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[68] = tmp_3[0] + challenges[1];
-    tmp_3[72] = tmp_3[77] * tmp_3[68];
-    tmp_3[0] = evals[864] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[849];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[785];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[66] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[72] * tmp_3[66];
-    tmp_3[0] = evals[865] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[850];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[786];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[67] * tmp_3[48];
-    tmp_3[0] = evals[919] * tmp_3[0];
-    tmp_3[79] = tmp_3[62] * tmp_3[79];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[79] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[40];
-    tmp_3[70] = tmp_3[62] * tmp_3[70];
-    tmp_3[3] = tmp_3[3] + tmp_3[70];
-    tmp_3[3] = tmp_3[3] * tmp_3[76];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_42(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[73] = tmp_3[62] * tmp_3[73];
-    tmp_3[3] = tmp_3[3] + tmp_3[73];
-    tmp_3[3] = tmp_3[3] * tmp_3[68];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[3] = tmp_3[3] + tmp_3[77];
-    tmp_3[3] = tmp_3[3] * tmp_3[66];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[3] = tmp_3[3] + tmp_3[72];
-    tmp_3[3] = tmp_3[3] * tmp_3[48];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[75] + tmp_3[0];
-    tmp_3[77] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[866] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[851];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[787];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[75] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[896] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[880];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[80];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[80] = tmp_3[0] + challenges[1];
-    tmp_3[3] = tmp_3[75] * tmp_3[80];
-    tmp_3[0] = evals[897] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[881];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[81];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[81] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[3] * tmp_3[81];
-    tmp_3[0] = evals[898] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[882];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[82];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[82] = tmp_3[0] + challenges[1];
-    tmp_3[72] = tmp_3[67] * tmp_3[82];
-    tmp_3[0] = evals[899] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[883];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[83];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[72] * tmp_3[48];
-    tmp_3[0] = tmp_3[84] * challenges[0];
-    tmp_3[84] = tmp_3[65] + Goldilocks::new(1);
-    tmp_3[83] = tmp_3[84] * Goldilocks::new(16);
-    tmp_3[84] = tmp_3[57] + tmp_3[83];
-    tmp_3[0] = tmp_3[0] + tmp_3[84];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(500);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[84] = tmp_3[66] * tmp_3[0];
-    tmp_3[85] = tmp_3[85] * challenges[0];
-    tmp_3[83] = tmp_3[55] + tmp_3[83];
-    tmp_3[83] = tmp_3[85] + tmp_3[83];
-    tmp_3[83] = tmp_3[83] * challenges[0];
-    tmp_3[83] = tmp_3[83] + Goldilocks::new(500);
-    tmp_3[85] = tmp_3[83] + challenges[1];
-    tmp_3[83] = tmp_3[84] * tmp_3[85];
-    tmp_3[83] = evals[920] * tmp_3[83];
-    tmp_3[80] = tmp_3[62] * tmp_3[80];
-    tmp_3[75] = tmp_3[62] * tmp_3[75];
-    tmp_3[75] = tmp_3[80] + tmp_3[75];
-    tmp_3[75] = tmp_3[75] * tmp_3[81];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[75] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[82];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[3] = tmp_3[3] * tmp_3[48];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[3] = tmp_3[3] + tmp_3[72];
-    tmp_3[0] = tmp_3[3] * tmp_3[0];
-    tmp_3[66] = tmp_3[78] * tmp_3[66];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = tmp_3[0] * tmp_3[85];
-    tmp_3[84] = tmp_3[78] * tmp_3[84];
-    tmp_3[0] = tmp_3[0] + tmp_3[84];
-    tmp_3[0] = tmp_3[83] - tmp_3[0];
-    tmp_3[0] = tmp_3[77] + tmp_3[0];
-    tmp_3[80] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[752] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[83] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[760] * challenges[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_43(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[77] = tmp_3[0] + challenges[1];
-    tmp_3[85] = tmp_3[83] * tmp_3[77];
-    tmp_3[0] = evals[712] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[84] = tmp_3[0] + challenges[1];
-    tmp_3[3] = tmp_3[85] * tmp_3[84];
-    tmp_3[0] = evals[753] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[66] = tmp_3[0] + challenges[1];
-    tmp_3[48] = tmp_3[3] * tmp_3[66];
-    tmp_3[0] = evals[761] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[72] = tmp_3[0] + challenges[1];
-    tmp_3[82] = tmp_3[48] * tmp_3[72];
-    tmp_3[0] = evals[713] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[67] = tmp_3[0] + challenges[1];
-    tmp_3[81] = tmp_3[82] * tmp_3[67];
-    tmp_3[0] = evals[790] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[772];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[740];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[75] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[81] * tmp_3[75];
-    tmp_3[0] = evals[921] * tmp_3[0];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[83] = tmp_3[62] * tmp_3[83];
-    tmp_3[77] = tmp_3[77] + tmp_3[83];
-    tmp_3[77] = tmp_3[77] * tmp_3[84];
-    tmp_3[85] = tmp_3[62] * tmp_3[85];
-    tmp_3[77] = tmp_3[77] + tmp_3[85];
-    tmp_3[66] = tmp_3[77] * tmp_3[66];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[66] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[72];
-    tmp_3[48] = tmp_3[62] * tmp_3[48];
-    tmp_3[3] = tmp_3[3] + tmp_3[48];
-    tmp_3[3] = tmp_3[3] * tmp_3[67];
-    tmp_3[82] = tmp_3[62] * tmp_3[82];
-    tmp_3[3] = tmp_3[3] + tmp_3[82];
-    tmp_3[3] = tmp_3[3] * tmp_3[75];
-    tmp_3[81] = tmp_3[62] * tmp_3[81];
-    tmp_3[3] = tmp_3[3] + tmp_3[81];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[80] + tmp_3[0];
-    tmp_3[83] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[791] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[773];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[741];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[788] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[774];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[742];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[80] = tmp_3[0] + challenges[1];
-    tmp_3[75] = tmp_3[3] * tmp_3[80];
-    tmp_3[0] = evals[789] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[775];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[743];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[81] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[75] * tmp_3[81];
-    tmp_3[0] = evals[829] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[828];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[804];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[724];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[82] = tmp_3[0] + challenges[1];
-    tmp_3[72] = tmp_3[67] * tmp_3[82];
-    tmp_3[0] = evals[831] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[830];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[805];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[725];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[77] = tmp_3[72] * tmp_3[48];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_44(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[833] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[832];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[806];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[726];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[66] = tmp_3[0] + challenges[1];
-    tmp_3[84] = tmp_3[77] * tmp_3[66];
-    tmp_3[0] = evals[835] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[834];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[807];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[727];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[85] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[84] * tmp_3[85];
-    tmp_3[0] = evals[922] * tmp_3[0];
-    tmp_3[80] = tmp_3[62] * tmp_3[80];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[80] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[81];
-    tmp_3[75] = tmp_3[62] * tmp_3[75];
-    tmp_3[3] = tmp_3[3] + tmp_3[75];
-    tmp_3[3] = tmp_3[3] * tmp_3[82];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[3] = tmp_3[3] * tmp_3[48];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[3] = tmp_3[3] + tmp_3[72];
-    tmp_3[3] = tmp_3[3] * tmp_3[66];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[3] = tmp_3[3] + tmp_3[77];
-    tmp_3[3] = tmp_3[3] * tmp_3[85];
-    tmp_3[84] = tmp_3[62] * tmp_3[84];
-    tmp_3[3] = tmp_3[3] + tmp_3[84];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[83] + tmp_3[0];
-    tmp_3[82] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[871] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[852];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[788];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[868] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[853];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[789];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[83] = tmp_3[0] + challenges[1];
-    tmp_3[85] = tmp_3[3] * tmp_3[83];
-    tmp_3[0] = evals[869] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[854];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[790];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[84] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[85] * tmp_3[84];
-    tmp_3[0] = evals[870] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[855];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[791];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[77] = tmp_3[0] + challenges[1];
-    tmp_3[72] = tmp_3[66] * tmp_3[77];
-    tmp_3[0] = evals[900] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[884];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[86] = tmp_3[0] + challenges[1];
-    tmp_3[48] = tmp_3[72] * tmp_3[86];
-    tmp_3[0] = evals[901] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[885];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[87];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[87] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[48] * tmp_3[87];
-    tmp_3[0] = evals[902] * challenges[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_45(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[886];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[88];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[88] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[67] * tmp_3[88];
-    tmp_3[0] = evals[923] * tmp_3[0];
-    tmp_3[83] = tmp_3[62] * tmp_3[83];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[83] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[84];
-    tmp_3[85] = tmp_3[62] * tmp_3[85];
-    tmp_3[3] = tmp_3[3] + tmp_3[85];
-    tmp_3[3] = tmp_3[3] * tmp_3[77];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[3] = tmp_3[3] + tmp_3[66];
-    tmp_3[3] = tmp_3[3] * tmp_3[86];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[3] = tmp_3[3] + tmp_3[72];
-    tmp_3[3] = tmp_3[3] * tmp_3[87];
-    tmp_3[48] = tmp_3[62] * tmp_3[48];
-    tmp_3[3] = tmp_3[3] + tmp_3[48];
-    tmp_3[3] = tmp_3[3] * tmp_3[88];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[82] + tmp_3[0];
-    tmp_3[77] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[903] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[887];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[89];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[82] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[90] * challenges[0];
-    tmp_3[90] = tmp_3[65] + Goldilocks::new(2);
-    tmp_3[89] = tmp_3[90] * Goldilocks::new(16);
-    tmp_3[90] = tmp_3[57] + tmp_3[89];
-    tmp_3[0] = tmp_3[0] + tmp_3[90];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(500);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[90] = tmp_3[82] * tmp_3[0];
-    tmp_3[91] = tmp_3[91] * challenges[0];
-    tmp_3[89] = tmp_3[55] + tmp_3[89];
-    tmp_3[89] = tmp_3[91] + tmp_3[89];
-    tmp_3[89] = tmp_3[89] * challenges[0];
-    tmp_3[89] = tmp_3[89] + Goldilocks::new(500);
-    tmp_3[91] = tmp_3[89] + challenges[1];
-    tmp_3[67] = tmp_3[90] * tmp_3[91];
-    tmp_3[89] = evals[754] * challenges[0];
-    tmp_3[89] = tmp_3[89] + Goldilocks::new(250);
-    tmp_3[3] = tmp_3[89] + challenges[1];
-    tmp_3[48] = tmp_3[67] * tmp_3[3];
-    tmp_3[89] = evals[762] * challenges[0];
-    tmp_3[89] = tmp_3[89] + Goldilocks::new(250);
-    tmp_3[88] = tmp_3[89] + challenges[1];
-    tmp_3[72] = tmp_3[48] * tmp_3[88];
-    tmp_3[89] = evals[714] * challenges[0];
-    tmp_3[89] = tmp_3[89] + Goldilocks::new(250);
-    tmp_3[87] = tmp_3[89] + challenges[1];
-    tmp_3[66] = tmp_3[72] * tmp_3[87];
-    tmp_3[89] = evals[755] * challenges[0];
-    tmp_3[89] = tmp_3[89] + Goldilocks::new(250);
-    tmp_3[86] = tmp_3[89] + challenges[1];
-    tmp_3[89] = tmp_3[66] * tmp_3[86];
-    tmp_3[89] = evals[924] * tmp_3[89];
-    tmp_3[0] = tmp_3[62] * tmp_3[0];
-    tmp_3[82] = tmp_3[78] * tmp_3[82];
-    tmp_3[0] = tmp_3[0] + tmp_3[82];
-    tmp_3[0] = tmp_3[0] * tmp_3[91];
-    tmp_3[90] = tmp_3[78] * tmp_3[90];
-    tmp_3[0] = tmp_3[0] + tmp_3[90];
-    tmp_3[0] = tmp_3[0] * tmp_3[3];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[0] = tmp_3[0] + tmp_3[67];
-    tmp_3[0] = tmp_3[0] * tmp_3[88];
-    tmp_3[48] = tmp_3[62] * tmp_3[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[48];
-    tmp_3[0] = tmp_3[0] * tmp_3[87];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[0] = tmp_3[0] + tmp_3[72];
-    tmp_3[0] = tmp_3[0] * tmp_3[86];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[0] = tmp_3[0] + tmp_3[66];
-    tmp_3[0] = tmp_3[89] - tmp_3[0];
-    tmp_3[0] = tmp_3[77] + tmp_3[0];
-    tmp_3[82] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[763] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[89] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[715] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[77] = tmp_3[0] + challenges[1];
-    tmp_3[86] = tmp_3[89] * tmp_3[77];
-    tmp_3[0] = evals[794] * challenges[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_46(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[776];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[744];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[66] = tmp_3[0] + challenges[1];
-    tmp_3[87] = tmp_3[86] * tmp_3[66];
-    tmp_3[0] = evals[795] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[777];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[745];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[72] = tmp_3[0] + challenges[1];
-    tmp_3[88] = tmp_3[87] * tmp_3[72];
-    tmp_3[0] = evals[792] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[778];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[746];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[3] = tmp_3[88] * tmp_3[48];
-    tmp_3[0] = evals[793] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[779];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[747];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[67] = tmp_3[0] + challenges[1];
-    tmp_3[91] = tmp_3[3] * tmp_3[67];
-    tmp_3[0] = evals[837] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[836];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[808];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[728];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[90] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[91] * tmp_3[90];
-    tmp_3[0] = evals[925] * tmp_3[0];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[89] = tmp_3[62] * tmp_3[89];
-    tmp_3[77] = tmp_3[77] + tmp_3[89];
-    tmp_3[66] = tmp_3[77] * tmp_3[66];
-    tmp_3[86] = tmp_3[62] * tmp_3[86];
-    tmp_3[66] = tmp_3[66] + tmp_3[86];
-    tmp_3[66] = tmp_3[66] * tmp_3[72];
-    tmp_3[87] = tmp_3[62] * tmp_3[87];
-    tmp_3[66] = tmp_3[66] + tmp_3[87];
-    tmp_3[48] = tmp_3[66] * tmp_3[48];
-    tmp_3[88] = tmp_3[62] * tmp_3[88];
-    tmp_3[48] = tmp_3[48] + tmp_3[88];
-    tmp_3[48] = tmp_3[48] * tmp_3[67];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[48] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[90];
-    tmp_3[91] = tmp_3[62] * tmp_3[91];
-    tmp_3[3] = tmp_3[3] + tmp_3[91];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[82] + tmp_3[0];
-    tmp_3[89] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[839] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[838];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[809];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[729];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[841] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[840];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[810];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[730];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[82] = tmp_3[0] + challenges[1];
-    tmp_3[90] = tmp_3[3] * tmp_3[82];
-    tmp_3[0] = evals[843] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[842];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(12);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[811];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[731];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_47(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[91] = tmp_3[0] + challenges[1];
-    tmp_3[67] = tmp_3[90] * tmp_3[91];
-    tmp_3[0] = evals[875] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[856];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[792];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[48] = tmp_3[0] + challenges[1];
-    tmp_3[66] = tmp_3[67] * tmp_3[48];
-    tmp_3[0] = evals[872] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[857];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[793];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[88] = tmp_3[0] + challenges[1];
-    tmp_3[72] = tmp_3[66] * tmp_3[88];
-    tmp_3[0] = evals[873] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[858];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[794];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[87] = tmp_3[0] + challenges[1];
-    tmp_3[77] = tmp_3[72] * tmp_3[87];
-    tmp_3[0] = evals[874] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[859];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[795];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[86] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[77] * tmp_3[86];
-    tmp_3[0] = evals[926] * tmp_3[0];
-    tmp_3[82] = tmp_3[62] * tmp_3[82];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[3] = tmp_3[82] + tmp_3[3];
-    tmp_3[3] = tmp_3[3] * tmp_3[91];
-    tmp_3[90] = tmp_3[62] * tmp_3[90];
-    tmp_3[3] = tmp_3[3] + tmp_3[90];
-    tmp_3[3] = tmp_3[3] * tmp_3[48];
-    tmp_3[67] = tmp_3[62] * tmp_3[67];
-    tmp_3[3] = tmp_3[3] + tmp_3[67];
-    tmp_3[3] = tmp_3[3] * tmp_3[88];
-    tmp_3[66] = tmp_3[62] * tmp_3[66];
-    tmp_3[3] = tmp_3[3] + tmp_3[66];
-    tmp_3[3] = tmp_3[3] * tmp_3[87];
-    tmp_3[72] = tmp_3[62] * tmp_3[72];
-    tmp_3[3] = tmp_3[3] + tmp_3[72];
-    tmp_3[3] = tmp_3[3] * tmp_3[86];
-    tmp_3[77] = tmp_3[62] * tmp_3[77];
-    tmp_3[3] = tmp_3[3] + tmp_3[77];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[89] + tmp_3[0];
-    tmp_3[86] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[904] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[888];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[18];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[18] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[905] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[889];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[19];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[19] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[18] * tmp_3[19];
-    tmp_3[0] = evals[906] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[890];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[10];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[10] = tmp_3[0] + challenges[1];
-    tmp_3[3] = tmp_3[89] * tmp_3[10];
-    tmp_3[0] = evals[907] * challenges[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[891];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[6] = tmp_3[3] * tmp_3[0];
-    tmp_3[7] = tmp_3[7] * challenges[0];
-    tmp_3[65] = tmp_3[65] + Goldilocks::new(3);
-    tmp_3[65] = tmp_3[65] * Goldilocks::new(16);
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_48(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[57] = tmp_3[57] + tmp_3[65];
-    tmp_3[7] = tmp_3[7] + tmp_3[57];
-    tmp_3[7] = tmp_3[7] * challenges[0];
-    tmp_3[7] = tmp_3[7] + Goldilocks::new(500);
-    tmp_3[7] = tmp_3[7] + challenges[1];
-    tmp_3[57] = tmp_3[6] * tmp_3[7];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[55] = tmp_3[55] + tmp_3[65];
-    tmp_3[16] = tmp_3[16] + tmp_3[55];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[16] = tmp_3[16] + Goldilocks::new(500);
-    tmp_3[55] = tmp_3[16] + challenges[1];
-    tmp_3[77] = tmp_3[57] * tmp_3[55];
-    tmp_3[16] = evals[675] * challenges[0];
-    tmp_3[16] = tmp_3[16] + evals[674];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[16] = tmp_3[16] + evals[673];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[16] = tmp_3[16] + evals[672];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[16] = tmp_3[16] + evals[671];
-    tmp_3[16] = tmp_3[16] * challenges[0];
-    tmp_3[16] = tmp_3[16] + Goldilocks::new(1000);
-    tmp_3[65] = tmp_3[16] + challenges[1];
-    tmp_3[16] = tmp_3[77] * tmp_3[65];
-    tmp_3[16] = evals[927] * tmp_3[16];
-    tmp_3[19] = tmp_3[62] * tmp_3[19];
-    tmp_3[18] = tmp_3[62] * tmp_3[18];
-    tmp_3[18] = tmp_3[19] + tmp_3[18];
-    tmp_3[10] = tmp_3[18] * tmp_3[10];
-    tmp_3[89] = tmp_3[62] * tmp_3[89];
-    tmp_3[10] = tmp_3[10] + tmp_3[89];
-    tmp_3[0] = tmp_3[10] * tmp_3[0];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[0] * tmp_3[7];
-    tmp_3[6] = tmp_3[78] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[0] * tmp_3[55];
-    tmp_3[57] = tmp_3[78] * tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = tmp_3[0] * tmp_3[65];
-    tmp_3[77] = evals[912] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[0] = tmp_3[16] - tmp_3[0];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[3] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[672] * Goldilocks::new(256);
-    tmp_3[0] = evals[671] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[78] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[700] * challenges[0];
-    tmp_3[16] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1114];
-    tmp_3[86] = evals[99] * evals[1092];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[126] * evals[1114];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[92] * evals[1092];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[117] * evals[1090];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[87] * evals[1074];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[108] * evals[1090];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[84] * evals[1074];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[76] * evals[1038];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[56] * evals[1018];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[79] * evals[1066];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[67] * evals[1040];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[78] * evals[1066];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[66] * evals[1040];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[77] * evals[1038];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[57] * evals[1018];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[45] * evals[46];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[33] * evals[46];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[44] * evals[46];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[32] * evals[46];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[55] * evals[58];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[43] * evals[58];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[54] * evals[58];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[34] * evals[58];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_49(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[14] * evals[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[2] * evals[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[13] * evals[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[1] * evals[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[12] * evals[15];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[0] * evals[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[31] * evals[35];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[11] * evals[17];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[65] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1106];
-    tmp_3[16] = evals[99] * evals[1082];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[126] * evals[1106];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[92] * evals[1082];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[117] * evals[1106];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[87] * evals[1082];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[108] * evals[1106];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[84] * evals[1082];
-    tmp_3[16] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[1054] * Goldilocks::new(2);
-    tmp_3[86] = evals[208] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[77] = tmp_3[0] + evals[1062];
-    tmp_3[0] = evals[76] * tmp_3[77];
-    tmp_3[16] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = evals[1027] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[86] = tmp_3[0] + evals[173];
-    tmp_3[0] = evals[56] * tmp_3[86];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = evals[79] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[67] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[78] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[66] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[77] = evals[77] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[86] = evals[57] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[45] * evals[1010];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[33] * evals[1002];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[44] * evals[1010];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[32] * evals[1002];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[55] * evals[1010];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[43] * evals[1002];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[54] * evals[1010];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[34] * evals[1002];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[14] * evals[994];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[2] * evals[862];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[13] * evals[994];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[1] * evals[862];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[12] * evals[994];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[0] * evals[862];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[31] * evals[994];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[11] * evals[862];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = tmp_3[65] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[57] = tmp_3[0] + challenges[1];
-    tmp_3[6] = tmp_3[78] * tmp_3[57];
-    tmp_3[0] = evals[701] * challenges[0];
-    tmp_3[86] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1115];
-    tmp_3[65] = evals[99] * evals[1093];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[126] * evals[1115];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_50(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[92] * evals[1093];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[117] * evals[1091];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[87] * evals[1075];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[108] * evals[1091];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[84] * evals[1075];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[76] * evals[1039];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[56] * evals[1019];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[79] * evals[1067];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[67] * evals[1041];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[78] * evals[1067];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[66] * evals[1041];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[77] * evals[1039];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[57] * evals[1019];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[45] * evals[47];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[33] * evals[47];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[44] * evals[47];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[32] * evals[47];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[55] * evals[59];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[43] * evals[59];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[54] * evals[59];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[34] * evals[59];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[14] * evals[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[2] * evals[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[13] * evals[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[1] * evals[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[12] * evals[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[0] * evals[4];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[31] * evals[36];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[11] * evals[18];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[16] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1107];
-    tmp_3[86] = evals[99] * evals[1083];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[126] * evals[1107];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[92] * evals[1083];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[117] * evals[1107];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[87] * evals[1083];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[108] * evals[1107];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[84] * evals[1083];
-    tmp_3[65] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = evals[1055] * Goldilocks::new(2);
-    tmp_3[86] = evals[209] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[77] = tmp_3[0] + evals[208];
-    tmp_3[0] = evals[76] * tmp_3[77];
-    tmp_3[86] = tmp_3[65] + tmp_3[0];
-    tmp_3[0] = evals[1026] * Goldilocks::new(2);
-    tmp_3[65] = evals[1034] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[65];
-    tmp_3[65] = tmp_3[0] + evals[208];
-    tmp_3[0] = evals[56] * tmp_3[65];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[86] = evals[79] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[67] * tmp_3[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[78] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[66] * tmp_3[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[77] = evals[77] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[65] = evals[57] * tmp_3[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_51(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[65] = evals[45] * evals[1011];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[33] * evals[1003];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[44] * evals[1011];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[32] * evals[1003];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[55] * evals[1011];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[43] * evals[1003];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[54] * evals[1011];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[34] * evals[1003];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[14] * evals[995];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[2] * evals[863];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[13] * evals[995];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[1] * evals[863];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[12] * evals[995];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[0] * evals[863];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[31] * evals[995];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[11] * evals[863];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[55] = tmp_3[0] + challenges[1];
-    tmp_3[7] = tmp_3[6] * tmp_3[55];
-    tmp_3[0] = evals[702] * challenges[0];
-    tmp_3[65] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1116];
-    tmp_3[16] = evals[99] * evals[1096];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[126] * evals[1116];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[92] * evals[1096];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[117] * evals[1094];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[87] * evals[1076];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[108] * evals[1094];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[84] * evals[1076];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[76] * evals[1042];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[56] * evals[1020];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[79] * evals[1068];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[67] * evals[1044];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[78] * evals[1068];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[66] * evals[1044];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[77] * evals[1042];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[57] * evals[1020];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[45] * evals[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[33] * evals[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[44] * evals[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[32] * evals[48];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[55] * evals[60];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[43] * evals[60];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[54] * evals[60];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[34] * evals[60];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[14] * evals[19];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[2] * evals[5];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[13] * evals[19];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[1] * evals[5];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[12] * evals[19];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[0] * evals[5];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[31] * evals[37];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_52(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[16] = evals[11] * evals[21];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[65] + tmp_3[0];
-    tmp_3[86] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1108];
-    tmp_3[65] = evals[99] * evals[1084];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[126] * evals[1108];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[92] * evals[1084];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[117] * evals[1108];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[87] * evals[1084];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[108] * evals[1108];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[84] * evals[1084];
-    tmp_3[65] = tmp_3[0] + tmp_3[65];
-    tmp_3[0] = evals[1056] * Goldilocks::new(2);
-    tmp_3[16] = evals[210] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[16];
-    tmp_3[77] = tmp_3[0] + evals[1063];
-    tmp_3[0] = evals[76] * tmp_3[77];
-    tmp_3[65] = tmp_3[65] + tmp_3[0];
-    tmp_3[0] = evals[1029] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] - tmp_3[16];
-    tmp_3[16] = tmp_3[0] + evals[175];
-    tmp_3[0] = evals[56] * tmp_3[16];
-    tmp_3[0] = tmp_3[65] + tmp_3[0];
-    tmp_3[65] = evals[79] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[67] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[78] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[65] = evals[66] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[65];
-    tmp_3[77] = evals[77] * tmp_3[77];
-    tmp_3[0] = tmp_3[0] + tmp_3[77];
-    tmp_3[16] = evals[57] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[45] * evals[1012];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[33] * evals[1004];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[44] * evals[1012];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[32] * evals[1004];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[55] * evals[1012];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[43] * evals[1004];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[54] * evals[1012];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[34] * evals[1004];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[14] * evals[996];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[2] * evals[866];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[13] * evals[996];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[1] * evals[866];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[12] * evals[996];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[0] * evals[866];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[31] * evals[996];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[11] * evals[866];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[86] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[7] * tmp_3[86];
-    tmp_3[16] = evals[928] * tmp_3[0];
-    tmp_3[0] = evals[913] * tmp_3[57];
-    tmp_3[57] = evals[135] + evals[126];
-    tmp_3[57] = tmp_3[57] + evals[117];
-    tmp_3[57] = tmp_3[57] + evals[108];
-    tmp_3[57] = tmp_3[57] + evals[99];
-    tmp_3[57] = tmp_3[57] + evals[92];
-    tmp_3[57] = tmp_3[57] + evals[87];
-    tmp_3[57] = tmp_3[57] + evals[84];
-    tmp_3[57] = tmp_3[57] + evals[79];
-    tmp_3[57] = tmp_3[57] + evals[78];
-    tmp_3[57] = tmp_3[57] + evals[77];
-    tmp_3[57] = tmp_3[57] + evals[76];
-    tmp_3[57] = tmp_3[57] + evals[67];
-    tmp_3[57] = tmp_3[57] + evals[66];
-    tmp_3[57] = tmp_3[57] + evals[57];
-    tmp_3[57] = tmp_3[57] + evals[56];
-    tmp_3[57] = tmp_3[57] + evals[55];
-    tmp_3[57] = tmp_3[57] + evals[54];
-    tmp_3[57] = tmp_3[57] + evals[45];
-    tmp_3[57] = tmp_3[57] + evals[44];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_53(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[57] = tmp_3[57] + evals[43];
-    tmp_3[57] = tmp_3[57] + evals[34];
-    tmp_3[57] = tmp_3[57] + evals[33];
-    tmp_3[57] = tmp_3[57] + evals[32];
-    tmp_3[57] = tmp_3[57] + evals[31];
-    tmp_3[57] = tmp_3[57] + evals[14];
-    tmp_3[57] = tmp_3[57] + evals[13];
-    tmp_3[57] = tmp_3[57] + evals[12];
-    tmp_3[57] = tmp_3[57] + evals[11];
-    tmp_3[57] = tmp_3[57] + evals[2];
-    tmp_3[57] = tmp_3[57] + evals[1];
-    tmp_3[57] = tmp_3[57] + evals[0];
-    tmp_3[77] = tmp_3[57].sub_from_scalar(Goldilocks::new(0));
-    tmp_3[78] = tmp_3[77] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[78];
-    tmp_3[0] = tmp_3[0] * tmp_3[55];
-    tmp_3[6] = tmp_3[77] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[0] * tmp_3[86];
-    tmp_3[7] = tmp_3[77] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[0] = tmp_3[16] - tmp_3[0];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[57] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[703] * challenges[0];
-    tmp_3[16] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1117];
-    tmp_3[3] = evals[99] * evals[1097];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[126] * evals[1117];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[92] * evals[1097];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[117] * evals[1095];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[87] * evals[1077];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[108] * evals[1095];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[84] * evals[1077];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[76] * evals[1043];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[56] * evals[1021];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[79] * evals[1069];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[67] * evals[1045];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[78] * evals[1069];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[66] * evals[1045];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[77] * evals[1043];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[57] * evals[1021];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[45] * evals[49];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[33] * evals[49];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[44] * evals[49];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[32] * evals[49];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[55] * evals[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[43] * evals[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[54] * evals[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[34] * evals[61];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[14] * evals[20];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[2] * evals[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[13] * evals[20];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[1] * evals[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[12] * evals[20];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[0] * evals[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[31] * evals[38];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[11] * evals[22];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[86] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1109];
-    tmp_3[16] = evals[99] * evals[1085];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[126] * evals[1109];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[92] * evals[1085];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[117] * evals[1109];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_54(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[16] = evals[87] * evals[1085];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[108] * evals[1109];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[84] * evals[1085];
-    tmp_3[3] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = evals[1057] * Goldilocks::new(2);
-    tmp_3[16] = evals[211] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[16];
-    tmp_3[7] = tmp_3[0] + evals[210];
-    tmp_3[0] = evals[76] * tmp_3[7];
-    tmp_3[16] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = evals[1028] * Goldilocks::new(2);
-    tmp_3[3] = evals[1035] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[3] = tmp_3[0] + evals[210];
-    tmp_3[0] = evals[56] * tmp_3[3];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[16] = evals[79] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[67] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[78] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[66] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[7] = evals[77] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[3] = evals[57] * tmp_3[3];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[45] * evals[1013];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[33] * evals[1005];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[44] * evals[1013];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[32] * evals[1005];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[55] * evals[1013];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[43] * evals[1005];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[54] * evals[1013];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[34] * evals[1005];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[14] * evals[997];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[2] * evals[867];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[13] * evals[997];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[1] * evals[867];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[12] * evals[997];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[0] * evals[867];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[31] * evals[997];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[11] * evals[867];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[55] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[704] * challenges[0];
-    tmp_3[3] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1118];
-    tmp_3[86] = evals[99] * evals[1100];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[126] * evals[1118];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[92] * evals[1100];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[117] * evals[1098];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[87] * evals[1078];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[108] * evals[1098];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[84] * evals[1078];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[76] * evals[1046];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[56] * evals[1022];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[79] * evals[1070];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[67] * evals[1048];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[78] * evals[1070];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[66] * evals[1048];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[77] * evals[1046];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[57] * evals[1022];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[45] * evals[50];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_55(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[33] * evals[50];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[44] * evals[50];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[32] * evals[50];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[55] * evals[62];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[43] * evals[62];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[54] * evals[62];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[34] * evals[62];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[14] * evals[23];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[2] * evals[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[13] * evals[23];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[1] * evals[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[12] * evals[23];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[0] * evals[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[31] * evals[39];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[11] * evals[25];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[16] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1110];
-    tmp_3[3] = evals[99] * evals[1086];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[126] * evals[1110];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[92] * evals[1086];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[117] * evals[1110];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[87] * evals[1086];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[108] * evals[1110];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[84] * evals[1086];
-    tmp_3[3] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = evals[1058] * Goldilocks::new(2);
-    tmp_3[86] = evals[212] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[7] = tmp_3[0] + evals[1064];
-    tmp_3[0] = evals[76] * tmp_3[7];
-    tmp_3[3] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = evals[1031] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[86] = tmp_3[0] + evals[177];
-    tmp_3[0] = evals[56] * tmp_3[86];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[3] = evals[79] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[67] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[78] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[66] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[7] = evals[77] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[86] = evals[57] * tmp_3[86];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[45] * evals[1014];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[33] * evals[1006];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[44] * evals[1014];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[32] * evals[1006];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[55] * evals[1014];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[43] * evals[1006];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[54] * evals[1014];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[34] * evals[1006];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[14] * evals[998];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[2] * evals[870];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[13] * evals[998];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[1] * evals[870];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[12] * evals[998];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[0] * evals[870];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[31] * evals[998];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_56(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[11] * evals[870];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[6] = tmp_3[0] + challenges[1];
-    tmp_3[78] = tmp_3[55] * tmp_3[6];
-    tmp_3[0] = evals[705] * challenges[0];
-    tmp_3[86] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1119];
-    tmp_3[16] = evals[99] * evals[1101];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[126] * evals[1119];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[92] * evals[1101];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[117] * evals[1099];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[87] * evals[1079];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[108] * evals[1099];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[84] * evals[1079];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[76] * evals[1047];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[56] * evals[1023];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[79] * evals[1071];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[67] * evals[1049];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[78] * evals[1071];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[66] * evals[1049];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[77] * evals[1047];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[57] * evals[1023];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[45] * evals[51];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[33] * evals[51];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[44] * evals[51];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[32] * evals[51];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[55] * evals[63];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[43] * evals[63];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[54] * evals[63];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[34] * evals[63];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[14] * evals[24];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[2] * evals[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[13] * evals[24];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[1] * evals[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[12] * evals[24];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[0] * evals[8];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[31] * evals[40];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[11] * evals[26];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[3] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1111];
-    tmp_3[86] = evals[99] * evals[1087];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[126] * evals[1111];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[92] * evals[1087];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[117] * evals[1111];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[87] * evals[1087];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[108] * evals[1111];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[84] * evals[1087];
-    tmp_3[16] = tmp_3[0] + tmp_3[86];
-    tmp_3[0] = evals[1059] * Goldilocks::new(2);
-    tmp_3[86] = evals[213] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[86];
-    tmp_3[7] = tmp_3[0] + evals[212];
-    tmp_3[0] = evals[76] * tmp_3[7];
-    tmp_3[86] = tmp_3[16] + tmp_3[0];
-    tmp_3[0] = evals[1030] * Goldilocks::new(2);
-    tmp_3[16] = evals[1036] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[16];
-    tmp_3[16] = tmp_3[0] + evals[212];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_57(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[56] * tmp_3[16];
-    tmp_3[0] = tmp_3[86] + tmp_3[0];
-    tmp_3[86] = evals[79] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[67] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[78] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[86] = evals[66] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[86];
-    tmp_3[7] = evals[77] * tmp_3[7];
-    tmp_3[0] = tmp_3[0] + tmp_3[7];
-    tmp_3[16] = evals[57] * tmp_3[16];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[45] * evals[1015];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[33] * evals[1007];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[44] * evals[1015];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[32] * evals[1007];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[55] * evals[1015];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[43] * evals[1007];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[54] * evals[1015];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[34] * evals[1007];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[14] * evals[999];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[2] * evals[871];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[13] * evals[999];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[1] * evals[871];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[12] * evals[999];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[0] * evals[871];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[31] * evals[999];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[16] = evals[11] * evals[871];
-    tmp_3[0] = tmp_3[0] + tmp_3[16];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[78] * tmp_3[3];
-    tmp_3[0] = evals[929] * tmp_3[0];
-    tmp_3[6] = tmp_3[77] * tmp_3[6];
-    tmp_3[55] = tmp_3[77] * tmp_3[55];
-    tmp_3[6] = tmp_3[6] + tmp_3[55];
-    tmp_3[3] = tmp_3[6] * tmp_3[3];
-    tmp_3[78] = tmp_3[77] * tmp_3[78];
-    tmp_3[3] = tmp_3[3] + tmp_3[78];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[57] + tmp_3[0];
-    tmp_3[16] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[706] * challenges[0];
-    tmp_3[3] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1120];
-    tmp_3[57] = evals[99] * evals[1104];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[126] * evals[1120];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[92] * evals[1104];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[117] * evals[1102];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[87] * evals[1080];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[108] * evals[1102];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[84] * evals[1080];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[76] * evals[1050];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[56] * evals[1024];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[79] * evals[1072];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[67] * evals[1052];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[78] * evals[1072];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[66] * evals[1052];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[77] * evals[1050];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[57] * evals[1024];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[45] * evals[52];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[33] * evals[52];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[44] * evals[52];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_58(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[57] = evals[32] * evals[52];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[55] * evals[64];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[43] * evals[64];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[54] * evals[64];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[34] * evals[64];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[14] * evals[27];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[2] * evals[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[13] * evals[27];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[1] * evals[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[12] * evals[27];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[0] * evals[9];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[31] * evals[41];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[11] * evals[29];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[6] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1112];
-    tmp_3[3] = evals[99] * evals[1088];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[126] * evals[1112];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[92] * evals[1088];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[117] * evals[1112];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[87] * evals[1088];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[108] * evals[1112];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[84] * evals[1088];
-    tmp_3[3] = tmp_3[0] + tmp_3[3];
-    tmp_3[0] = evals[1060] * Goldilocks::new(2);
-    tmp_3[57] = evals[214] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[57];
-    tmp_3[78] = tmp_3[0] + evals[1065];
-    tmp_3[0] = evals[76] * tmp_3[78];
-    tmp_3[3] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = evals[1033] * Goldilocks::new(2);
-    tmp_3[0] = tmp_3[0] - tmp_3[57];
-    tmp_3[57] = tmp_3[0] + evals[179];
-    tmp_3[0] = evals[56] * tmp_3[57];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[3] = evals[79] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[67] * tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[78] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[3] = evals[66] * tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[3];
-    tmp_3[78] = evals[77] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[78];
-    tmp_3[57] = evals[57] * tmp_3[57];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[45] * evals[1016];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[33] * evals[1008];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[44] * evals[1016];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[32] * evals[1008];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[55] * evals[1016];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[43] * evals[1008];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[54] * evals[1016];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[34] * evals[1008];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[14] * evals[1000];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[2] * evals[874];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[13] * evals[1000];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[1] * evals[874];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[12] * evals[1000];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[0] * evals[874];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[31] * evals[1000];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[11] * evals[874];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = tmp_3[6] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_59(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[55] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[707] * challenges[0];
-    tmp_3[57] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1121];
-    tmp_3[6] = evals[99] * evals[1105];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[126] * evals[1121];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[92] * evals[1105];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[117] * evals[1103];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[87] * evals[1081];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[108] * evals[1103];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[84] * evals[1081];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[76] * evals[1051];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[56] * evals[1025];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[79] * evals[1073];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[67] * evals[1053];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[78] * evals[1073];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[66] * evals[1053];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[77] * evals[1051];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[57] * evals[1025];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[45] * evals[53];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[33] * evals[53];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[44] * evals[53];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[32] * evals[53];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[55] * evals[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[43] * evals[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[54] * evals[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[34] * evals[65];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[14] * evals[28];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[2] * evals[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[13] * evals[28];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[1] * evals[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[12] * evals[28];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[0] * evals[10];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[31] * evals[42];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[11] * evals[30];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[57] + tmp_3[0];
-    tmp_3[3] = tmp_3[0] * challenges[0];
-    tmp_3[0] = evals[135] * evals[1113];
-    tmp_3[57] = evals[99] * evals[1089];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[126] * evals[1113];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[92] * evals[1089];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[117] * evals[1113];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[87] * evals[1089];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[108] * evals[1113];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[84] * evals[1089];
-    tmp_3[6] = tmp_3[0] + tmp_3[57];
-    tmp_3[0] = evals[1061] * Goldilocks::new(2);
-    tmp_3[57] = evals[215] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[57];
-    tmp_3[78] = tmp_3[0] + evals[214];
-    tmp_3[0] = evals[76] * tmp_3[78];
-    tmp_3[57] = tmp_3[6] + tmp_3[0];
-    tmp_3[0] = evals[1032] * Goldilocks::new(2);
-    tmp_3[6] = evals[1037] * Goldilocks::new(256);
-    tmp_3[0] = tmp_3[0] - tmp_3[6];
-    tmp_3[6] = tmp_3[0] + evals[214];
-    tmp_3[0] = evals[56] * tmp_3[6];
-    tmp_3[0] = tmp_3[57] + tmp_3[0];
-    tmp_3[57] = evals[79] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[67] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_60(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[57] = evals[78] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[57] = evals[66] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[57];
-    tmp_3[78] = evals[77] * tmp_3[78];
-    tmp_3[0] = tmp_3[0] + tmp_3[78];
-    tmp_3[6] = evals[57] * tmp_3[6];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[45] * evals[1017];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[33] * evals[1009];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[44] * evals[1017];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[32] * evals[1009];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[55] * evals[1017];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[43] * evals[1009];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[54] * evals[1017];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[34] * evals[1009];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[14] * evals[1001];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[2] * evals[875];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[13] * evals[1001];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[1] * evals[875];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[12] * evals[1001];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[0] * evals[875];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[31] * evals[1001];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[6] = evals[11] * evals[875];
-    tmp_3[0] = tmp_3[0] + tmp_3[6];
-    tmp_3[0] = tmp_3[3] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1000);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[55] * tmp_3[3];
-    tmp_3[0] = evals[930] * tmp_3[0];
-    tmp_3[3] = tmp_3[77] * tmp_3[3];
-    tmp_3[55] = tmp_3[77] * tmp_3[55];
-    tmp_3[3] = tmp_3[3] + tmp_3[55];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[16] + tmp_3[0];
-    tmp_3[89] = challenges[2] * tmp_3[0];
-    tmp_3[18] = evals[677].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[633] * tmp_3[18];
-    tmp_3[16] = evals[914] - tmp_3[0];
-    tmp_3[0] = evals[915] + evals[916];
-    tmp_3[0] = tmp_3[0] + evals[917];
-    tmp_3[0] = tmp_3[0] + evals[918];
-    tmp_3[0] = tmp_3[0] + evals[919];
-    tmp_3[0] = tmp_3[0] + evals[920];
-    tmp_3[0] = tmp_3[0] + evals[921];
-    tmp_3[0] = tmp_3[0] + evals[922];
-    tmp_3[0] = tmp_3[0] + evals[923];
-    tmp_3[0] = tmp_3[0] + evals[924];
-    tmp_3[0] = tmp_3[0] + evals[925];
-    tmp_3[0] = tmp_3[0] + evals[926];
-    tmp_3[0] = tmp_3[0] + evals[927];
-    tmp_3[0] = tmp_3[0] + evals[928];
-    tmp_3[0] = tmp_3[0] + evals[929];
-    tmp_3[0] = tmp_3[0] + evals[930];
-    tmp_3[16] = tmp_3[16] - tmp_3[0];
-    tmp_3[0] = evals[748] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[55] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[756] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[3] = tmp_3[0] + challenges[1];
-    tmp_3[6] = tmp_3[55] * tmp_3[3];
-    tmp_3[0] = evals[708] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[77] = tmp_3[0] + challenges[1];
-    tmp_3[57] = tmp_3[6] * tmp_3[77];
-    tmp_3[0] = evals[749] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[78] = tmp_3[0] + challenges[1];
-    tmp_3[86] = tmp_3[57] * tmp_3[78];
-    tmp_3[0] = evals[757] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[7] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[86] * tmp_3[7];
-    tmp_3[0] = evals[709] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(250);
-    tmp_3[65] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[10] * tmp_3[65];
-    tmp_3[0] = tmp_3[16] * tmp_3[0];
-    tmp_3[3] = tmp_3[62] * tmp_3[3];
-    tmp_3[55] = tmp_3[62] * tmp_3[55];
-    tmp_3[3] = tmp_3[3] + tmp_3[55];
-    tmp_3[3] = tmp_3[3] * tmp_3[77];
-    tmp_3[6] = tmp_3[62] * tmp_3[6];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_61(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[3] = tmp_3[3] + tmp_3[6];
-    tmp_3[3] = tmp_3[3] * tmp_3[78];
-    tmp_3[57] = tmp_3[62] * tmp_3[57];
-    tmp_3[3] = tmp_3[3] + tmp_3[57];
-    tmp_3[3] = tmp_3[3] * tmp_3[7];
-    tmp_3[86] = tmp_3[62] * tmp_3[86];
-    tmp_3[3] = tmp_3[3] + tmp_3[86];
-    tmp_3[3] = tmp_3[3] * tmp_3[65];
-    tmp_3[10] = tmp_3[62] * tmp_3[10];
-    tmp_3[3] = tmp_3[3] + tmp_3[10];
-    tmp_3[0] = tmp_3[0] - tmp_3[3];
-    tmp_3[0] = tmp_3[89] + tmp_3[0];
-    tmp_3[89] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[914].sub_from_scalar(Goldilocks::new(0));
-    tmp_3[0] = evals[945] * tmp_3[0];
-    tmp_3[0] = tmp_3[89] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[676] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[678];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[89] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[676] * Goldilocks::new(12275445934081160404);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[679];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(4756475762779100925);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[680];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(1279992132519201448);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[681];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(8312008622371998338);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[682];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(7781028390488215464);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[683];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(11302600489504509467);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[684];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[89] * tmp_3[0];
-    tmp_3[3] = evals[932] * tmp_3[0];
-    tmp_3[0] = evals[635] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[678];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[89] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[636] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[679];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[637] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[680];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[638] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[681];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[639] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[682];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[640] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[683];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_62(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[641] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[684];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[642] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[685];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[89] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(4549350404001778198);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[685];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[10] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[676] * Goldilocks::new(3688660304411827445);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[686];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(16725109960945739746);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[687];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(16538725463549498621);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[688];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(12756200801261202346);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[689];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(15099809066790865939);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[690];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(17214954929431464349);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[691];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[10] * tmp_3[0];
-    tmp_3[3] = evals[933] * tmp_3[0];
-    tmp_3[0] = evals[643] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[686];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = evals[932] * tmp_3[0];
-    tmp_3[0] = evals[644] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[687];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[645] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[688];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[646] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[689];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[647] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[690];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = evals[648] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[691];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[10] = tmp_3[10] * tmp_3[0];
-}
-
-#[inline(never)]
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify_chunk_63(tmp_3: &mut [CubicExtensionField<Goldilocks>], challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>], zi: &[CubicExtensionField<Goldilocks>]) {
-    tmp_3[0] = evals[649] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[692];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[10] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[89] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(11016800570561344835);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[692];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[89] = tmp_3[0] + challenges[1];
-    tmp_3[0] = evals[676] * Goldilocks::new(11274872323250451096);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[693];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(6534114114080170934);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[694];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[89] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = evals[676] * Goldilocks::new(13047390008333835222);
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[695];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[89] * tmp_3[0];
-    tmp_3[3] = evals[931] * tmp_3[0];
-    tmp_3[18] = evals[634] * tmp_3[18];
-    tmp_3[89] = tmp_3[18] + evals[677];
-    tmp_3[18] = evals[650] * challenges[0];
-    tmp_3[18] = tmp_3[18] + evals[693];
-    tmp_3[18] = tmp_3[18] * challenges[0];
-    tmp_3[18] = tmp_3[18] + Goldilocks::new(1);
-    tmp_3[18] = tmp_3[18] + challenges[1];
-    tmp_3[0] = evals[933] * tmp_3[18];
-    tmp_3[18] = evals[651] * challenges[0];
-    tmp_3[18] = tmp_3[18] + evals[694];
-    tmp_3[18] = tmp_3[18] * challenges[0];
-    tmp_3[18] = tmp_3[18] + Goldilocks::new(1);
-    tmp_3[18] = tmp_3[18] + challenges[1];
-    tmp_3[18] = tmp_3[0] * tmp_3[18];
-    tmp_3[0] = evals[652] * challenges[0];
-    tmp_3[0] = tmp_3[0] + evals[695];
-    tmp_3[0] = tmp_3[0] * challenges[0];
-    tmp_3[0] = tmp_3[0] + Goldilocks::new(1);
-    tmp_3[0] = tmp_3[0] + challenges[1];
-    tmp_3[0] = tmp_3[18] * tmp_3[0];
-    tmp_3[0] = tmp_3[89] * tmp_3[0];
-    tmp_3[0] = tmp_3[3] - tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[10] = challenges[2] * tmp_3[0];
-    tmp_3[0] = evals[931].sub_from_scalar(Goldilocks::new(1));
-    tmp_3[0] = evals[945] * tmp_3[0];
-    tmp_3[0] = tmp_3[10] + tmp_3[0];
-    tmp_3[0] = tmp_3[0] * zi[0];
-}
-
-#[rustfmt::skip]
-#[allow(clippy::all)]
-fn q_verify(challenges: &[CubicExtensionField<Goldilocks>], evals: &[CubicExtensionField<Goldilocks>], _publics: &[Goldilocks], zi: &[CubicExtensionField<Goldilocks>]) -> CubicExtensionField<Goldilocks> {
-    let mut tmp_3 = vec![CubicExtensionField { value: [Goldilocks::ZERO, Goldilocks::ZERO, Goldilocks::ZERO] }; 92];
-    q_verify_chunk_0(&mut tmp_3, challenges, evals, _publics);
-    q_verify_chunk_1(&mut tmp_3, challenges, evals, _publics);
-    q_verify_chunk_2(&mut tmp_3, challenges, evals, _publics);
-    q_verify_chunk_3(&mut tmp_3, challenges, evals);
-    q_verify_chunk_4(&mut tmp_3, challenges, evals);
-    q_verify_chunk_5(&mut tmp_3, challenges, evals);
-    q_verify_chunk_6(&mut tmp_3, challenges, evals);
-    q_verify_chunk_7(&mut tmp_3, challenges, evals);
-    q_verify_chunk_8(&mut tmp_3, challenges, evals);
-    q_verify_chunk_9(&mut tmp_3, challenges, evals);
-    q_verify_chunk_10(&mut tmp_3, challenges, evals);
-    q_verify_chunk_11(&mut tmp_3, challenges, evals);
-    q_verify_chunk_12(&mut tmp_3, challenges, evals);
-    q_verify_chunk_13(&mut tmp_3, challenges, evals);
-    q_verify_chunk_14(&mut tmp_3, challenges, evals);
-    q_verify_chunk_15(&mut tmp_3, challenges, evals);
-    q_verify_chunk_16(&mut tmp_3, challenges, evals);
-    q_verify_chunk_17(&mut tmp_3, challenges, evals);
-    q_verify_chunk_18(&mut tmp_3, challenges, evals);
-    q_verify_chunk_19(&mut tmp_3, challenges, evals);
-    q_verify_chunk_20(&mut tmp_3, challenges, evals);
-    q_verify_chunk_21(&mut tmp_3, challenges, evals);
-    q_verify_chunk_22(&mut tmp_3, challenges, evals);
-    q_verify_chunk_23(&mut tmp_3, challenges, evals);
-    q_verify_chunk_24(&mut tmp_3, challenges, evals);
-    q_verify_chunk_25(&mut tmp_3, challenges, evals);
-    q_verify_chunk_26(&mut tmp_3, challenges, evals);
-    q_verify_chunk_27(&mut tmp_3, challenges, evals);
-    q_verify_chunk_28(&mut tmp_3, challenges, evals);
-    q_verify_chunk_29(&mut tmp_3, challenges, evals);
-    q_verify_chunk_30(&mut tmp_3, challenges, evals);
-    q_verify_chunk_31(&mut tmp_3, challenges, evals);
-    q_verify_chunk_32(&mut tmp_3, challenges, evals);
-    q_verify_chunk_33(&mut tmp_3, challenges, evals);
-    q_verify_chunk_34(&mut tmp_3, challenges, evals);
-    q_verify_chunk_35(&mut tmp_3, challenges, evals);
-    q_verify_chunk_36(&mut tmp_3, challenges, evals);
-    q_verify_chunk_37(&mut tmp_3, challenges, evals);
-    q_verify_chunk_38(&mut tmp_3, challenges, evals);
-    q_verify_chunk_39(&mut tmp_3, challenges, evals);
-    q_verify_chunk_40(&mut tmp_3, challenges, evals);
-    q_verify_chunk_41(&mut tmp_3, challenges, evals);
-    q_verify_chunk_42(&mut tmp_3, challenges, evals);
-    q_verify_chunk_43(&mut tmp_3, challenges, evals);
-    q_verify_chunk_44(&mut tmp_3, challenges, evals);
-    q_verify_chunk_45(&mut tmp_3, challenges, evals);
-    q_verify_chunk_46(&mut tmp_3, challenges, evals);
-    q_verify_chunk_47(&mut tmp_3, challenges, evals);
-    q_verify_chunk_48(&mut tmp_3, challenges, evals);
-    q_verify_chunk_49(&mut tmp_3, challenges, evals);
-    q_verify_chunk_50(&mut tmp_3, challenges, evals);
-    q_verify_chunk_51(&mut tmp_3, challenges, evals);
-    q_verify_chunk_52(&mut tmp_3, challenges, evals);
-    q_verify_chunk_53(&mut tmp_3, challenges, evals);
-    q_verify_chunk_54(&mut tmp_3, challenges, evals);
-    q_verify_chunk_55(&mut tmp_3, challenges, evals);
-    q_verify_chunk_56(&mut tmp_3, challenges, evals);
-    q_verify_chunk_57(&mut tmp_3, challenges, evals);
-    q_verify_chunk_58(&mut tmp_3, challenges, evals);
-    q_verify_chunk_59(&mut tmp_3, challenges, evals);
-    q_verify_chunk_60(&mut tmp_3, challenges, evals);
-    q_verify_chunk_61(&mut tmp_3, challenges, evals);
-    q_verify_chunk_62(&mut tmp_3, challenges, evals);
-    q_verify_chunk_63(&mut tmp_3, challenges, evals, zi);
-    return tmp_3[0];
+use proofman_verifier::{stark_verify, FriEvalGroup, FriEvalRef, VerifierInfo};
+use proofman_verifier::{AirConstraints, ColRef, ColType, LowerTables};
+
+const CONSTRAINT_DAG: &str = "{\"version\":1,\"field\":\"gl\",\"extDim\":3,\"nodes\":[[5,1,35,0],[5,0,0,0],[7,0],[1,1,2],[2,0,3],[5,0,1,0],[7,1],[1,5,6],[2,0,7],[5,0,2,0],[7,2],[1,9,10],[2,0,11],[5,0,3,0],[7,3],[1,13,14],[2,0,15],[5,0,4,0],[7,4],[1,17,18],[2,0,19],[5,0,5,0],[7,5],[1,21,22],[2,0,23],[5,0,6,0],[7,6],[1,25,26],[2,0,27],[5,0,7,0],[7,7],[1,29,30],[2,0,31],[5,0,8,0],[7,8],[1,33,34],[2,0,35],[5,0,9,0],[7,9],[1,37,38],[2,0,39],[5,0,10,0],[7,10],[1,41,42],[2,0,43],[5,0,11,0],[7,11],[1,45,46],[2,0,47],[5,0,12,0],[7,12],[1,49,50],[2,0,51],[5,0,13,0],[7,13],[1,53,54],[2,0,55],[5,0,14,0],[7,14],[1,57,58],[2,0,59],[5,0,15,0],[7,15],[1,61,62],[2,0,63],[5,0,16,0],[7,16],[1,65,66],[2,0,67],[5,0,17,0],[7,17],[1,69,70],[2,0,71],[5,1,35,-1],[7,18],[1,1,74],[2,73,75],[7,19],[1,5,77],[2,73,78],[7,20],[1,9,80],[2,73,81],[7,21],[1,13,83],[2,73,84],[7,22],[1,17,86],[2,73,87],[7,23],[1,21,89],[2,73,90],[7,24],[1,25,92],[2,73,93],[7,25],[1,29,95],[2,73,96],[7,26],[1,33,98],[2,73,99],[7,27],[1,37,101],[2,73,102],[7,28],[1,41,104],[2,73,105],[7,29],[1,45,107],[2,73,108],[7,30],[1,49,110],[2,73,111],[7,31],[1,53,113],[2,73,114],[7,32],[1,57,116],[2,73,117],[7,33],[1,61,119],[2,73,120],[7,34],[1,65,122],[2,73,123],[7,35],[1,69,125],[2,73,126],[5,1,35,-2],[7,36],[1,1,129],[2,128,130],[7,37],[1,5,132],[2,128,133],[7,38],[1,9,135],[2,128,136],[7,39],[1,13,138],[2,128,139],[7,40],[1,17,141],[2,128,142],[7,41],[1,21,144],[2,128,145],[7,42],[1,25,147],[2,128,148],[7,43],[1,29,150],[2,128,151],[7,44],[1,33,153],[2,128,154],[7,45],[1,37,156],[2,128,157],[7,46],[1,41,159],[2,128,160],[7,47],[1,45,162],[2,128,163],[7,48],[1,49,165],[2,128,166],[7,49],[1,53,168],[2,128,169],[7,50],[1,57,171],[2,128,172],[7,51],[1,61,174],[2,128,175],[7,52],[1,65,177],[2,128,178],[7,53],[1,69,180],[2,128,181],[5,1,35,-3],[7,54],[1,1,184],[2,183,185],[7,55],[1,5,187],[2,183,188],[7,56],[1,9,190],[2,183,191],[7,57],[1,13,193],[2,183,194],[7,58],[1,17,196],[2,183,197],[7,59],[1,21,199],[2,183,200],[7,60],[1,25,202],[2,183,203],[7,61],[1,29,205],[2,183,206],[7,62],[1,33,208],[2,183,209],[7,63],[1,37,211],[2,183,212],[7,64],[1,41,214],[2,183,215],[7,65],[1,45,217],[2,183,218],[7,66],[1,49,220],[2,183,221],[7,67],[1,53,223],[2,183,224],[7,68],[1,57,226],[2,183,227],[5,1,34,0],[5,1,18,0],[2,1,5],[2,230,231],[5,1,19,0],[2,1,233],[0,232,234],[5,1,20,0],[2,5,236],[0,235,237],[5,1,21,0],[2,9,239],[0,238,240],[5,1,22,0],[0,241,242],[2,229,243],[2,13,17],[2,230,245],[2,13,233],[0,246,247],[2,17,236],[0,248,249],[2,21,239],[0,250,251],[0,242,252],[2,229,253],[2,25,29],[2,230,255],[2,25,233],[0,256,257],[2,29,236],[0,258,259],[2,33,239],[0,260,261],[0,242,262],[2,229,263],[2,37,41],[2,230,265],[2,37,233],[0,266,267],[2,41,236],[0,268,269],[2,45,239],[0,270,271],[0,242,272],[2,229,273],[2,49,53],[2,230,275],[2,49,233],[0,276,277],[2,53,236],[0,278,279],[2,57,239],[0,280,281],[0,242,282],[2,229,283],[2,61,65],[2,230,285],[2,61,233],[0,286,287],[2,65,236],[0,288,289],[2,69,239],[0,290,291],[0,242,292],[2,229,293],[5,1,25,0],[5,1,26,0],[0,295,296],[5,1,27,0],[0,297,298],[5,0,86,0],[5,0,87,0],[4,\"256\"],[2,301,302],[0,300,303],[5,0,88,0],[4,\"65536\"],[2,305,306],[0,304,307],[5,0,89,0],[4,\"16777216\"],[2,309,310],[0,308,311],[5,0,30,0],[5,0,31,0],[2,306,314],[0,313,315],[1,312,316],[5,0,38,0],[5,0,39,0],[2,302,319],[0,318,320],[5,0,40,0],[2,306,322],[0,321,323],[5,0,41,0],[2,310,325],[0,324,326],[1,317,327],[5,0,70,0],[5,0,71,0],[2,306,330],[0,329,331],[1,328,332],[4,\"4294967296\"],[0,333,334],[2,333,335],[4,\"8589934592\"],[0,333,337],[2,336,338],[2,299,339],[5,0,118,0],[5,0,119,0],[2,302,342],[0,341,343],[5,0,120,0],[2,306,345],[0,344,346],[5,0,121,0],[2,310,348],[0,347,349],[5,1,23,0],[4,\"1779033703\"],[2,351,352],[5,1,23,-1],[4,\"3144134277\"],[2,354,355],[0,353,356],[5,1,23,-2],[4,\"1013904242\"],[2,358,359],[0,357,360],[5,1,23,-3],[4,\"2773480762\"],[2,362,363],[0,361,364],[5,1,23,-4],[5,1,23,-12],[0,366,367],[5,1,23,-20],[0,368,369],[5,1,23,-28],[0,370,371],[5,1,23,-36],[0,372,373],[5,1,23,-44],[0,374,375],[5,1,23,-52],[0,376,377],[5,1,23,-5],[5,1,23,-13],[0,379,380],[5,1,23,-21],[0,381,382],[5,1,23,-29],[0,383,384],[5,1,23,-37],[0,385,386],[5,1,23,-45],[0,387,388],[5,1,23,-53],[0,389,390],[0,378,391],[5,1,23,-8],[5,1,23,-16],[0,393,394],[5,1,23,-24],[0,395,396],[5,1,23,-32],[0,397,398],[5,1,23,-40],[0,399,400],[5,1,23,-48],[0,401,402],[5,1,23,-9],[5,1,23,-17],[0,404,405],[5,1,23,-25],[0,406,407],[5,1,23,-33],[0,408,409],[5,1,23,-41],[0,410,411],[5,1,23,-49],[0,412,413],[0,403,414],[0,392,415],[5,0,198,-2],[5,0,199,-2],[2,302,418],[0,417,419],[5,0,200,-2],[2,306,421],[0,420,422],[5,0,201,-2],[2,310,424],[0,423,425],[2,416,426],[0,365,427],[5,1,23,-6],[5,1,23,-14],[0,429,430],[5,1,23,-22],[0,431,432],[5,1,23,-30],[0,433,434],[5,1,23,-38],[0,435,436],[5,1,23,-46],[0,437,438],[5,1,23,-54],[0,439,440],[5,1,23,-7],[5,1,23,-15],[0,442,443],[5,1,23,-23],[0,444,445],[5,1,23,-31],[0,446,447],[5,1,23,-39],[0,448,449],[5,1,23,-47],[0,450,451],[5,1,23,-55],[0,452,453],[0,441,454],[5,1,23,-10],[5,1,23,-18],[0,456,457],[5,1,23,-26],[0,458,459],[5,1,23,-34],[0,460,461],[5,1,23,-42],[0,462,463],[5,1,23,-50],[0,464,465],[5,1,23,-11],[5,1,23,-19],[0,467,468],[5,1,23,-27],[0,469,470],[5,1,23,-35],[0,471,472],[5,1,23,-43],[0,473,474],[5,1,23,-51],[0,475,476],[0,466,477],[0,455,478],[5,0,198,-6],[5,0,199,-6],[2,302,481],[0,480,482],[5,0,200,-6],[2,306,484],[0,483,485],[5,0,201,-6],[2,310,487],[0,486,488],[2,479,489],[0,428,490],[1,350,491],[5,0,102,0],[5,0,103,0],[2,302,494],[0,493,495],[5,0,104,0],[2,306,497],[0,496,498],[5,0,105,0],[2,310,500],[0,499,501],[1,492,502],[0,334,503],[2,503,504],[2,299,505],[5,0,166,0],[5,0,167,0],[2,302,508],[0,507,509],[5,0,168,0],[2,306,511],[0,510,512],[5,0,169,0],[2,310,514],[0,513,515],[1,516,312],[5,0,137,0],[5,0,138,0],[0,518,519],[5,0,139,0],[5,0,140,0],[0,521,522],[2,302,523],[0,520,524],[5,0,134,0],[5,0,141,0],[0,526,527],[2,306,528],[0,525,529],[5,0,135,0],[5,0,136,0],[0,531,532],[2,310,533],[0,530,534],[1,517,535],[5,0,78,0],[5,0,79,0],[2,306,538],[0,537,539],[1,536,540],[0,334,541],[2,541,542],[0,337,541],[2,543,544],[2,299,545],[5,0,198,0],[5,0,199,0],[2,302,548],[0,547,549],[5,0,200,0],[2,306,551],[0,550,552],[5,0,201,0],[2,310,554],[0,553,555],[1,556,350],[5,0,182,0],[5,0,183,0],[2,302,559],[0,558,560],[5,0,184,0],[2,306,562],[0,561,563],[5,0,185,0],[2,310,565],[0,564,566],[1,557,567],[0,334,568],[2,568,569],[2,299,570],[5,0,230,0],[4,\"1\"],[1,573,572],[2,572,574],[2,299,575],[0,392,455],[0,415,478],[0,577,578],[5,0,166,-4],[5,0,167,-4],[2,302,581],[0,580,582],[5,0,168,-4],[2,306,584],[0,583,585],[5,0,169,-4],[2,310,587],[0,586,588],[1,316,589],[2,579,590],[2,299,591],[0,392,441],[4,\"2\"],[5,0,215,-3],[5,0,216,-3],[2,302,596],[0,595,597],[5,0,217,-3],[2,306,599],[0,598,600],[5,0,214,-3],[2,310,602],[0,601,603],[2,594,604],[5,0,230,-3],[2,334,606],[1,605,607],[0,606,608],[1,327,609],[2,593,610],[5,0,215,-7],[5,0,216,-7],[2,302,613],[0,612,614],[5,0,217,-7],[2,306,616],[0,615,617],[5,0,214,-7],[2,310,619],[0,618,620],[2,594,621],[5,0,230,-7],[2,334,623],[1,622,624],[0,623,625],[1,327,626],[2,454,627],[0,611,628],[5,0,215,-1],[5,0,216,-1],[2,302,631],[0,630,632],[5,0,217,-1],[2,306,634],[0,633,635],[5,0,214,-1],[2,310,637],[0,636,638],[2,594,639],[5,0,230,-1],[2,334,641],[1,640,642],[0,641,643],[1,327,644],[2,403,645],[0,629,646],[0,414,466],[0,477,648],[5,0,215,-5],[5,0,216,-5],[2,302,651],[0,650,652],[5,0,217,-5],[2,306,654],[0,653,655],[5,0,214,-5],[2,310,657],[0,656,658],[2,594,659],[5,0,230,-5],[2,334,661],[1,660,662],[0,661,663],[1,327,664],[2,649,665],[0,647,666],[2,299,667],[5,0,54,0],[5,0,55,0],[2,302,670],[0,669,671],[5,0,56,0],[2,306,673],[0,672,674],[5,0,57,0],[2,310,676],[0,675,677],[5,0,182,-1],[5,0,183,-1],[2,302,680],[0,679,681],[5,0,184,-1],[2,306,683],[0,682,684],[5,0,185,-1],[2,310,686],[0,685,687],[1,678,688],[2,378,689],[0,391,455],[5,0,182,-5],[5,0,183,-5],[2,302,693],[0,692,694],[5,0,184,-5],[2,306,696],[0,695,697],[5,0,185,-5],[2,310,699],[0,698,700],[1,678,701],[2,691,702],[0,690,703],[0,415,466],[5,0,182,-3],[5,0,183,-3],[2,302,707],[0,706,708],[5,0,184,-3],[2,306,710],[0,709,711],[5,0,185,-3],[2,310,713],[0,712,714],[1,678,715],[2,705,716],[0,704,717],[5,0,182,-7],[5,0,183,-7],[2,302,720],[0,719,721],[5,0,184,-7],[2,306,723],[0,722,724],[5,0,185,-7],[2,310,726],[0,725,727],[1,678,728],[2,477,729],[0,718,730],[2,299,731],[2,295,351],[2,298,351],[0,733,734],[1,316,352],[2,735,736],[4,\"1359893119\"],[1,327,738],[2,735,739],[2,295,354],[2,298,354],[0,741,742],[1,316,355],[2,743,744],[4,\"2600822924\"],[1,327,746],[2,743,747],[2,295,358],[2,298,358],[0,749,750],[1,316,359],[2,751,752],[4,\"528734635\"],[1,327,754],[2,751,755],[2,295,362],[2,298,362],[0,757,758],[1,316,363],[2,759,760],[4,\"1541459225\"],[1,327,762],[2,759,763],[0,351,354],[0,358,765],[0,362,766],[0,366,767],[0,379,768],[0,429,769],[0,442,770],[2,297,771],[4,\"4294967295\"],[1,540,773],[5,0,18,0],[2,774,775],[1,776,573],[2,332,777],[2,772,778],[1,573,33],[2,1,780],[2,17,33],[0,781,782],[2,733,783],[5,0,8,-1],[1,573,785],[5,0,1,-1],[2,786,787],[5,0,5,-1],[2,785,789],[0,788,790],[2,741,791],[0,784,792],[5,0,8,-2],[1,573,794],[5,0,2,-2],[2,795,796],[5,0,6,-2],[2,794,798],[0,797,799],[2,749,800],[0,793,801],[5,0,8,-3],[1,573,803],[5,0,3,-3],[2,804,805],[5,0,7,-3],[2,803,807],[0,806,808],[2,757,809],[0,802,810],[2,295,366],[5,0,8,-4],[1,573,813],[5,0,4,-4],[2,814,815],[5,0,0,-4],[2,813,817],[0,816,818],[2,812,819],[0,811,820],[2,295,379],[5,0,8,-5],[1,573,823],[5,0,5,-5],[2,824,825],[5,0,1,-5],[2,823,827],[0,826,828],[2,822,829],[0,821,830],[2,295,429],[5,0,8,-6],[1,573,833],[5,0,6,-6],[2,834,835],[5,0,2,-6],[2,833,837],[0,836,838],[2,832,839],[0,831,840],[2,295,442],[5,0,8,-7],[1,573,843],[5,0,7,-7],[2,844,845],[5,0,3,-7],[2,843,847],[0,846,848],[2,842,849],[0,841,850],[0,733,741],[0,749,852],[0,757,853],[0,812,854],[0,822,855],[0,832,856],[0,842,857],[2,334,540],[0,332,859],[2,858,860],[1,851,861],[2,33,780],[2,733,863],[2,678,733],[2,678,741],[4,\"64\"],[1,678,867],[2,749,868],[4,\"11\"],[1,678,870],[2,757,871],[2,295,377],[5,0,22,-28],[5,0,23,-28],[2,302,875],[0,874,876],[5,0,22,-24],[2,306,878],[0,877,879],[5,0,23,-24],[2,310,881],[0,880,882],[1,1,883],[5,0,22,-27],[5,0,23,-27],[2,302,886],[0,885,887],[5,0,22,-23],[2,306,889],[0,888,890],[5,0,23,-23],[2,310,892],[0,891,893],[2,334,894],[1,884,895],[2,873,896],[5,0,22,-26],[5,0,23,-26],[2,302,899],[0,898,900],[5,0,22,-22],[2,306,902],[0,901,903],[5,0,23,-22],[2,310,905],[0,904,906],[1,5,907],[5,0,22,-25],[5,0,23,-25],[2,302,910],[0,909,911],[5,0,22,-21],[2,306,913],[0,912,914],[5,0,23,-21],[2,310,916],[0,915,917],[2,334,918],[1,908,919],[2,873,920],[5,0,22,-17],[5,0,23,-17],[2,302,923],[0,922,924],[5,0,22,-13],[2,306,926],[0,925,927],[5,0,23,-13],[2,310,929],[0,928,930],[1,9,931],[5,0,22,-20],[5,0,23,-20],[2,302,934],[0,933,935],[5,0,22,-16],[2,306,937],[0,936,938],[5,0,23,-16],[2,310,940],[0,939,941],[2,334,942],[1,932,943],[2,873,944],[5,0,22,-19],[5,0,23,-19],[2,302,947],[0,946,948],[5,0,22,-15],[2,306,950],[0,949,951],[5,0,23,-15],[2,310,953],[0,952,954],[1,13,955],[5,0,22,-18],[5,0,23,-18],[2,302,958],[0,957,959],[5,0,22,-14],[2,306,961],[0,960,962],[5,0,23,-14],[2,310,964],[0,963,965],[2,334,966],[1,956,967],[2,873,968],[2,33,351],[5,0,9,-1],[2,354,971],[0,970,972],[5,0,10,-2],[2,358,974],[0,973,975],[5,0,11,-3],[2,362,977],[0,976,978],[5,0,12,-4],[2,366,980],[0,979,981],[5,0,13,-5],[2,379,983],[0,982,984],[5,0,14,-6],[2,429,986],[0,985,987],[5,0,15,-7],[2,442,989],[0,988,990],[2,296,991],[2,296,771],[2,860,993],[1,992,994],[2,296,351],[1,316,1],[2,996,997],[1,327,17],[2,996,999],[2,296,354],[1,316,787],[2,1001,1002],[1,327,789],[2,1001,1004],[2,296,358],[1,316,796],[2,1006,1007],[1,327,798],[2,1006,1009],[2,296,362],[1,316,805],[2,1011,1012],[1,327,807],[2,1011,1014],[2,1,351],[5,0,2,-1],[2,354,1017],[0,1016,1018],[5,0,4,-2],[2,358,1020],[0,1019,1021],[5,0,6,-3],[2,362,1023],[0,1022,1024],[2,366,813],[0,1025,1026],[5,0,10,-5],[2,379,1028],[0,1027,1029],[5,0,12,-6],[2,429,1031],[0,1030,1032],[5,0,14,-7],[2,442,1034],[0,1033,1035],[2,332,771],[1,1036,1037],[2,298,1038],[2,5,351],[5,0,3,-1],[2,354,1041],[0,1040,1042],[5,0,5,-2],[2,358,1044],[0,1043,1045],[2,362,807],[0,1046,1047],[5,0,9,-4],[2,366,1049],[0,1048,1050],[5,0,11,-5],[2,379,1052],[0,1051,1053],[5,0,13,-6],[2,429,1055],[0,1054,1056],[0,990,1057],[2,540,771],[1,1058,1059],[2,298,1060],[0,296,298],[2,351,1062],[1,678,69],[2,1063,1064],[2,354,1062],[2,678,1066],[2,358,1062],[5,0,16,-2],[1,669,1069],[2,1068,1070],[2,670,1068],[2,673,1068],[2,676,1068],[2,362,1062],[5,1,28,0],[1,669,1076],[2,1075,1077],[2,670,1075],[2,673,1075],[2,676,1075],[2,377,1062],[2,884,1082],[1,5,894],[2,1082,1084],[1,9,907],[2,1082,1086],[1,13,918],[2,1082,1088],[1,17,931],[2,1082,1090],[1,21,942],[2,1082,1092],[1,25,955],[2,1082,1094],[1,29,966],[2,1082,1096],[5,0,22,-10],[5,0,23,-10],[2,302,1099],[0,1098,1100],[5,0,22,-6],[2,306,1102],[0,1101,1103],[5,0,23,-6],[2,310,1105],[0,1104,1106],[1,33,1107],[2,1082,1108],[5,0,22,-9],[5,0,23,-9],[2,302,1111],[0,1110,1112],[5,0,22,-5],[2,306,1114],[0,1113,1115],[5,0,23,-5],[2,310,1117],[0,1116,1118],[1,37,1119],[2,1082,1120],[5,0,22,-12],[5,0,23,-12],[2,302,1123],[0,1122,1124],[5,0,22,-8],[2,306,1126],[0,1125,1127],[5,0,23,-8],[2,310,1129],[0,1128,1130],[1,41,1131],[2,1082,1132],[5,0,22,-11],[5,0,23,-11],[2,302,1135],[0,1134,1136],[5,0,22,-7],[2,306,1138],[0,1137,1139],[5,0,23,-7],[2,310,1141],[0,1140,1142],[1,45,1143],[2,1082,1144],[5,0,22,-3],[5,0,23,-3],[2,302,1147],[0,1146,1148],[5,0,22,1],[2,306,1150],[0,1149,1151],[5,0,23,1],[2,310,1153],[0,1152,1154],[1,49,1155],[2,1082,1156],[5,0,22,-2],[5,0,23,-2],[2,302,1159],[0,1158,1160],[5,0,22,2],[2,306,1162],[0,1161,1163],[5,0,23,2],[2,310,1165],[0,1164,1166],[1,53,1167],[2,1082,1168],[5,0,22,-1],[5,0,23,-1],[2,302,1171],[0,1170,1172],[5,0,22,3],[2,306,1174],[0,1173,1175],[5,0,23,3],[2,310,1177],[0,1176,1178],[1,57,1179],[2,1082,1180],[5,0,22,-4],[5,0,23,-4],[2,302,1183],[0,1182,1184],[5,0,22,0],[2,306,1186],[0,1185,1187],[5,0,23,0],[2,310,1189],[0,1188,1190],[1,61,1191],[2,1082,1192],[2,299,351],[2,302,1189],[0,1186,1195],[5,0,22,4],[2,306,1197],[0,1196,1198],[5,0,23,4],[2,310,1200],[0,1199,1201],[1,1202,316],[2,1194,1203],[2,299,354],[2,1203,1205],[2,299,358],[2,1203,1207],[2,299,362],[2,1203,1209],[0,377,390],[0,440,1211],[0,453,1212],[5,0,22,-36],[1,573,1214],[2,1214,1215],[2,1213,1216],[5,0,23,-36],[1,573,1218],[2,1218,1219],[2,1213,1220],[5,0,22,-32],[1,573,1222],[2,1222,1223],[2,1213,1224],[5,0,90,0],[5,0,91,0],[2,302,1227],[0,1226,1228],[5,0,92,0],[2,306,1230],[0,1229,1231],[5,0,93,0],[2,310,1233],[0,1232,1234],[5,0,32,0],[5,0,33,0],[2,306,1237],[0,1236,1238],[1,1235,1239],[5,0,42,0],[5,0,43,0],[2,302,1242],[0,1241,1243],[5,0,44,0],[2,306,1245],[0,1244,1246],[5,0,45,0],[2,310,1248],[0,1247,1249],[1,1240,1250],[5,0,72,0],[5,0,73,0],[2,306,1253],[0,1252,1254],[1,1251,1255],[0,334,1256],[2,1256,1257],[0,337,1256],[2,1258,1259],[2,299,1260],[5,0,122,0],[5,0,123,0],[2,302,1263],[0,1262,1264],[5,0,124,0],[2,306,1266],[0,1265,1267],[5,0,125,0],[2,310,1269],[0,1268,1270],[5,0,202,-2],[5,0,203,-2],[2,302,1273],[0,1272,1274],[5,0,204,-2],[2,306,1276],[0,1275,1277],[5,0,205,-2],[2,310,1279],[0,1278,1280],[2,416,1281],[0,365,1282],[5,0,202,-6],[5,0,203,-6],[2,302,1285],[0,1284,1286],[5,0,204,-6],[2,306,1288],[0,1287,1289],[5,0,205,-6],[2,310,1291],[0,1290,1292],[2,479,1293],[0,1283,1294],[1,1271,1295],[5,0,106,0],[5,0,107,0],[2,302,1298],[0,1297,1299],[5,0,108,0],[2,306,1301],[0,1300,1302],[5,0,109,0],[2,310,1304],[0,1303,1305],[1,1296,1306],[0,334,1307],[2,1307,1308],[2,299,1309],[5,0,170,0],[5,0,171,0],[2,302,1312],[0,1311,1313],[5,0,172,0],[2,306,1315],[0,1314,1316],[5,0,173,0],[2,310,1318],[0,1317,1319],[1,1320,1235],[5,0,145,0],[5,0,146,0],[0,1322,1323],[5,0,147,0],[5,0,148,0],[0,1325,1326],[2,302,1327],[0,1324,1328],[5,0,142,0],[5,0,149,0],[0,1330,1331],[2,306,1332],[0,1329,1333],[5,0,143,0],[5,0,144,0],[0,1335,1336],[2,310,1337],[0,1334,1338],[1,1321,1339],[5,0,80,0],[5,0,81,0],[2,306,1342],[0,1341,1343],[1,1340,1344],[0,334,1345],[2,1345,1346],[0,337,1345],[2,1347,1348],[2,299,1349],[5,0,202,0],[5,0,203,0],[2,302,1352],[0,1351,1353],[5,0,204,0],[2,306,1355],[0,1354,1356],[5,0,205,0],[2,310,1358],[0,1357,1359],[1,1360,1271],[5,0,186,0],[5,0,187,0],[2,302,1363],[0,1362,1364],[5,0,188,0],[2,306,1366],[0,1365,1367],[5,0,189,0],[2,310,1369],[0,1368,1370],[1,1361,1371],[0,334,1372],[2,1372,1373],[2,299,1374],[5,0,231,0],[1,573,1376],[2,1376,1377],[2,299,1378],[5,0,170,-4],[5,0,171,-4],[2,302,1381],[0,1380,1382],[5,0,172,-4],[2,306,1384],[0,1383,1385],[5,0,173,-4],[2,310,1387],[0,1386,1388],[1,1239,1389],[2,579,1390],[2,299,1391],[5,0,219,-3],[5,0,220,-3],[2,302,1394],[0,1393,1395],[5,0,221,-3],[2,306,1397],[0,1396,1398],[5,0,218,-3],[2,310,1400],[0,1399,1401],[2,594,1402],[5,0,231,-3],[2,334,1404],[1,1403,1405],[0,1404,1406],[1,1250,1407],[2,593,1408],[5,0,219,-7],[5,0,220,-7],[2,302,1411],[0,1410,1412],[5,0,221,-7],[2,306,1414],[0,1413,1415],[5,0,218,-7],[2,310,1417],[0,1416,1418],[2,594,1419],[5,0,231,-7],[2,334,1421],[1,1420,1422],[0,1421,1423],[1,1250,1424],[2,454,1425],[0,1409,1426],[5,0,219,-1],[5,0,220,-1],[2,302,1429],[0,1428,1430],[5,0,221,-1],[2,306,1432],[0,1431,1433],[5,0,218,-1],[2,310,1435],[0,1434,1436],[2,594,1437],[5,0,231,-1],[2,334,1439],[1,1438,1440],[0,1439,1441],[1,1250,1442],[2,403,1443],[0,1427,1444],[5,0,219,-5],[5,0,220,-5],[2,302,1447],[0,1446,1448],[5,0,221,-5],[2,306,1450],[0,1449,1451],[5,0,218,-5],[2,310,1453],[0,1452,1454],[2,594,1455],[5,0,231,-5],[2,334,1457],[1,1456,1458],[0,1457,1459],[1,1250,1460],[2,649,1461],[0,1445,1462],[2,299,1463],[5,0,58,0],[5,0,59,0],[2,302,1466],[0,1465,1467],[5,0,60,0],[2,306,1469],[0,1468,1470],[5,0,61,0],[2,310,1472],[0,1471,1473],[5,0,186,-1],[5,0,187,-1],[2,302,1476],[0,1475,1477],[5,0,188,-1],[2,306,1479],[0,1478,1480],[5,0,189,-1],[2,310,1482],[0,1481,1483],[1,1474,1484],[2,378,1485],[5,0,186,-5],[5,0,187,-5],[2,302,1488],[0,1487,1489],[5,0,188,-5],[2,306,1491],[0,1490,1492],[5,0,189,-5],[2,310,1494],[0,1493,1495],[1,1474,1496],[2,691,1497],[0,1486,1498],[5,0,186,-3],[5,0,187,-3],[2,302,1501],[0,1500,1502],[5,0,188,-3],[2,306,1504],[0,1503,1505],[5,0,189,-3],[2,310,1507],[0,1506,1508],[1,1474,1509],[2,705,1510],[0,1499,1511],[5,0,186,-7],[5,0,187,-7],[2,302,1514],[0,1513,1515],[5,0,188,-7],[2,306,1517],[0,1516,1518],[5,0,189,-7],[2,310,1520],[0,1519,1521],[1,1474,1522],[2,477,1523],[0,1512,1524],[2,299,1525],[1,1239,352],[2,735,1527],[1,1250,738],[2,735,1529],[1,1239,355],[2,743,1531],[1,1250,746],[2,743,1533],[1,1239,359],[2,751,1535],[1,1250,754],[2,751,1537],[1,1239,363],[2,759,1539],[1,1250,762],[2,759,1541],[1,1344,773],[5,0,19,0],[2,1543,1544],[1,1545,573],[2,1255,1546],[2,772,1547],[5,0,8,1],[1,573,1549],[5,0,0,1],[2,1550,1551],[5,0,4,1],[2,1549,1553],[0,1552,1554],[2,733,1555],[2,5,780],[2,21,33],[0,1557,1558],[2,741,1559],[0,1556,1560],[2,786,1017],[5,0,6,-1],[2,785,1563],[0,1562,1564],[2,749,1565],[0,1561,1566],[5,0,3,-2],[2,795,1568],[5,0,7,-2],[2,794,1570],[0,1569,1571],[2,757,1572],[0,1567,1573],[5,0,4,-3],[2,804,1575],[5,0,0,-3],[2,803,1577],[0,1576,1578],[2,812,1579],[0,1574,1580],[5,0,5,-4],[2,814,1582],[5,0,1,-4],[2,813,1584],[0,1583,1585],[2,822,1586],[0,1581,1587],[5,0,6,-5],[2,824,1589],[5,0,2,-5],[2,823,1591],[0,1590,1592],[2,832,1593],[0,1588,1594],[5,0,7,-6],[2,834,1596],[5,0,3,-6],[2,833,1598],[0,1597,1599],[2,842,1600],[0,1595,1601],[2,334,1344],[0,1255,1603],[2,858,1604],[1,1602,1605],[2,741,863],[2,733,1474],[2,741,1474],[1,1474,867],[2,749,1610],[1,1474,870],[2,757,1612],[2,295,390],[5,0,24,-29],[5,0,25,-29],[2,302,1616],[0,1615,1617],[5,0,24,-25],[2,306,1619],[0,1618,1620],[5,0,25,-25],[2,310,1622],[0,1621,1623],[1,1,1624],[5,0,24,-28],[5,0,25,-28],[2,302,1627],[0,1626,1628],[5,0,24,-24],[2,306,1630],[0,1629,1631],[5,0,25,-24],[2,310,1633],[0,1632,1634],[2,334,1635],[1,1625,1636],[2,1614,1637],[5,0,24,-27],[5,0,25,-27],[2,302,1640],[0,1639,1641],[5,0,24,-23],[2,306,1643],[0,1642,1644],[5,0,25,-23],[2,310,1646],[0,1645,1647],[1,5,1648],[5,0,24,-26],[5,0,25,-26],[2,302,1651],[0,1650,1652],[5,0,24,-22],[2,306,1654],[0,1653,1655],[5,0,25,-22],[2,310,1657],[0,1656,1658],[2,334,1659],[1,1649,1660],[2,1614,1661],[5,0,24,-18],[5,0,25,-18],[2,302,1664],[0,1663,1665],[5,0,24,-14],[2,306,1667],[0,1666,1668],[5,0,25,-14],[2,310,1670],[0,1669,1671],[1,9,1672],[5,0,24,-21],[5,0,25,-21],[2,302,1675],[0,1674,1676],[5,0,24,-17],[2,306,1678],[0,1677,1679],[5,0,25,-17],[2,310,1681],[0,1680,1682],[2,334,1683],[1,1673,1684],[2,1614,1685],[5,0,24,-20],[5,0,25,-20],[2,302,1688],[0,1687,1689],[5,0,24,-16],[2,306,1691],[0,1690,1692],[5,0,25,-16],[2,310,1694],[0,1693,1695],[1,13,1696],[5,0,24,-19],[5,0,25,-19],[2,302,1699],[0,1698,1700],[5,0,24,-15],[2,306,1702],[0,1701,1703],[5,0,25,-15],[2,310,1705],[0,1704,1706],[2,334,1707],[1,1697,1708],[2,1614,1709],[2,351,1549],[2,37,354],[0,1711,1712],[5,0,10,-1],[2,358,1714],[0,1713,1715],[5,0,11,-2],[2,362,1717],[0,1716,1718],[5,0,12,-3],[2,366,1720],[0,1719,1721],[5,0,13,-4],[2,379,1723],[0,1722,1724],[5,0,14,-5],[2,429,1726],[0,1725,1727],[5,0,15,-6],[2,442,1729],[0,1728,1730],[2,296,1731],[2,993,1604],[1,1732,1733],[1,1239,1551],[2,996,1735],[1,1250,1553],[2,996,1737],[1,1239,5],[2,1001,1739],[1,1250,21],[2,1001,1741],[1,1239,1017],[2,1006,1743],[1,1250,1563],[2,1006,1745],[1,1239,1568],[2,1011,1747],[1,1250,1570],[2,1011,1749],[2,351,1551],[2,9,354],[0,1751,1752],[5,0,4,-1],[2,358,1754],[0,1753,1755],[2,362,798],[0,1756,1757],[2,366,803],[0,1758,1759],[5,0,10,-4],[2,379,1761],[0,1760,1762],[5,0,12,-5],[2,429,1764],[0,1763,1765],[2,442,986],[0,1766,1767],[2,771,1255],[1,1768,1769],[2,298,1770],[5,0,1,1],[2,351,1772],[2,13,354],[0,1773,1774],[2,358,789],[0,1775,1776],[2,362,1570],[0,1777,1778],[5,0,9,-3],[2,366,1780],[0,1779,1781],[5,0,11,-4],[2,379,1783],[0,1782,1784],[2,429,983],[0,1785,1786],[0,1730,1787],[2,771,1344],[1,1788,1789],[2,298,1790],[5,0,17,1],[1,1474,1792],[2,1063,1793],[2,1066,1474],[5,0,16,-1],[1,1465,1796],[2,1068,1797],[2,1068,1466],[2,1068,1469],[2,1068,1472],[1,1465,1076],[2,1075,1802],[2,1075,1466],[2,1075,1469],[2,1075,1472],[2,390,1062],[2,1625,1807],[1,5,1635],[2,1807,1809],[1,9,1648],[2,1807,1811],[1,13,1659],[2,1807,1813],[1,17,1672],[2,1807,1815],[1,21,1683],[2,1807,1817],[1,25,1696],[2,1807,1819],[1,29,1707],[2,1807,1821],[5,0,24,-11],[5,0,25,-11],[2,302,1824],[0,1823,1825],[5,0,24,-7],[2,306,1827],[0,1826,1828],[5,0,25,-7],[2,310,1830],[0,1829,1831],[1,33,1832],[2,1807,1833],[5,0,24,-10],[5,0,25,-10],[2,302,1836],[0,1835,1837],[5,0,24,-6],[2,306,1839],[0,1838,1840],[5,0,25,-6],[2,310,1842],[0,1841,1843],[1,37,1844],[2,1807,1845],[5,0,24,-13],[5,0,25,-13],[2,302,1848],[0,1847,1849],[5,0,24,-9],[2,306,1851],[0,1850,1852],[5,0,25,-9],[2,310,1854],[0,1853,1855],[1,41,1856],[2,1807,1857],[5,0,24,-12],[5,0,25,-12],[2,302,1860],[0,1859,1861],[5,0,24,-8],[2,306,1863],[0,1862,1864],[5,0,25,-8],[2,310,1866],[0,1865,1867],[1,45,1868],[2,1807,1869],[5,0,24,-4],[5,0,25,-4],[2,302,1872],[0,1871,1873],[5,0,24,0],[2,306,1875],[0,1874,1876],[5,0,25,0],[2,310,1878],[0,1877,1879],[1,49,1880],[2,1807,1881],[5,0,24,-3],[5,0,25,-3],[2,302,1884],[0,1883,1885],[5,0,24,1],[2,306,1887],[0,1886,1888],[5,0,25,1],[2,310,1890],[0,1889,1891],[1,53,1892],[2,1807,1893],[5,0,24,-2],[5,0,25,-2],[2,302,1896],[0,1895,1897],[5,0,24,2],[2,306,1899],[0,1898,1900],[5,0,25,2],[2,310,1902],[0,1901,1903],[1,57,1904],[2,1807,1905],[5,0,24,-5],[5,0,25,-5],[2,302,1908],[0,1907,1909],[5,0,24,-1],[2,306,1911],[0,1910,1912],[5,0,25,-1],[2,310,1914],[0,1913,1915],[1,61,1916],[2,1807,1917],[2,302,1878],[0,1875,1919],[5,0,24,4],[2,306,1921],[0,1920,1922],[5,0,25,4],[2,310,1924],[0,1923,1925],[1,1926,1239],[2,1194,1927],[2,1205,1927],[2,1207,1927],[2,1209,1927],[5,0,24,-36],[1,573,1932],[2,1932,1933],[2,1213,1934],[5,0,25,-36],[1,573,1936],[2,1936,1937],[2,1213,1938],[5,0,24,-32],[1,573,1940],[2,1940,1941],[2,1213,1942],[5,0,94,0],[5,0,95,0],[2,302,1945],[0,1944,1946],[5,0,96,0],[2,306,1948],[0,1947,1949],[5,0,97,0],[2,310,1951],[0,1950,1952],[5,0,34,0],[5,0,35,0],[2,306,1955],[0,1954,1956],[1,1953,1957],[5,0,46,0],[5,0,47,0],[2,302,1960],[0,1959,1961],[5,0,48,0],[2,306,1963],[0,1962,1964],[5,0,49,0],[2,310,1966],[0,1965,1967],[1,1958,1968],[5,0,74,0],[5,0,75,0],[2,306,1971],[0,1970,1972],[1,1969,1973],[0,334,1974],[2,1974,1975],[0,337,1974],[2,1976,1977],[2,299,1978],[5,0,126,0],[5,0,127,0],[2,302,1981],[0,1980,1982],[5,0,128,0],[2,306,1984],[0,1983,1985],[5,0,129,0],[2,310,1987],[0,1986,1988],[5,0,206,-2],[5,0,207,-2],[2,302,1991],[0,1990,1992],[5,0,208,-2],[2,306,1994],[0,1993,1995],[5,0,209,-2],[2,310,1997],[0,1996,1998],[2,416,1999],[0,365,2000],[5,0,206,-6],[5,0,207,-6],[2,302,2003],[0,2002,2004],[5,0,208,-6],[2,306,2006],[0,2005,2007],[5,0,209,-6],[2,310,2009],[0,2008,2010],[2,479,2011],[0,2001,2012],[1,1989,2013],[5,0,110,0],[5,0,111,0],[2,302,2016],[0,2015,2017],[5,0,112,0],[2,306,2019],[0,2018,2020],[5,0,113,0],[2,310,2022],[0,2021,2023],[1,2014,2024],[0,334,2025],[2,2025,2026],[2,299,2027],[5,0,174,0],[5,0,175,0],[2,302,2030],[0,2029,2031],[5,0,176,0],[2,306,2033],[0,2032,2034],[5,0,177,0],[2,310,2036],[0,2035,2037],[1,2038,1953],[5,0,153,0],[5,0,154,0],[0,2040,2041],[5,0,155,0],[5,0,156,0],[0,2043,2044],[2,302,2045],[0,2042,2046],[5,0,150,0],[5,0,157,0],[0,2048,2049],[2,306,2050],[0,2047,2051],[5,0,151,0],[5,0,152,0],[0,2053,2054],[2,310,2055],[0,2052,2056],[1,2039,2057],[5,0,82,0],[5,0,83,0],[2,306,2060],[0,2059,2061],[1,2058,2062],[0,334,2063],[2,2063,2064],[0,337,2063],[2,2065,2066],[2,299,2067],[5,0,206,0],[5,0,207,0],[2,302,2070],[0,2069,2071],[5,0,208,0],[2,306,2073],[0,2072,2074],[5,0,209,0],[2,310,2076],[0,2075,2077],[1,2078,1989],[5,0,190,0],[5,0,191,0],[2,302,2081],[0,2080,2082],[5,0,192,0],[2,306,2084],[0,2083,2085],[5,0,193,0],[2,310,2087],[0,2086,2088],[1,2079,2089],[0,334,2090],[2,2090,2091],[2,299,2092],[5,0,232,0],[1,573,2094],[2,2094,2095],[2,299,2096],[5,0,174,-4],[5,0,175,-4],[2,302,2099],[0,2098,2100],[5,0,176,-4],[2,306,2102],[0,2101,2103],[5,0,177,-4],[2,310,2105],[0,2104,2106],[1,1957,2107],[2,579,2108],[2,299,2109],[5,0,223,-3],[5,0,224,-3],[2,302,2112],[0,2111,2113],[5,0,225,-3],[2,306,2115],[0,2114,2116],[5,0,222,-3],[2,310,2118],[0,2117,2119],[2,594,2120],[5,0,232,-3],[2,334,2122],[1,2121,2123],[0,2122,2124],[1,1968,2125],[2,593,2126],[5,0,223,-7],[5,0,224,-7],[2,302,2129],[0,2128,2130],[5,0,225,-7],[2,306,2132],[0,2131,2133],[5,0,222,-7],[2,310,2135],[0,2134,2136],[2,594,2137],[5,0,232,-7],[2,334,2139],[1,2138,2140],[0,2139,2141],[1,1968,2142],[2,454,2143],[0,2127,2144],[5,0,223,-1],[5,0,224,-1],[2,302,2147],[0,2146,2148],[5,0,225,-1],[2,306,2150],[0,2149,2151],[5,0,222,-1],[2,310,2153],[0,2152,2154],[2,594,2155],[5,0,232,-1],[2,334,2157],[1,2156,2158],[0,2157,2159],[1,1968,2160],[2,403,2161],[0,2145,2162],[5,0,223,-5],[5,0,224,-5],[2,302,2165],[0,2164,2166],[5,0,225,-5],[2,306,2168],[0,2167,2169],[5,0,222,-5],[2,310,2171],[0,2170,2172],[2,594,2173],[5,0,232,-5],[2,334,2175],[1,2174,2176],[0,2175,2177],[1,1968,2178],[2,649,2179],[0,2163,2180],[2,299,2181],[5,0,62,0],[5,0,63,0],[2,302,2184],[0,2183,2185],[5,0,64,0],[2,306,2187],[0,2186,2188],[5,0,65,0],[2,310,2190],[0,2189,2191],[5,0,190,-1],[5,0,191,-1],[2,302,2194],[0,2193,2195],[5,0,192,-1],[2,306,2197],[0,2196,2198],[5,0,193,-1],[2,310,2200],[0,2199,2201],[1,2192,2202],[2,378,2203],[5,0,190,-5],[5,0,191,-5],[2,302,2206],[0,2205,2207],[5,0,192,-5],[2,306,2209],[0,2208,2210],[5,0,193,-5],[2,310,2212],[0,2211,2213],[1,2192,2214],[2,691,2215],[0,2204,2216],[5,0,190,-3],[5,0,191,-3],[2,302,2219],[0,2218,2220],[5,0,192,-3],[2,306,2222],[0,2221,2223],[5,0,193,-3],[2,310,2225],[0,2224,2226],[1,2192,2227],[2,705,2228],[0,2217,2229],[5,0,190,-7],[5,0,191,-7],[2,302,2232],[0,2231,2233],[5,0,192,-7],[2,306,2235],[0,2234,2236],[5,0,193,-7],[2,310,2238],[0,2237,2239],[1,2192,2240],[2,477,2241],[0,2230,2242],[2,299,2243],[1,1957,352],[2,735,2245],[1,1968,738],[2,735,2247],[1,1957,355],[2,743,2249],[1,1968,746],[2,743,2251],[1,1957,359],[2,751,2253],[1,1968,754],[2,751,2255],[1,1957,363],[2,759,2257],[1,1968,762],[2,759,2259],[1,2062,773],[5,0,20,0],[2,2261,2262],[1,2263,573],[2,1973,2264],[2,772,2265],[5,0,8,2],[1,573,2267],[5,0,0,2],[2,2268,2269],[5,0,4,2],[2,2267,2271],[0,2270,2272],[2,733,2273],[2,1550,1772],[5,0,5,1],[2,1549,2276],[0,2275,2277],[2,741,2278],[0,2274,2279],[2,9,780],[2,25,33],[0,2281,2282],[2,749,2283],[0,2280,2284],[2,786,1041],[5,0,7,-1],[2,785,2287],[0,2286,2288],[2,757,2289],[0,2285,2290],[2,795,1020],[5,0,0,-2],[2,794,2293],[0,2292,2294],[2,812,2295],[0,2291,2296],[5,0,5,-3],[2,804,2298],[5,0,1,-3],[2,803,2300],[0,2299,2301],[2,822,2302],[0,2297,2303],[5,0,6,-4],[2,814,2305],[5,0,2,-4],[2,813,2307],[0,2306,2308],[2,832,2309],[0,2304,2310],[5,0,7,-5],[2,824,2312],[5,0,3,-5],[2,823,2314],[0,2313,2315],[2,842,2316],[0,2311,2317],[2,334,2062],[0,1973,2319],[2,858,2320],[1,2318,2321],[2,749,863],[2,733,2192],[2,741,2192],[1,2192,867],[2,749,2326],[1,2192,870],[2,757,2328],[2,295,440],[5,0,26,-30],[5,0,27,-30],[2,302,2332],[0,2331,2333],[5,0,26,-26],[2,306,2335],[0,2334,2336],[5,0,27,-26],[2,310,2338],[0,2337,2339],[1,1,2340],[5,0,26,-29],[5,0,27,-29],[2,302,2343],[0,2342,2344],[5,0,26,-25],[2,306,2346],[0,2345,2347],[5,0,27,-25],[2,310,2349],[0,2348,2350],[2,334,2351],[1,2341,2352],[2,2330,2353],[5,0,26,-28],[5,0,27,-28],[2,302,2356],[0,2355,2357],[5,0,26,-24],[2,306,2359],[0,2358,2360],[5,0,27,-24],[2,310,2362],[0,2361,2363],[1,5,2364],[5,0,26,-27],[5,0,27,-27],[2,302,2367],[0,2366,2368],[5,0,26,-23],[2,306,2370],[0,2369,2371],[5,0,27,-23],[2,310,2373],[0,2372,2374],[2,334,2375],[1,2365,2376],[2,2330,2377],[5,0,26,-19],[5,0,27,-19],[2,302,2380],[0,2379,2381],[5,0,26,-15],[2,306,2383],[0,2382,2384],[5,0,27,-15],[2,310,2386],[0,2385,2387],[1,9,2388],[5,0,26,-22],[5,0,27,-22],[2,302,2391],[0,2390,2392],[5,0,26,-18],[2,306,2394],[0,2393,2395],[5,0,27,-18],[2,310,2397],[0,2396,2398],[2,334,2399],[1,2389,2400],[2,2330,2401],[5,0,26,-21],[5,0,27,-21],[2,302,2404],[0,2403,2405],[5,0,26,-17],[2,306,2407],[0,2406,2408],[5,0,27,-17],[2,310,2410],[0,2409,2411],[1,13,2412],[5,0,26,-20],[5,0,27,-20],[2,302,2415],[0,2414,2416],[5,0,26,-16],[2,306,2418],[0,2417,2419],[5,0,27,-16],[2,310,2421],[0,2420,2422],[2,334,2423],[1,2413,2424],[2,2330,2425],[2,351,2267],[5,0,9,1],[2,354,2428],[0,2427,2429],[2,41,358],[0,2430,2431],[5,0,11,-1],[2,362,2433],[0,2432,2434],[5,0,12,-2],[2,366,2436],[0,2435,2437],[5,0,13,-3],[2,379,2439],[0,2438,2440],[5,0,14,-4],[2,429,2442],[0,2441,2443],[5,0,15,-5],[2,442,2445],[0,2444,2446],[2,296,2447],[2,993,2320],[1,2448,2449],[1,1957,2269],[2,996,2451],[1,1968,2271],[2,996,2453],[1,1957,1772],[2,1001,2455],[1,1968,2276],[2,1001,2457],[1,1957,9],[2,1006,2459],[1,1968,25],[2,1006,2461],[1,1957,1041],[2,1011,2463],[1,1968,2287],[2,1011,2465],[2,351,2269],[5,0,2,1],[2,354,2468],[0,2467,2469],[2,17,358],[0,2470,2471],[2,362,1563],[0,2472,2473],[2,366,794],[0,2474,2475],[5,0,10,-3],[2,379,2477],[0,2476,2478],[2,429,980],[0,2479,2480],[2,442,1726],[0,2481,2482],[2,771,1973],[1,2483,2484],[2,298,2485],[5,0,1,2],[2,351,2487],[5,0,3,1],[2,354,2489],[0,2488,2490],[2,21,358],[0,2491,2492],[2,362,2287],[0,2493,2494],[5,0,9,-2],[2,366,2496],[0,2495,2497],[2,379,977],[0,2498,2499],[2,429,1723],[0,2500,2501],[0,2446,2502],[2,771,2062],[1,2503,2504],[2,298,2505],[5,0,17,2],[1,2192,2507],[2,1063,2508],[2,1066,2192],[1,2183,65],[2,1068,2511],[2,1068,2184],[2,1068,2187],[2,1068,2190],[1,2183,1076],[2,1075,2516],[2,1075,2184],[2,1075,2187],[2,1075,2190],[2,440,1062],[2,2341,2521],[1,5,2351],[2,2521,2523],[1,9,2364],[2,2521,2525],[1,13,2375],[2,2521,2527],[1,17,2388],[2,2521,2529],[1,21,2399],[2,2521,2531],[1,25,2412],[2,2521,2533],[1,29,2423],[2,2521,2535],[5,0,26,-12],[5,0,27,-12],[2,302,2538],[0,2537,2539],[5,0,26,-8],[2,306,2541],[0,2540,2542],[5,0,27,-8],[2,310,2544],[0,2543,2545],[1,33,2546],[2,2521,2547],[5,0,26,-11],[5,0,27,-11],[2,302,2550],[0,2549,2551],[5,0,26,-7],[2,306,2553],[0,2552,2554],[5,0,27,-7],[2,310,2556],[0,2555,2557],[1,37,2558],[2,2521,2559],[5,0,26,-14],[5,0,27,-14],[2,302,2562],[0,2561,2563],[5,0,26,-10],[2,306,2565],[0,2564,2566],[5,0,27,-10],[2,310,2568],[0,2567,2569],[1,41,2570],[2,2521,2571],[5,0,26,-13],[5,0,27,-13],[2,302,2574],[0,2573,2575],[5,0,26,-9],[2,306,2577],[0,2576,2578],[5,0,27,-9],[2,310,2580],[0,2579,2581],[1,45,2582],[2,2521,2583],[5,0,26,-5],[5,0,27,-5],[2,302,2586],[0,2585,2587],[5,0,26,-1],[2,306,2589],[0,2588,2590],[5,0,27,-1],[2,310,2592],[0,2591,2593],[1,49,2594],[2,2521,2595],[5,0,26,-4],[5,0,27,-4],[2,302,2598],[0,2597,2599],[5,0,26,0],[2,306,2601],[0,2600,2602],[5,0,27,0],[2,310,2604],[0,2603,2605],[1,53,2606],[2,2521,2607],[5,0,26,-3],[5,0,27,-3],[2,302,2610],[0,2609,2611],[5,0,26,1],[2,306,2613],[0,2612,2614],[5,0,27,1],[2,310,2616],[0,2615,2617],[1,57,2618],[2,2521,2619],[5,0,26,-6],[5,0,27,-6],[2,302,2622],[0,2621,2623],[5,0,26,-2],[2,306,2625],[0,2624,2626],[5,0,27,-2],[2,310,2628],[0,2627,2629],[1,61,2630],[2,2521,2631],[2,302,2604],[0,2601,2633],[5,0,26,4],[2,306,2635],[0,2634,2636],[5,0,27,4],[2,310,2638],[0,2637,2639],[1,2640,1957],[2,1194,2641],[2,1205,2641],[2,1207,2641],[2,1209,2641],[5,0,26,-36],[1,573,2646],[2,2646,2647],[2,1213,2648],[5,0,27,-36],[1,573,2650],[2,2650,2651],[2,1213,2652],[5,0,26,-32],[1,573,2654],[2,2654,2655],[2,1213,2656],[5,0,98,0],[5,0,99,0],[2,302,2659],[0,2658,2660],[5,0,100,0],[2,306,2662],[0,2661,2663],[5,0,101,0],[2,310,2665],[0,2664,2666],[5,0,36,0],[5,0,37,0],[2,306,2669],[0,2668,2670],[1,2667,2671],[5,0,50,0],[5,0,51,0],[2,302,2674],[0,2673,2675],[5,0,52,0],[2,306,2677],[0,2676,2678],[5,0,53,0],[2,310,2680],[0,2679,2681],[1,2672,2682],[5,0,76,0],[5,0,77,0],[2,306,2685],[0,2684,2686],[1,2683,2687],[0,334,2688],[2,2688,2689],[0,337,2688],[2,2690,2691],[2,299,2692],[5,0,130,0],[5,0,131,0],[2,302,2695],[0,2694,2696],[5,0,132,0],[2,306,2698],[0,2697,2699],[5,0,133,0],[2,310,2701],[0,2700,2702],[5,0,210,-2],[5,0,211,-2],[2,302,2705],[0,2704,2706],[5,0,212,-2],[2,306,2708],[0,2707,2709],[5,0,213,-2],[2,310,2711],[0,2710,2712],[2,416,2713],[0,365,2714],[5,0,210,-6],[5,0,211,-6],[2,302,2717],[0,2716,2718],[5,0,212,-6],[2,306,2720],[0,2719,2721],[5,0,213,-6],[2,310,2723],[0,2722,2724],[2,479,2725],[0,2715,2726],[1,2703,2727],[5,0,114,0],[5,0,115,0],[2,302,2730],[0,2729,2731],[5,0,116,0],[2,306,2733],[0,2732,2734],[5,0,117,0],[2,310,2736],[0,2735,2737],[1,2728,2738],[0,334,2739],[2,2739,2740],[2,299,2741],[5,0,178,0],[5,0,179,0],[2,302,2744],[0,2743,2745],[5,0,180,0],[2,306,2747],[0,2746,2748],[5,0,181,0],[2,310,2750],[0,2749,2751],[1,2752,2667],[5,0,161,0],[5,0,162,0],[0,2754,2755],[5,0,163,0],[5,0,164,0],[0,2757,2758],[2,302,2759],[0,2756,2760],[5,0,158,0],[5,0,165,0],[0,2762,2763],[2,306,2764],[0,2761,2765],[5,0,159,0],[5,0,160,0],[0,2767,2768],[2,310,2769],[0,2766,2770],[1,2753,2771],[5,0,84,0],[5,0,85,0],[2,306,2774],[0,2773,2775],[1,2772,2776],[0,334,2777],[2,2777,2778],[0,337,2777],[2,2779,2780],[2,299,2781],[5,0,210,0],[5,0,211,0],[2,302,2784],[0,2783,2785],[5,0,212,0],[2,306,2787],[0,2786,2788],[5,0,213,0],[2,310,2790],[0,2789,2791],[1,2792,2703],[5,0,194,0],[5,0,195,0],[2,302,2795],[0,2794,2796],[5,0,196,0],[2,306,2798],[0,2797,2799],[5,0,197,0],[2,310,2801],[0,2800,2802],[1,2793,2803],[0,334,2804],[2,2804,2805],[2,299,2806],[5,0,233,0],[1,573,2808],[2,2808,2809],[2,299,2810],[5,0,178,-4],[5,0,179,-4],[2,302,2813],[0,2812,2814],[5,0,180,-4],[2,306,2816],[0,2815,2817],[5,0,181,-4],[2,310,2819],[0,2818,2820],[1,2671,2821],[2,579,2822],[2,299,2823],[5,0,227,-3],[5,0,228,-3],[2,302,2826],[0,2825,2827],[5,0,229,-3],[2,306,2829],[0,2828,2830],[5,0,226,-3],[2,310,2832],[0,2831,2833],[2,594,2834],[5,0,233,-3],[2,334,2836],[1,2835,2837],[0,2836,2838],[1,2682,2839],[2,593,2840],[5,0,227,-7],[5,0,228,-7],[2,302,2843],[0,2842,2844],[5,0,229,-7],[2,306,2846],[0,2845,2847],[5,0,226,-7],[2,310,2849],[0,2848,2850],[2,594,2851],[5,0,233,-7],[2,334,2853],[1,2852,2854],[0,2853,2855],[1,2682,2856],[2,454,2857],[0,2841,2858],[5,0,227,-1],[5,0,228,-1],[2,302,2861],[0,2860,2862],[5,0,229,-1],[2,306,2864],[0,2863,2865],[5,0,226,-1],[2,310,2867],[0,2866,2868],[2,594,2869],[5,0,233,-1],[2,334,2871],[1,2870,2872],[0,2871,2873],[1,2682,2874],[2,403,2875],[0,2859,2876],[5,0,227,-5],[5,0,228,-5],[2,302,2879],[0,2878,2880],[5,0,229,-5],[2,306,2882],[0,2881,2883],[5,0,226,-5],[2,310,2885],[0,2884,2886],[2,594,2887],[5,0,233,-5],[2,334,2889],[1,2888,2890],[0,2889,2891],[1,2682,2892],[2,649,2893],[0,2877,2894],[2,299,2895],[5,0,66,0],[5,0,67,0],[2,302,2898],[0,2897,2899],[5,0,68,0],[2,306,2901],[0,2900,2902],[5,0,69,0],[2,310,2904],[0,2903,2905],[5,0,194,-1],[5,0,195,-1],[2,302,2908],[0,2907,2909],[5,0,196,-1],[2,306,2911],[0,2910,2912],[5,0,197,-1],[2,310,2914],[0,2913,2915],[1,2906,2916],[2,378,2917],[5,0,194,-5],[5,0,195,-5],[2,302,2920],[0,2919,2921],[5,0,196,-5],[2,306,2923],[0,2922,2924],[5,0,197,-5],[2,310,2926],[0,2925,2927],[1,2906,2928],[2,691,2929],[0,2918,2930],[5,0,194,-3],[5,0,195,-3],[2,302,2933],[0,2932,2934],[5,0,196,-3],[2,306,2936],[0,2935,2937],[5,0,197,-3],[2,310,2939],[0,2938,2940],[1,2906,2941],[2,705,2942],[0,2931,2943],[5,0,194,-7],[5,0,195,-7],[2,302,2946],[0,2945,2947],[5,0,196,-7],[2,306,2949],[0,2948,2950],[5,0,197,-7],[2,310,2952],[0,2951,2953],[1,2906,2954],[2,477,2955],[0,2944,2956],[2,299,2957],[1,2671,352],[2,735,2959],[1,2682,738],[2,735,2961],[1,2671,355],[2,743,2963],[1,2682,746],[2,743,2965],[1,2671,359],[2,751,2967],[1,2682,754],[2,751,2969],[1,2671,363],[2,759,2971],[1,2682,762],[2,759,2973],[1,2776,773],[5,0,21,0],[2,2975,2976],[1,2977,573],[2,2687,2978],[2,772,2979],[5,0,8,3],[1,573,2981],[5,0,0,3],[2,2982,2983],[5,0,4,3],[2,2981,2985],[0,2984,2986],[2,733,2987],[2,2268,2487],[5,0,5,2],[2,2267,2990],[0,2989,2991],[2,741,2992],[0,2988,2993],[2,1550,2468],[5,0,6,1],[2,1549,2996],[0,2995,2997],[2,749,2998],[0,2994,2999],[2,13,780],[2,29,33],[0,3001,3002],[2,757,3003],[0,3000,3004],[2,786,1754],[5,0,0,-1],[2,785,3007],[0,3006,3008],[2,812,3009],[0,3005,3010],[2,795,1044],[5,0,1,-2],[2,794,3013],[0,3012,3014],[2,822,3015],[0,3011,3016],[2,804,1023],[5,0,2,-3],[2,803,3019],[0,3018,3020],[2,832,3021],[0,3017,3022],[5,0,7,-4],[2,814,3024],[5,0,3,-4],[2,813,3026],[0,3025,3027],[2,842,3028],[0,3023,3029],[2,334,2776],[0,2687,3031],[2,858,3032],[1,3030,3033],[2,757,863],[2,733,2906],[2,741,2906],[1,2906,867],[2,749,3038],[1,2906,870],[2,757,3040],[2,295,453],[5,0,28,-31],[5,0,29,-31],[2,302,3044],[0,3043,3045],[5,0,28,-27],[2,306,3047],[0,3046,3048],[5,0,29,-27],[2,310,3050],[0,3049,3051],[1,1,3052],[5,0,28,-30],[5,0,29,-30],[2,302,3055],[0,3054,3056],[5,0,28,-26],[2,306,3058],[0,3057,3059],[5,0,29,-26],[2,310,3061],[0,3060,3062],[2,334,3063],[1,3053,3064],[2,3042,3065],[5,0,28,-29],[5,0,29,-29],[2,302,3068],[0,3067,3069],[5,0,28,-25],[2,306,3071],[0,3070,3072],[5,0,29,-25],[2,310,3074],[0,3073,3075],[1,5,3076],[5,0,28,-28],[5,0,29,-28],[2,302,3079],[0,3078,3080],[5,0,28,-24],[2,306,3082],[0,3081,3083],[5,0,29,-24],[2,310,3085],[0,3084,3086],[2,334,3087],[1,3077,3088],[2,3042,3089],[5,0,28,-20],[5,0,29,-20],[2,302,3092],[0,3091,3093],[5,0,28,-16],[2,306,3095],[0,3094,3096],[5,0,29,-16],[2,310,3098],[0,3097,3099],[1,9,3100],[5,0,28,-23],[5,0,29,-23],[2,302,3103],[0,3102,3104],[5,0,28,-19],[2,306,3106],[0,3105,3107],[5,0,29,-19],[2,310,3109],[0,3108,3110],[2,334,3111],[1,3101,3112],[2,3042,3113],[5,0,28,-22],[5,0,29,-22],[2,302,3116],[0,3115,3117],[5,0,28,-18],[2,306,3119],[0,3118,3120],[5,0,29,-18],[2,310,3122],[0,3121,3123],[1,13,3124],[5,0,28,-21],[5,0,29,-21],[2,302,3127],[0,3126,3128],[5,0,28,-17],[2,306,3130],[0,3129,3131],[5,0,29,-17],[2,310,3133],[0,3132,3134],[2,334,3135],[1,3125,3136],[2,3042,3137],[2,351,2981],[5,0,9,2],[2,354,3140],[0,3139,3141],[5,0,10,1],[2,358,3143],[0,3142,3144],[2,45,362],[0,3145,3146],[5,0,12,-1],[2,366,3148],[0,3147,3149],[5,0,13,-2],[2,379,3151],[0,3150,3152],[5,0,14,-3],[2,429,3154],[0,3153,3155],[5,0,15,-4],[2,442,3157],[0,3156,3158],[2,296,3159],[2,993,3032],[1,3160,3161],[1,2671,2983],[2,996,3163],[1,2682,2985],[2,996,3165],[1,2671,2487],[2,1001,3167],[1,2682,2990],[2,1001,3169],[1,2671,2468],[2,1006,3171],[1,2682,2996],[2,1006,3173],[1,2671,13],[2,1011,3175],[1,2682,29],[2,1011,3177],[2,351,2983],[5,0,2,2],[2,354,3180],[0,3179,3181],[2,358,1553],[0,3182,3183],[2,25,362],[0,3184,3185],[2,366,785],[0,3186,3187],[2,379,974],[0,3188,3189],[2,429,1720],[0,3190,3191],[2,442,2442],[0,3192,3193],[2,771,2687],[1,3194,3195],[2,298,3196],[5,0,1,3],[2,351,3198],[5,0,3,2],[2,354,3200],[0,3199,3201],[2,358,2276],[0,3202,3203],[2,29,362],[0,3204,3205],[2,366,971],[0,3206,3207],[2,379,1717],[0,3208,3209],[2,429,2439],[0,3210,3211],[0,3158,3212],[2,771,2776],[1,3213,3214],[2,298,3215],[5,0,17,3],[1,2906,3217],[2,1063,3218],[2,1066,2906],[5,0,16,1],[1,2897,3221],[2,1068,3222],[2,1068,2898],[2,1068,2901],[2,1068,2904],[1,2897,1076],[2,1075,3227],[2,1075,2898],[2,1075,2901],[2,1075,2904],[2,453,1062],[2,3053,3232],[1,5,3063],[2,3232,3234],[1,9,3076],[2,3232,3236],[1,13,3087],[2,3232,3238],[1,17,3100],[2,3232,3240],[1,21,3111],[2,3232,3242],[1,25,3124],[2,3232,3244],[1,29,3135],[2,3232,3246],[5,0,28,-13],[5,0,29,-13],[2,302,3249],[0,3248,3250],[5,0,28,-9],[2,306,3252],[0,3251,3253],[5,0,29,-9],[2,310,3255],[0,3254,3256],[1,33,3257],[2,3232,3258],[5,0,28,-12],[5,0,29,-12],[2,302,3261],[0,3260,3262],[5,0,28,-8],[2,306,3264],[0,3263,3265],[5,0,29,-8],[2,310,3267],[0,3266,3268],[1,37,3269],[2,3232,3270],[5,0,28,-15],[5,0,29,-15],[2,302,3273],[0,3272,3274],[5,0,28,-11],[2,306,3276],[0,3275,3277],[5,0,29,-11],[2,310,3279],[0,3278,3280],[1,41,3281],[2,3232,3282],[5,0,28,-14],[5,0,29,-14],[2,302,3285],[0,3284,3286],[5,0,28,-10],[2,306,3288],[0,3287,3289],[5,0,29,-10],[2,310,3291],[0,3290,3292],[1,45,3293],[2,3232,3294],[5,0,28,-6],[5,0,29,-6],[2,302,3297],[0,3296,3298],[5,0,28,-2],[2,306,3300],[0,3299,3301],[5,0,29,-2],[2,310,3303],[0,3302,3304],[1,49,3305],[2,3232,3306],[5,0,28,-5],[5,0,29,-5],[2,302,3309],[0,3308,3310],[5,0,28,-1],[2,306,3312],[0,3311,3313],[5,0,29,-1],[2,310,3315],[0,3314,3316],[1,53,3317],[2,3232,3318],[5,0,28,-4],[5,0,29,-4],[2,302,3321],[0,3320,3322],[5,0,28,0],[2,306,3324],[0,3323,3325],[5,0,29,0],[2,310,3327],[0,3326,3328],[1,57,3329],[2,3232,3330],[5,0,28,-7],[5,0,29,-7],[2,302,3333],[0,3332,3334],[5,0,28,-3],[2,306,3336],[0,3335,3337],[5,0,29,-3],[2,310,3339],[0,3338,3340],[1,61,3341],[2,3232,3342],[2,302,3327],[0,3324,3344],[5,0,28,4],[2,306,3346],[0,3345,3347],[5,0,29,4],[2,310,3349],[0,3348,3350],[1,3351,2671],[2,1194,3352],[2,1205,3352],[2,1207,3352],[2,1209,3352],[5,0,28,-36],[1,573,3357],[2,3357,3358],[2,1213,3359],[5,0,29,-36],[1,573,3361],[2,3361,3362],[2,1213,3363],[5,0,28,-32],[1,573,3365],[2,3365,3366],[2,1213,3367],[5,1,29,0],[2,1,13],[2,5,21],[0,3370,3371],[2,9,17],[0,3372,3373],[1,25,3374],[2,3369,3375],[2,1,17],[2,5,13],[0,3377,3378],[0,3371,3379],[0,3373,3380],[2,9,21],[0,3381,3382],[1,29,3383],[2,3369,3384],[2,1,21],[0,3382,3386],[2,9,13],[0,3387,3388],[2,5,17],[0,3389,3390],[1,33,3391],[2,3369,3392],[2,37,49],[2,41,57],[0,3394,3395],[2,45,53],[0,3396,3397],[1,61,3398],[2,3369,3399],[2,37,53],[2,41,49],[0,3401,3402],[0,3395,3403],[0,3397,3404],[2,45,57],[0,3405,3406],[1,65,3407],[2,3369,3408],[2,37,57],[0,3406,3410],[2,45,49],[0,3411,3412],[2,41,53],[0,3413,3414],[1,69,3415],[2,3369,3416],[5,1,31,0],[2,1,230],[0,247,3419],[2,25,236],[0,3420,3421],[2,37,239],[0,3422,3423],[5,1,19,1],[2,1,3425],[0,3424,3426],[5,1,20,1],[2,13,3428],[0,3427,3429],[1,1551,3430],[2,3418,3431],[2,5,230],[2,17,233],[0,3433,3434],[0,259,3435],[2,41,239],[0,3436,3437],[2,5,3425],[0,3438,3439],[2,17,3428],[0,3440,3441],[1,1772,3442],[2,3418,3443],[2,9,230],[2,21,233],[0,3445,3446],[2,33,236],[0,3447,3448],[0,271,3449],[2,9,3425],[0,3450,3451],[2,21,3428],[0,3452,3453],[1,2468,3454],[2,3418,3455],[1,3419,247],[2,25,242],[0,3457,3458],[5,1,18,1],[2,37,3460],[1,3459,3461],[0,3426,3462],[1,3463,3429],[1,2489,3464],[2,3418,3465],[1,3433,3434],[2,29,242],[0,3467,3468],[2,41,3460],[1,3469,3470],[0,3439,3471],[1,3472,3441],[1,1553,3473],[2,3418,3474],[1,3445,3446],[2,33,242],[0,3476,3477],[2,45,3460],[1,3478,3479],[0,3451,3480],[1,3481,3453],[1,2276,3482],[2,3418,3483],[1,3420,3421],[1,3485,3423],[2,25,3425],[0,3486,3487],[5,1,21,1],[2,37,3489],[0,3488,3490],[1,2996,3491],[2,3418,3492],[5,0,7,1],[1,3435,259],[1,3495,3437],[2,29,3425],[0,3496,3497],[2,41,3489],[0,3498,3499],[1,3494,3500],[2,3418,3501],[1,3447,3448],[1,3503,271],[2,33,3425],[0,3504,3505],[2,45,3489],[0,3506,3507],[1,1549,3508],[2,3418,3509],[1,3457,3458],[0,3461,3511],[0,3487,3512],[1,3513,3490],[1,2428,3514],[2,3418,3515],[1,3467,3468],[0,3470,3517],[0,3497,3518],[1,3519,3499],[1,3143,3520],[2,3418,3521],[5,0,11,1],[1,3476,3477],[0,3479,3524],[0,3505,3525],[1,3526,3507],[1,3523,3527],[2,3418,3528],[5,1,30,0],[2,61,61],[2,65,69],[0,3532,3532],[0,3531,3533],[1,2489,3534],[2,3530,3535],[2,49,2489],[2,53,2276],[2,57,1553],[0,3538,3539],[0,3537,3540],[1,2996,3541],[2,37,61],[2,41,69],[2,45,65],[0,3544,3545],[0,3543,3546],[1,3542,3547],[1,3548,25],[2,3530,3549],[2,2489,2996],[2,2276,3494],[0,1554,3552],[0,3551,3553],[1,1551,3554],[2,13,61],[2,17,69],[2,21,65],[0,3557,3558],[0,3556,3559],[1,3555,3560],[1,3561,1],[2,3530,3562],[0,285,285],[0,3533,3564],[2,69,69],[0,3565,3566],[1,1553,3567],[2,3530,3568],[2,49,1553],[2,53,2489],[0,3570,3571],[0,3540,3572],[2,57,2276],[0,3573,3574],[1,3494,3575],[2,37,65],[2,41,61],[0,3577,3578],[0,3546,3579],[2,45,69],[0,3580,3581],[1,3576,3582],[1,3583,29],[2,3530,3584],[2,1553,2996],[2,2489,3494],[0,3586,3587],[0,3553,3588],[0,2277,3589],[1,1772,3590],[2,13,65],[2,17,61],[0,3592,3593],[0,3559,3594],[2,21,69],[0,3595,3596],[1,3591,3597],[1,3598,5],[2,3530,3599],[2,61,69],[2,65,65],[0,3601,3602],[0,3601,3603],[0,3566,3604],[1,2276,3605],[2,3530,3606],[2,49,2276],[2,53,1553],[0,3608,3609],[2,57,2489],[0,3610,3611],[0,3574,3612],[1,1549,3613],[2,37,69],[2,41,65],[0,3615,3616],[2,45,61],[0,3617,3618],[0,3581,3619],[1,3614,3620],[1,3621,33],[2,3530,3622],[2,2276,2996],[2,1553,3494],[0,3624,3625],[2,1549,2489],[0,3626,3627],[0,2277,3628],[1,2468,3629],[2,13,69],[2,17,65],[0,3631,3632],[2,21,61],[0,3633,3634],[0,3596,3635],[1,3630,3636],[1,3637,9],[2,3530,3638],[5,1,32,0],[1,573,49],[1,573,53],[2,3641,3642],[2,3640,3643],[1,1,57],[2,3644,3645],[1,5,61],[2,3644,3647],[1,9,65],[2,3644,3649],[2,49,3642],[2,3640,3651],[1,13,57],[2,3652,3653],[1,17,61],[2,3652,3655],[1,21,65],[2,3652,3657],[2,53,3641],[2,3640,3659],[1,25,57],[2,3660,3661],[1,29,61],[2,3660,3663],[1,33,65],[2,3660,3665],[2,275,3640],[1,37,57],[2,3667,3668],[1,41,61],[2,3667,3670],[1,45,65],[2,3667,3672],[2,49,3641],[2,3640,3674],[2,53,3642],[2,3640,3676],[5,1,33,0],[1,1,37],[1,17,1],[2,33,3680],[0,3679,3681],[2,3678,3682],[1,5,41],[1,21,5],[2,33,3685],[0,3684,3686],[2,3678,3687],[1,9,45],[1,25,9],[2,33,3690],[0,3689,3691],[2,3678,3692],[1,13,49],[1,29,13],[2,33,3695],[0,3694,3696],[2,3678,3697],[2,863,3678],[5,0,237,0],[6,2,0],[2,497,3701],[2,3701,3702],[0,300,3703],[2,3701,3704],[0,669,3705],[2,3701,3706],[4,\"1000\"],[0,3707,3708],[6,2,1],[0,3709,3710],[2,500,3701],[2,3701,3712],[0,301,3713],[2,3701,3714],[0,670,3715],[2,3701,3716],[0,3708,3717],[0,3710,3718],[2,3711,3719],[2,493,3701],[2,3701,3721],[0,305,3722],[2,3701,3723],[0,673,3724],[2,3701,3725],[0,3708,3726],[0,3710,3727],[2,3720,3728],[2,494,3701],[2,3701,3730],[0,309,3731],[2,3701,3732],[0,676,3733],[2,3701,3734],[0,3708,3735],[0,3710,3736],[2,3729,3737],[2,531,3701],[0,526,3739],[2,3701,3740],[4,\"12\"],[0,3741,3742],[2,3701,3743],[0,341,3744],[2,3701,3745],[0,318,3746],[2,3701,3747],[0,3708,3748],[0,3710,3749],[2,3738,3750],[2,518,3701],[0,532,3752],[2,3701,3753],[0,3742,3754],[2,3701,3755],[0,342,3756],[2,3701,3757],[0,319,3758],[2,3701,3759],[0,3708,3760],[0,3710,3761],[2,3751,3762],[2,521,3701],[0,519,3764],[2,3701,3765],[0,3742,3766],[2,3701,3767],[0,345,3768],[2,3701,3769],[0,322,3770],[2,3701,3771],[0,3708,3772],[0,3710,3773],[2,3763,3774],[2,3700,3775],[4,\"0\"],[1,3777,299],[2,3719,3778],[2,3711,3778],[0,3779,3780],[2,3728,3781],[2,3720,3778],[0,3782,3783],[2,3737,3784],[2,3729,3778],[0,3785,3786],[2,3750,3787],[2,3738,3778],[0,3788,3789],[2,3762,3790],[2,3751,3778],[0,3791,3792],[2,3774,3793],[2,3763,3778],[0,3794,3795],[1,3776,3796],[5,0,238,0],[2,527,3701],[0,522,3799],[2,3701,3800],[0,3742,3801],[2,3701,3802],[0,348,3803],[2,3701,3804],[0,325,3805],[2,3701,3806],[0,3708,3807],[0,3710,3808],[2,565,3701],[2,3701,3810],[0,507,3811],[2,3701,3812],[0,493,3813],[2,3701,3814],[0,3708,3815],[0,3710,3816],[2,3809,3817],[2,558,3701],[2,3701,3819],[0,508,3820],[2,3701,3821],[0,494,3822],[2,3701,3823],[0,3708,3824],[0,3710,3825],[2,3818,3826],[2,559,3701],[2,3701,3828],[0,511,3829],[2,3701,3830],[0,497,3831],[2,3701,3832],[0,3708,3833],[0,3710,3834],[2,3827,3835],[2,562,3701],[2,3701,3837],[0,514,3838],[2,3701,3839],[0,500,3840],[2,3701,3841],[0,3708,3842],[0,3710,3843],[2,3836,3844],[5,0,214,0],[2,3701,3846],[2,3701,3847],[0,547,3848],[2,3701,3849],[0,520,3850],[2,3701,3851],[0,3708,3852],[0,3710,3853],[2,3845,3854],[5,0,215,0],[2,3701,3856],[2,3701,3857],[0,548,3858],[2,3701,3859],[0,523,3860],[2,3701,3861],[0,3708,3862],[0,3710,3863],[2,3855,3864],[2,3798,3865],[2,3778,3817],[2,3778,3809],[0,3867,3868],[2,3826,3869],[2,3778,3818],[0,3870,3871],[2,3835,3872],[2,3778,3827],[0,3873,3874],[2,3844,3875],[2,3778,3836],[0,3876,3877],[2,3854,3878],[2,3778,3845],[0,3879,3880],[2,3864,3881],[2,3778,3855],[0,3882,3883],[1,3866,3884],[5,0,239,0],[5,0,216,0],[2,3701,3887],[2,3701,3888],[0,551,3889],[2,3701,3890],[0,528,3891],[2,3701,3892],[0,3708,3893],[0,3710,3894],[5,0,217,0],[2,3701,3896],[2,3701,3897],[0,554,3898],[2,3701,3899],[0,533,3900],[2,3701,3901],[0,3708,3902],[0,3710,3903],[2,3895,3904],[2,332,3701],[2,354,594],[4,\"4\"],[2,358,3908],[0,3907,3909],[4,\"6\"],[2,362,3911],[0,3910,3912],[4,\"8\"],[2,366,3914],[0,3913,3915],[4,\"10\"],[2,379,3917],[0,3916,3918],[2,429,3742],[0,3919,3920],[4,\"14\"],[2,442,3922],[0,3921,3923],[2,393,594],[0,3924,3925],[4,\"3\"],[2,404,3927],[0,3926,3928],[4,\"7\"],[2,456,3930],[0,3929,3931],[2,467,3908],[0,3932,3933],[0,367,3934],[2,380,3742],[0,3935,3936],[4,\"9\"],[2,430,3938],[0,3937,3939],[4,\"15\"],[2,443,3941],[0,3940,3942],[2,394,3927],[0,3943,3944],[2,405,3917],[0,3945,3946],[4,\"13\"],[2,457,3948],[0,3947,3949],[2,468,3930],[0,3950,3951],[2,369,3911],[0,3952,3953],[2,382,3938],[0,3954,3955],[2,432,870],[0,3956,3957],[2,445,3914],[0,3958,3959],[2,396,3917],[0,3960,3961],[2,407,3742],[0,3962,3963],[2,459,3922],[0,3964,3965],[2,470,3948],[0,3966,3967],[2,371,3908],[0,3968,3969],[2,384,870],[0,3970,3971],[4,\"5\"],[2,434,3973],[0,3972,3974],[0,447,3975],[2,398,3742],[0,3976,3977],[2,409,3938],[0,3978,3979],[2,461,3941],[0,3980,3981],[2,472,3922],[0,3982,3983],[2,373,3930],[0,3984,3985],[2,386,3973],[0,3986,3987],[2,449,3911],[0,3988,3989],[2,400,3938],[0,3990,3991],[2,411,870],[0,3992,3993],[2,463,3914],[0,3994,3995],[2,474,3941],[0,3996,3997],[2,375,3948],[0,3998,3999],[2,438,594],[0,4000,4001],[2,451,3908],[0,4002,4003],[2,402,870],[0,4004,4005],[2,413,3973],[0,4006,4007],[0,465,4008],[2,476,3914],[0,4009,4010],[2,377,3922],[0,4011,4012],[2,390,594],[0,4013,4014],[2,440,3927],[0,4015,4016],[2,453,3930],[0,4017,4018],[4,\"16\"],[5,1,24,0],[2,3908,4021],[2,4020,4022],[0,4019,4023],[0,3906,4024],[2,3701,4025],[4,\"500\"],[0,4026,4027],[0,3710,4028],[2,3905,4029],[2,540,3701],[2,354,3927],[0,351,4032],[2,358,3973],[0,4033,4034],[2,362,3930],[0,4035,4036],[2,366,3938],[0,4037,4038],[2,379,870],[0,4039,4040],[2,429,3948],[0,4041,4042],[2,442,3941],[0,4043,4044],[2,393,3911],[0,4045,4046],[2,404,3917],[0,4047,4048],[2,467,3948],[0,4049,4050],[2,367,870],[0,4051,4052],[2,380,3973],[0,4053,4054],[2,430,3922],[0,4055,4056],[2,443,3914],[0,4057,4058],[2,394,3908],[0,4059,4060],[2,405,3742],[0,4061,4062],[2,457,594],[0,4063,4064],[2,468,3922],[0,4065,4066],[2,369,3973],[0,4067,4068],[2,432,3941],[0,4069,4070],[0,445,4071],[2,396,3930],[0,4072,4073],[2,407,3938],[0,4074,4075],[2,459,3927],[0,4076,4077],[2,470,3941],[0,4078,4079],[2,384,594],[0,4080,4081],[2,434,3914],[0,4082,4083],[2,447,3911],[0,4084,4085],[2,398,3948],[0,4086,4087],[2,409,870],[0,4088,4089],[2,461,3917],[0,4090,4091],[2,472,3914],[0,4092,4093],[2,373,594],[0,4094,4095],[2,386,3927],[0,4096,4097],[0,436,4098],[2,449,3908],[0,4099,4100],[2,400,3922],[0,4101,4102],[2,411,3973],[0,4103,4104],[2,463,3742],[0,4105,4106],[0,474,4107],[2,375,3927],[0,4108,4109],[2,388,3917],[0,4110,4111],[2,438,3911],[0,4112,4113],[2,451,3930],[0,4114,4115],[2,402,3941],[0,4116,4117],[2,465,3938],[0,4118,4119],[2,476,3911],[0,4120,4121],[2,377,3917],[0,4122,4123],[2,390,3742],[0,4124,4125],[2,440,3908],[0,4126,4127],[2,453,3948],[0,4128,4129],[0,4023,4130],[0,4031,4131],[2,3701,4132],[0,4027,4133],[0,3710,4134],[2,4030,4135],[2,1252,3701],[4,\"250\"],[0,4137,4138],[0,3710,4139],[2,4136,4140],[2,1341,3701],[0,4138,4142],[0,3710,4143],[2,4141,4144],[2,1236,3701],[0,4138,4146],[0,3710,4147],[2,4145,4148],[2,3886,4149],[2,3778,3904],[2,3778,3895],[0,4151,4152],[2,4029,4153],[2,771,3911],[0,393,404],[0,456,4156],[0,467,4157],[0,367,4158],[0,380,4159],[0,430,4160],[0,443,4161],[0,394,4162],[0,405,4163],[0,457,4164],[0,468,4165],[0,369,4166],[0,382,4167],[0,432,4168],[0,445,4169],[0,396,4170],[0,407,4171],[0,459,4172],[0,470,4173],[0,371,4174],[0,384,4175],[0,434,4176],[0,447,4177],[0,398,4178],[0,409,4179],[0,461,4180],[0,472,4181],[0,373,4182],[0,386,4183],[0,436,4184],[0,449,4185],[0,400,4186],[0,411,4187],[0,463,4188],[0,474,4189],[0,375,4190],[0,388,4191],[0,438,4192],[0,451,4193],[0,402,4194],[0,413,4195],[0,465,4196],[0,476,4197],[0,377,4198],[0,390,4199],[0,440,4200],[0,453,4201],[1,4155,4202],[2,299,4203],[2,3905,4204],[0,4154,4205],[2,4135,4206],[2,4030,4204],[0,4207,4208],[2,4140,4209],[2,3778,4136],[0,4210,4211],[2,4144,4212],[2,3778,4141],[0,4213,4214],[2,4148,4215],[2,3778,4145],[0,4216,4217],[1,4150,4218],[5,0,240,0],[2,1253,3701],[0,4138,4221],[0,3710,4222],[2,1342,3701],[0,4138,4224],[0,3710,4225],[2,4223,4226],[2,1237,3701],[0,4138,4228],[0,3710,4229],[2,4227,4230],[2,1301,3701],[2,3701,4232],[0,1226,4233],[2,3701,4234],[0,1465,4235],[2,3701,4236],[0,3708,4237],[0,3710,4238],[2,4231,4239],[2,1304,3701],[2,3701,4241],[0,1227,4242],[2,3701,4243],[0,1466,4244],[2,3701,4245],[0,3708,4246],[0,3710,4247],[2,4240,4248],[2,1297,3701],[2,3701,4250],[0,1230,4251],[2,3701,4252],[0,1469,4253],[2,3701,4254],[0,3708,4255],[0,3710,4256],[2,4249,4257],[2,1298,3701],[2,3701,4259],[0,1233,4260],[2,3701,4261],[0,1472,4262],[2,3701,4263],[0,3708,4264],[0,3710,4265],[2,4258,4266],[2,4220,4267],[2,3778,4226],[2,3778,4223],[0,4269,4270],[2,4230,4271],[2,3778,4227],[0,4272,4273],[2,4239,4274],[2,3778,4231],[0,4275,4276],[2,4248,4277],[2,3778,4240],[0,4278,4279],[2,4257,4280],[2,3778,4249],[0,4281,4282],[2,4266,4283],[2,3778,4258],[0,4284,4285],[1,4268,4286],[5,0,241,0],[2,1335,3701],[0,1330,4289],[2,3701,4290],[0,3742,4291],[2,3701,4292],[0,1262,4293],[2,3701,4294],[0,1241,4295],[2,3701,4296],[0,3708,4297],[0,3710,4298],[2,1322,3701],[0,1336,4300],[2,3701,4301],[0,3742,4302],[2,3701,4303],[0,1263,4304],[2,3701,4305],[0,1242,4306],[2,3701,4307],[0,3708,4308],[0,3710,4309],[2,4299,4310],[2,1325,3701],[0,1323,4312],[2,3701,4313],[0,3742,4314],[2,3701,4315],[0,1266,4316],[2,3701,4317],[0,1245,4318],[2,3701,4319],[0,3708,4320],[0,3710,4321],[2,4311,4322],[2,1331,3701],[0,1326,4324],[2,3701,4325],[0,3742,4326],[2,3701,4327],[0,1269,4328],[2,3701,4329],[0,1248,4330],[2,3701,4331],[0,3708,4332],[0,3710,4333],[2,4323,4334],[2,1369,3701],[2,3701,4336],[0,1311,4337],[2,3701,4338],[0,1297,4339],[2,3701,4340],[0,3708,4341],[0,3710,4342],[2,4335,4343],[2,1362,3701],[2,3701,4345],[0,1312,4346],[2,3701,4347],[0,1298,4348],[2,3701,4349],[0,3708,4350],[0,3710,4351],[2,4344,4352],[2,1363,3701],[2,3701,4354],[0,1315,4355],[2,3701,4356],[0,1301,4357],[2,3701,4358],[0,3708,4359],[0,3710,4360],[2,4353,4361],[2,4288,4362],[2,3778,4310],[2,3778,4299],[0,4364,4365],[2,4322,4366],[2,3778,4311],[0,4367,4368],[2,4334,4369],[2,3778,4323],[0,4370,4371],[2,4343,4372],[2,3778,4335],[0,4373,4374],[2,4352,4375],[2,3778,4344],[0,4376,4377],[2,4361,4378],[2,3778,4353],[0,4379,4380],[1,4363,4381],[5,0,242,0],[2,1366,3701],[2,3701,4384],[0,1318,4385],[2,3701,4386],[0,1304,4387],[2,3701,4388],[0,3708,4389],[0,3710,4390],[5,0,218,0],[2,3701,4392],[2,3701,4393],[0,1351,4394],[2,3701,4395],[0,1324,4396],[2,3701,4397],[0,3708,4398],[0,3710,4399],[2,4391,4400],[5,0,219,0],[2,3701,4402],[2,3701,4403],[0,1352,4404],[2,3701,4405],[0,1327,4406],[2,3701,4407],[0,3708,4408],[0,3710,4409],[2,4401,4410],[5,0,220,0],[2,3701,4412],[2,3701,4413],[0,1355,4414],[2,3701,4415],[0,1332,4416],[2,3701,4417],[0,3708,4418],[0,3710,4419],[2,4411,4420],[5,0,221,0],[2,3701,4422],[2,3701,4423],[0,1358,4424],[2,3701,4425],[0,1337,4426],[2,3701,4427],[0,3708,4428],[0,3710,4429],[2,4421,4430],[2,1255,3701],[0,573,4022],[2,4020,4433],[0,4019,4434],[0,4432,4435],[2,3701,4436],[0,4027,4437],[0,3710,4438],[2,4431,4439],[2,1344,3701],[0,4130,4434],[0,4441,4442],[2,3701,4443],[0,4027,4444],[0,3710,4445],[2,4440,4446],[2,4383,4447],[2,3778,4400],[2,3778,4391],[0,4449,4450],[2,4410,4451],[2,3778,4401],[0,4452,4453],[2,4420,4454],[2,3778,4411],[0,4455,4456],[2,4430,4457],[2,3778,4421],[0,4458,4459],[2,4439,4460],[2,4204,4431],[0,4461,4462],[2,4446,4463],[2,4204,4440],[0,4464,4465],[1,4448,4466],[5,0,243,0],[2,1970,3701],[0,4138,4469],[0,3710,4470],[2,2059,3701],[0,4138,4472],[0,3710,4473],[2,4471,4474],[2,1954,3701],[0,4138,4476],[0,3710,4477],[2,4475,4478],[2,1971,3701],[0,4138,4480],[0,3710,4481],[2,4479,4482],[2,2060,3701],[0,4138,4484],[0,3710,4485],[2,4483,4486],[2,1955,3701],[0,4138,4488],[0,3710,4489],[2,4487,4490],[2,2019,3701],[2,3701,4492],[0,1944,4493],[2,3701,4494],[0,2183,4495],[2,3701,4496],[0,3708,4497],[0,3710,4498],[2,4491,4499],[2,4468,4500],[2,3778,4474],[2,3778,4471],[0,4502,4503],[2,4478,4504],[2,3778,4475],[0,4505,4506],[2,4482,4507],[2,3778,4479],[0,4508,4509],[2,4486,4510],[2,3778,4483],[0,4511,4512],[2,4490,4513],[2,3778,4487],[0,4514,4515],[2,4499,4516],[2,3778,4491],[0,4517,4518],[1,4501,4519],[5,0,244,0],[2,2022,3701],[2,3701,4522],[0,1945,4523],[2,3701,4524],[0,2184,4525],[2,3701,4526],[0,3708,4527],[0,3710,4528],[2,2015,3701],[2,3701,4530],[0,1948,4531],[2,3701,4532],[0,2187,4533],[2,3701,4534],[0,3708,4535],[0,3710,4536],[2,4529,4537],[2,2016,3701],[2,3701,4539],[0,1951,4540],[2,3701,4541],[0,2190,4542],[2,3701,4543],[0,3708,4544],[0,3710,4545],[2,4538,4546],[2,2053,3701],[0,2048,4548],[2,3701,4549],[0,3742,4550],[2,3701,4551],[0,1980,4552],[2,3701,4553],[0,1959,4554],[2,3701,4555],[0,3708,4556],[0,3710,4557],[2,4547,4558],[2,2040,3701],[0,2054,4560],[2,3701,4561],[0,3742,4562],[2,3701,4563],[0,1981,4564],[2,3701,4565],[0,1960,4566],[2,3701,4567],[0,3708,4568],[0,3710,4569],[2,4559,4570],[2,2043,3701],[0,2041,4572],[2,3701,4573],[0,3742,4574],[2,3701,4575],[0,1984,4576],[2,3701,4577],[0,1963,4578],[2,3701,4579],[0,3708,4580],[0,3710,4581],[2,4571,4582],[2,2049,3701],[0,2044,4584],[2,3701,4585],[0,3742,4586],[2,3701,4587],[0,1987,4588],[2,3701,4589],[0,1966,4590],[2,3701,4591],[0,3708,4592],[0,3710,4593],[2,4583,4594],[2,4521,4595],[2,3778,4537],[2,3778,4529],[0,4597,4598],[2,4546,4599],[2,3778,4538],[0,4600,4601],[2,4558,4602],[2,3778,4547],[0,4603,4604],[2,4570,4605],[2,3778,4559],[0,4606,4607],[2,4582,4608],[2,3778,4571],[0,4609,4610],[2,4594,4611],[2,3778,4583],[0,4612,4613],[1,4596,4614],[5,0,245,0],[2,2087,3701],[2,3701,4617],[0,2029,4618],[2,3701,4619],[0,2015,4620],[2,3701,4621],[0,3708,4622],[0,3710,4623],[2,2080,3701],[2,3701,4625],[0,2030,4626],[2,3701,4627],[0,2016,4628],[2,3701,4629],[0,3708,4630],[0,3710,4631],[2,4624,4632],[2,2081,3701],[2,3701,4634],[0,2033,4635],[2,3701,4636],[0,2019,4637],[2,3701,4638],[0,3708,4639],[0,3710,4640],[2,4633,4641],[2,2084,3701],[2,3701,4643],[0,2036,4644],[2,3701,4645],[0,2022,4646],[2,3701,4647],[0,3708,4648],[0,3710,4649],[2,4642,4650],[5,0,222,0],[2,3701,4652],[2,3701,4653],[0,2069,4654],[2,3701,4655],[0,2042,4656],[2,3701,4657],[0,3708,4658],[0,3710,4659],[2,4651,4660],[5,0,223,0],[2,3701,4662],[2,3701,4663],[0,2070,4664],[2,3701,4665],[0,2045,4666],[2,3701,4667],[0,3708,4668],[0,3710,4669],[2,4661,4670],[5,0,224,0],[2,3701,4672],[2,3701,4673],[0,2073,4674],[2,3701,4675],[0,2050,4676],[2,3701,4677],[0,3708,4678],[0,3710,4679],[2,4671,4680],[2,4616,4681],[2,3778,4632],[2,3778,4624],[0,4683,4684],[2,4641,4685],[2,3778,4633],[0,4686,4687],[2,4650,4688],[2,3778,4642],[0,4689,4690],[2,4660,4691],[2,3778,4651],[0,4692,4693],[2,4670,4694],[2,3778,4661],[0,4695,4696],[2,4680,4697],[2,3778,4671],[0,4698,4699],[1,4682,4700],[5,0,246,0],[5,0,225,0],[2,3701,4703],[2,3701,4704],[0,2076,4705],[2,3701,4706],[0,2055,4707],[2,3701,4708],[0,3708,4709],[0,3710,4710],[2,1973,3701],[0,594,4022],[2,4020,4713],[0,4019,4714],[0,4712,4715],[2,3701,4716],[0,4027,4717],[0,3710,4718],[2,4711,4719],[2,2062,3701],[0,4130,4714],[0,4721,4722],[2,3701,4723],[0,4027,4724],[0,3710,4725],[2,4720,4726],[2,2684,3701],[0,4138,4728],[0,3710,4729],[2,4727,4730],[2,2773,3701],[0,4138,4732],[0,3710,4733],[2,4731,4734],[2,2668,3701],[0,4138,4736],[0,3710,4737],[2,4735,4738],[2,2685,3701],[0,4138,4740],[0,3710,4741],[2,4739,4742],[2,4702,4743],[2,3778,4719],[2,4204,4711],[0,4745,4746],[2,4726,4747],[2,4204,4720],[0,4748,4749],[2,4730,4750],[2,3778,4727],[0,4751,4752],[2,4734,4753],[2,3778,4731],[0,4754,4755],[2,4738,4756],[2,3778,4735],[0,4757,4758],[2,4742,4759],[2,3778,4739],[0,4760,4761],[1,4744,4762],[5,0,247,0],[2,2774,3701],[0,4138,4765],[0,3710,4766],[2,2669,3701],[0,4138,4768],[0,3710,4769],[2,4767,4770],[2,2733,3701],[2,3701,4772],[0,2658,4773],[2,3701,4774],[0,2897,4775],[2,3701,4776],[0,3708,4777],[0,3710,4778],[2,4771,4779],[2,2736,3701],[2,3701,4781],[0,2659,4782],[2,3701,4783],[0,2898,4784],[2,3701,4785],[0,3708,4786],[0,3710,4787],[2,4780,4788],[2,2729,3701],[2,3701,4790],[0,2662,4791],[2,3701,4792],[0,2901,4793],[2,3701,4794],[0,3708,4795],[0,3710,4796],[2,4789,4797],[2,2730,3701],[2,3701,4799],[0,2665,4800],[2,3701,4801],[0,2904,4802],[2,3701,4803],[0,3708,4804],[0,3710,4805],[2,4798,4806],[2,2767,3701],[0,2762,4808],[2,3701,4809],[0,3742,4810],[2,3701,4811],[0,2694,4812],[2,3701,4813],[0,2673,4814],[2,3701,4815],[0,3708,4816],[0,3710,4817],[2,4807,4818],[2,4764,4819],[2,3778,4770],[2,3778,4767],[0,4821,4822],[2,4779,4823],[2,3778,4771],[0,4824,4825],[2,4788,4826],[2,3778,4780],[0,4827,4828],[2,4797,4829],[2,3778,4789],[0,4830,4831],[2,4806,4832],[2,3778,4798],[0,4833,4834],[2,4818,4835],[2,3778,4807],[0,4836,4837],[1,4820,4838],[5,0,248,0],[2,2754,3701],[0,2768,4841],[2,3701,4842],[0,3742,4843],[2,3701,4844],[0,2695,4845],[2,3701,4846],[0,2674,4847],[2,3701,4848],[0,3708,4849],[0,3710,4850],[2,2757,3701],[0,2755,4852],[2,3701,4853],[0,3742,4854],[2,3701,4855],[0,2698,4856],[2,3701,4857],[0,2677,4858],[2,3701,4859],[0,3708,4860],[0,3710,4861],[2,4851,4862],[2,2763,3701],[0,2758,4864],[2,3701,4865],[0,3742,4866],[2,3701,4867],[0,2701,4868],[2,3701,4869],[0,2680,4870],[2,3701,4871],[0,3708,4872],[0,3710,4873],[2,4863,4874],[2,2801,3701],[2,3701,4876],[0,2743,4877],[2,3701,4878],[0,2729,4879],[2,3701,4880],[0,3708,4881],[0,3710,4882],[2,4875,4883],[2,2794,3701],[2,3701,4885],[0,2744,4886],[2,3701,4887],[0,2730,4888],[2,3701,4889],[0,3708,4890],[0,3710,4891],[2,4884,4892],[2,2795,3701],[2,3701,4894],[0,2747,4895],[2,3701,4896],[0,2733,4897],[2,3701,4898],[0,3708,4899],[0,3710,4900],[2,4893,4901],[2,2798,3701],[2,3701,4903],[0,2750,4904],[2,3701,4905],[0,2736,4906],[2,3701,4907],[0,3708,4908],[0,3710,4909],[2,4902,4910],[2,4840,4911],[2,3778,4862],[2,3778,4851],[0,4913,4914],[2,4874,4915],[2,3778,4863],[0,4916,4917],[2,4883,4918],[2,3778,4875],[0,4919,4920],[2,4892,4921],[2,3778,4884],[0,4922,4923],[2,4901,4924],[2,3778,4893],[0,4925,4926],[2,4910,4927],[2,3778,4902],[0,4928,4929],[1,4912,4930],[5,0,249,0],[5,0,226,0],[2,3701,4933],[2,3701,4934],[0,2783,4935],[2,3701,4936],[0,2756,4937],[2,3701,4938],[0,3708,4939],[0,3710,4940],[5,0,227,0],[2,3701,4942],[2,3701,4943],[0,2784,4944],[2,3701,4945],[0,2759,4946],[2,3701,4947],[0,3708,4948],[0,3710,4949],[2,4941,4950],[5,0,228,0],[2,3701,4952],[2,3701,4953],[0,2787,4954],[2,3701,4955],[0,2764,4956],[2,3701,4957],[0,3708,4958],[0,3710,4959],[2,4951,4960],[5,0,229,0],[2,3701,4962],[2,3701,4963],[0,2790,4964],[2,3701,4965],[0,2769,4966],[2,3701,4967],[0,3708,4968],[0,3710,4969],[2,4961,4970],[2,2687,3701],[0,3927,4022],[2,4020,4973],[0,4019,4974],[0,4972,4975],[2,3701,4976],[0,4027,4977],[0,3710,4978],[2,4971,4979],[2,2776,3701],[0,4130,4974],[0,4981,4982],[2,3701,4983],[0,4027,4984],[0,3710,4985],[2,4980,4986],[5,1,40,0],[2,3701,4988],[5,1,39,0],[0,4989,4990],[2,3701,4991],[5,1,38,0],[0,4992,4993],[2,3701,4994],[5,1,37,0],[0,4995,4996],[2,3701,4997],[5,1,36,0],[0,4998,4999],[2,3701,5000],[0,3708,5001],[0,3710,5002],[2,4987,5003],[2,4932,5004],[2,3778,4950],[2,3778,4941],[0,5006,5007],[2,4960,5008],[2,3778,4951],[0,5009,5010],[2,4970,5011],[2,3778,4961],[0,5012,5013],[2,4979,5014],[2,4204,4971],[0,5015,5016],[2,4986,5017],[2,4204,4980],[0,5018,5019],[2,5003,5020],[5,0,234,0],[2,4987,5022],[0,5021,5023],[1,5005,5024],[5,0,250,0],[2,302,4996],[0,4999,5027],[2,3701,5028],[0,4138,5029],[0,3710,5030],[2,1186,3701],[2,3701,5032],[5,0,198,30],[2,396,5034],[5,0,200,26],[2,371,5036],[0,5035,5037],[2,407,5034],[0,5038,5039],[2,384,5036],[0,5040,5041],[5,0,198,26],[2,459,5043],[0,5042,5044],[5,0,200,22],[2,434,5046],[0,5045,5047],[2,470,5043],[0,5048,5049],[2,447,5046],[0,5050,5051],[5,0,182,18],[2,472,5053],[0,5052,5054],[5,0,184,14],[2,449,5056],[0,5055,5057],[5,0,182,22],[2,398,5059],[0,5058,5060],[5,0,184,18],[2,373,5062],[0,5061,5063],[2,409,5059],[0,5064,5065],[2,386,5062],[0,5066,5067],[2,461,5053],[0,5068,5069],[2,436,5056],[0,5070,5071],[5,0,22,-42],[2,463,5073],[0,5072,5074],[2,438,5073],[0,5075,5076],[2,474,5073],[0,5077,5078],[2,451,5073],[0,5079,5080],[5,0,22,-38],[2,400,5082],[0,5081,5083],[2,375,5082],[0,5084,5085],[2,411,5082],[0,5086,5087],[2,388,5082],[0,5088,5089],[5,0,38,-49],[2,413,5091],[0,5090,5092],[5,0,40,-53],[2,390,5094],[0,5093,5095],[2,465,5091],[0,5096,5097],[2,440,5094],[0,5098,5099],[2,476,5091],[0,5100,5101],[2,453,5094],[0,5102,5103],[5,0,38,-45],[2,402,5105],[0,5104,5106],[5,0,40,-49],[2,377,5108],[0,5107,5109],[0,5033,5110],[2,3701,5111],[5,0,166,28],[2,396,5113],[5,0,168,24],[2,371,5115],[0,5114,5116],[2,407,5113],[0,5117,5118],[2,384,5115],[0,5119,5120],[2,459,5113],[0,5121,5122],[2,434,5115],[0,5123,5124],[2,470,5113],[0,5125,5126],[2,447,5115],[0,5127,5128],[5,0,215,20],[2,594,5130],[2,302,937],[1,5131,5132],[5,0,230,20],[0,5133,5134],[2,472,5135],[0,5129,5136],[5,0,217,16],[2,594,5138],[1,5139,5132],[0,934,5140],[2,449,5141],[0,5137,5142],[2,398,5135],[0,5143,5144],[2,373,5141],[0,5145,5146],[2,409,5135],[0,5147,5148],[2,386,5141],[0,5149,5150],[2,461,5135],[0,5151,5152],[2,436,5141],[0,5153,5154],[5,0,198,12],[2,463,5156],[0,5155,5157],[5,0,200,8],[2,438,5159],[0,5158,5160],[2,474,5156],[0,5161,5162],[2,451,5159],[0,5163,5164],[2,400,5156],[0,5165,5166],[2,375,5159],[0,5167,5168],[2,411,5156],[0,5169,5170],[2,388,5159],[0,5171,5172],[5,0,182,4],[2,413,5174],[0,5173,5175],[2,390,562],[0,5176,5177],[2,465,5174],[0,5178,5179],[2,440,562],[0,5180,5181],[2,476,5174],[0,5182,5183],[2,453,562],[0,5184,5185],[2,402,5174],[0,5186,5187],[2,377,562],[0,5188,5189],[0,5112,5190],[2,3701,5191],[0,3708,5192],[0,3710,5193],[2,5031,5194],[2,1189,3701],[2,3701,5196],[5,0,199,30],[2,396,5198],[5,0,201,26],[2,371,5200],[0,5199,5201],[2,407,5198],[0,5202,5203],[2,384,5200],[0,5204,5205],[5,0,199,26],[2,459,5207],[0,5206,5208],[5,0,201,22],[2,434,5210],[0,5209,5211],[2,470,5207],[0,5212,5213],[2,447,5210],[0,5214,5215],[5,0,183,18],[2,472,5217],[0,5216,5218],[5,0,185,14],[2,449,5220],[0,5219,5221],[5,0,183,22],[2,398,5223],[0,5222,5224],[5,0,185,18],[2,373,5226],[0,5225,5227],[2,409,5223],[0,5228,5229],[2,386,5226],[0,5230,5231],[2,461,5217],[0,5232,5233],[2,436,5220],[0,5234,5235],[5,0,23,-42],[2,463,5237],[0,5236,5238],[2,438,5237],[0,5239,5240],[2,474,5237],[0,5241,5242],[2,451,5237],[0,5243,5244],[5,0,23,-38],[2,400,5246],[0,5245,5247],[2,375,5246],[0,5248,5249],[2,411,5246],[0,5250,5251],[2,388,5246],[0,5252,5253],[5,0,39,-49],[2,413,5255],[0,5254,5256],[5,0,41,-53],[2,390,5258],[0,5257,5259],[2,465,5255],[0,5260,5261],[2,440,5258],[0,5262,5263],[2,476,5255],[0,5264,5265],[2,453,5258],[0,5266,5267],[5,0,39,-45],[2,402,5269],[0,5268,5270],[5,0,41,-49],[2,377,5272],[0,5271,5273],[0,5197,5274],[2,3701,5275],[5,0,167,28],[2,396,5277],[5,0,169,24],[2,371,5279],[0,5278,5280],[2,407,5277],[0,5281,5282],[2,384,5279],[0,5283,5284],[2,459,5277],[0,5285,5286],[2,434,5279],[0,5287,5288],[2,470,5277],[0,5289,5290],[2,447,5279],[0,5291,5292],[5,0,216,20],[2,594,5294],[2,302,940],[1,5295,5296],[0,937,5297],[2,472,5298],[0,5293,5299],[5,0,214,16],[2,594,5301],[5,0,230,16],[2,302,5303],[1,5302,5304],[0,937,5305],[2,449,5306],[0,5300,5307],[2,398,5298],[0,5308,5309],[2,373,5306],[0,5310,5311],[2,409,5298],[0,5312,5313],[2,386,5306],[0,5314,5315],[2,461,5298],[0,5316,5317],[2,436,5306],[0,5318,5319],[5,0,199,12],[2,463,5321],[0,5320,5322],[5,0,201,8],[2,438,5324],[0,5323,5325],[2,474,5321],[0,5326,5327],[2,451,5324],[0,5328,5329],[2,400,5321],[0,5330,5331],[2,375,5324],[0,5332,5333],[2,411,5321],[0,5334,5335],[2,388,5324],[0,5336,5337],[5,0,183,4],[2,413,5339],[0,5338,5340],[2,390,565],[0,5341,5342],[2,465,5339],[0,5343,5344],[2,440,565],[0,5345,5346],[2,476,5339],[0,5347,5348],[2,453,565],[0,5349,5350],[2,402,5339],[0,5351,5352],[2,377,565],[0,5353,5354],[0,5276,5355],[2,3701,5356],[0,3708,5357],[0,3710,5358],[2,5195,5359],[2,1875,3701],[2,3701,5361],[5,0,202,30],[2,396,5363],[5,0,204,26],[2,371,5365],[0,5364,5366],[2,407,5363],[0,5367,5368],[2,384,5365],[0,5369,5370],[5,0,202,26],[2,459,5372],[0,5371,5373],[5,0,204,22],[2,434,5375],[0,5374,5376],[2,470,5372],[0,5377,5378],[2,447,5375],[0,5379,5380],[5,0,186,18],[2,472,5382],[0,5381,5383],[5,0,188,14],[2,449,5385],[0,5384,5386],[5,0,186,22],[2,398,5388],[0,5387,5389],[5,0,188,18],[2,373,5391],[0,5390,5392],[2,409,5388],[0,5393,5394],[2,386,5391],[0,5395,5396],[2,461,5382],[0,5397,5398],[2,436,5385],[0,5399,5400],[5,0,24,-42],[2,463,5402],[0,5401,5403],[2,438,5402],[0,5404,5405],[2,474,5402],[0,5406,5407],[2,451,5402],[0,5408,5409],[5,0,24,-38],[2,400,5411],[0,5410,5412],[2,375,5411],[0,5413,5414],[2,411,5411],[0,5415,5416],[2,388,5411],[0,5417,5418],[5,0,42,-49],[2,413,5420],[0,5419,5421],[5,0,44,-53],[2,390,5423],[0,5422,5424],[2,465,5420],[0,5425,5426],[2,440,5423],[0,5427,5428],[2,476,5420],[0,5429,5430],[2,453,5423],[0,5431,5432],[5,0,42,-45],[2,402,5434],[0,5433,5435],[5,0,44,-49],[2,377,5437],[0,5436,5438],[0,5362,5439],[2,3701,5440],[5,0,170,28],[2,396,5442],[5,0,172,24],[2,371,5444],[0,5443,5445],[2,407,5442],[0,5446,5447],[2,384,5444],[0,5448,5449],[2,459,5442],[0,5450,5451],[2,434,5444],[0,5452,5453],[2,470,5442],[0,5454,5455],[2,447,5444],[0,5456,5457],[5,0,219,20],[2,594,5459],[2,302,1691],[1,5460,5461],[5,0,231,20],[0,5462,5463],[2,472,5464],[0,5458,5465],[5,0,221,16],[2,594,5467],[1,5468,5461],[0,1688,5469],[2,449,5470],[0,5466,5471],[2,398,5464],[0,5472,5473],[2,373,5470],[0,5474,5475],[2,409,5464],[0,5476,5477],[2,386,5470],[0,5478,5479],[2,461,5464],[0,5480,5481],[2,436,5470],[0,5482,5483],[5,0,202,12],[2,463,5485],[0,5484,5486],[5,0,204,8],[2,438,5488],[0,5487,5489],[2,474,5485],[0,5490,5491],[2,451,5488],[0,5492,5493],[2,400,5485],[0,5494,5495],[2,375,5488],[0,5496,5497],[2,411,5485],[0,5498,5499],[2,388,5488],[0,5500,5501],[5,0,186,4],[2,413,5503],[0,5502,5504],[2,390,1366],[0,5505,5506],[2,465,5503],[0,5507,5508],[2,440,1366],[0,5509,5510],[2,476,5503],[0,5511,5512],[2,453,1366],[0,5513,5514],[2,402,5503],[0,5515,5516],[2,377,1366],[0,5517,5518],[0,5441,5519],[2,3701,5520],[0,3708,5521],[0,3710,5522],[2,5360,5523],[2,5026,5524],[5,0,235,0],[2,5194,5526],[0,396,407],[0,459,5528],[0,470,5529],[0,371,5530],[0,384,5531],[0,434,5532],[0,447,5533],[0,398,5534],[0,409,5535],[0,461,5536],[0,472,5537],[0,373,5538],[0,386,5539],[0,436,5540],[0,449,5541],[0,400,5542],[0,411,5543],[0,463,5544],[0,474,5545],[0,375,5546],[0,388,5547],[0,438,5548],[0,451,5549],[0,402,5550],[0,413,5551],[0,465,5552],[0,476,5553],[0,377,5554],[0,390,5555],[0,440,5556],[0,453,5557],[1,3777,5558],[2,5031,5559],[0,5527,5560],[2,5359,5561],[2,5195,5559],[0,5562,5563],[2,5523,5564],[2,5360,5559],[0,5565,5566],[1,5525,5567],[5,0,251,0],[2,1878,3701],[2,3701,5570],[5,0,203,30],[2,396,5572],[5,0,205,26],[2,371,5574],[0,5573,5575],[2,407,5572],[0,5576,5577],[2,384,5574],[0,5578,5579],[5,0,203,26],[2,459,5581],[0,5580,5582],[5,0,205,22],[2,434,5584],[0,5583,5585],[2,470,5581],[0,5586,5587],[2,447,5584],[0,5588,5589],[5,0,187,18],[2,472,5591],[0,5590,5592],[5,0,189,14],[2,449,5594],[0,5593,5595],[5,0,187,22],[2,398,5597],[0,5596,5598],[5,0,189,18],[2,373,5600],[0,5599,5601],[2,409,5597],[0,5602,5603],[2,386,5600],[0,5604,5605],[2,461,5591],[0,5606,5607],[2,436,5594],[0,5608,5609],[5,0,25,-42],[2,463,5611],[0,5610,5612],[2,438,5611],[0,5613,5614],[2,474,5611],[0,5615,5616],[2,451,5611],[0,5617,5618],[5,0,25,-38],[2,400,5620],[0,5619,5621],[2,375,5620],[0,5622,5623],[2,411,5620],[0,5624,5625],[2,388,5620],[0,5626,5627],[5,0,43,-49],[2,413,5629],[0,5628,5630],[5,0,45,-53],[2,390,5632],[0,5631,5633],[2,465,5629],[0,5634,5635],[2,440,5632],[0,5636,5637],[2,476,5629],[0,5638,5639],[2,453,5632],[0,5640,5641],[5,0,43,-45],[2,402,5643],[0,5642,5644],[5,0,45,-49],[2,377,5646],[0,5645,5647],[0,5571,5648],[2,3701,5649],[5,0,171,28],[2,396,5651],[5,0,173,24],[2,371,5653],[0,5652,5654],[2,407,5651],[0,5655,5656],[2,384,5653],[0,5657,5658],[2,459,5651],[0,5659,5660],[2,434,5653],[0,5661,5662],[2,470,5651],[0,5663,5664],[2,447,5653],[0,5665,5666],[5,0,220,20],[2,594,5668],[2,302,1694],[1,5669,5670],[0,1691,5671],[2,472,5672],[0,5667,5673],[5,0,218,16],[2,594,5675],[5,0,231,16],[2,302,5677],[1,5676,5678],[0,1691,5679],[2,449,5680],[0,5674,5681],[2,398,5672],[0,5682,5683],[2,373,5680],[0,5684,5685],[2,409,5672],[0,5686,5687],[2,386,5680],[0,5688,5689],[2,461,5672],[0,5690,5691],[2,436,5680],[0,5692,5693],[5,0,203,12],[2,463,5695],[0,5694,5696],[5,0,205,8],[2,438,5698],[0,5697,5699],[2,474,5695],[0,5700,5701],[2,451,5698],[0,5702,5703],[2,400,5695],[0,5704,5705],[2,375,5698],[0,5706,5707],[2,411,5695],[0,5708,5709],[2,388,5698],[0,5710,5711],[5,0,187,4],[2,413,5713],[0,5712,5714],[2,390,1369],[0,5715,5716],[2,465,5713],[0,5717,5718],[2,440,1369],[0,5719,5720],[2,476,5713],[0,5721,5722],[2,453,1369],[0,5723,5724],[2,402,5713],[0,5725,5726],[2,377,1369],[0,5727,5728],[0,5650,5729],[2,3701,5730],[0,3708,5731],[0,3710,5732],[2,2601,3701],[2,3701,5734],[5,0,206,30],[2,396,5736],[5,0,208,26],[2,371,5738],[0,5737,5739],[2,407,5736],[0,5740,5741],[2,384,5738],[0,5742,5743],[5,0,206,26],[2,459,5745],[0,5744,5746],[5,0,208,22],[2,434,5748],[0,5747,5749],[2,470,5745],[0,5750,5751],[2,447,5748],[0,5752,5753],[5,0,190,18],[2,472,5755],[0,5754,5756],[5,0,192,14],[2,449,5758],[0,5757,5759],[5,0,190,22],[2,398,5761],[0,5760,5762],[5,0,192,18],[2,373,5764],[0,5763,5765],[2,409,5761],[0,5766,5767],[2,386,5764],[0,5768,5769],[2,461,5755],[0,5770,5771],[2,436,5758],[0,5772,5773],[5,0,26,-42],[2,463,5775],[0,5774,5776],[2,438,5775],[0,5777,5778],[2,474,5775],[0,5779,5780],[2,451,5775],[0,5781,5782],[5,0,26,-38],[2,400,5784],[0,5783,5785],[2,375,5784],[0,5786,5787],[2,411,5784],[0,5788,5789],[2,388,5784],[0,5790,5791],[5,0,46,-49],[2,413,5793],[0,5792,5794],[5,0,48,-53],[2,390,5796],[0,5795,5797],[2,465,5793],[0,5798,5799],[2,440,5796],[0,5800,5801],[2,476,5793],[0,5802,5803],[2,453,5796],[0,5804,5805],[5,0,46,-45],[2,402,5807],[0,5806,5808],[5,0,48,-49],[2,377,5810],[0,5809,5811],[0,5735,5812],[2,3701,5813],[5,0,174,28],[2,396,5815],[5,0,176,24],[2,371,5817],[0,5816,5818],[2,407,5815],[0,5819,5820],[2,384,5817],[0,5821,5822],[2,459,5815],[0,5823,5824],[2,434,5817],[0,5825,5826],[2,470,5815],[0,5827,5828],[2,447,5817],[0,5829,5830],[5,0,223,20],[2,594,5832],[2,302,2418],[1,5833,5834],[5,0,232,20],[0,5835,5836],[2,472,5837],[0,5831,5838],[5,0,225,16],[2,594,5840],[1,5841,5834],[0,2415,5842],[2,449,5843],[0,5839,5844],[2,398,5837],[0,5845,5846],[2,373,5843],[0,5847,5848],[2,409,5837],[0,5849,5850],[2,386,5843],[0,5851,5852],[2,461,5837],[0,5853,5854],[2,436,5843],[0,5855,5856],[5,0,206,12],[2,463,5858],[0,5857,5859],[5,0,208,8],[2,438,5861],[0,5860,5862],[2,474,5858],[0,5863,5864],[2,451,5861],[0,5865,5866],[2,400,5858],[0,5867,5868],[2,375,5861],[0,5869,5870],[2,411,5858],[0,5871,5872],[2,388,5861],[0,5873,5874],[5,0,190,4],[2,413,5876],[0,5875,5877],[2,390,2084],[0,5878,5879],[2,465,5876],[0,5880,5881],[2,440,2084],[0,5882,5883],[2,476,5876],[0,5884,5885],[2,453,2084],[0,5886,5887],[2,402,5876],[0,5888,5889],[2,377,2084],[0,5890,5891],[0,5814,5892],[2,3701,5893],[0,3708,5894],[0,3710,5895],[2,5733,5896],[2,2604,3701],[2,3701,5898],[5,0,207,30],[2,396,5900],[5,0,209,26],[2,371,5902],[0,5901,5903],[2,407,5900],[0,5904,5905],[2,384,5902],[0,5906,5907],[5,0,207,26],[2,459,5909],[0,5908,5910],[5,0,209,22],[2,434,5912],[0,5911,5913],[2,470,5909],[0,5914,5915],[2,447,5912],[0,5916,5917],[5,0,191,18],[2,472,5919],[0,5918,5920],[5,0,193,14],[2,449,5922],[0,5921,5923],[5,0,191,22],[2,398,5925],[0,5924,5926],[5,0,193,18],[2,373,5928],[0,5927,5929],[2,409,5925],[0,5930,5931],[2,386,5928],[0,5932,5933],[2,461,5919],[0,5934,5935],[2,436,5922],[0,5936,5937],[5,0,27,-42],[2,463,5939],[0,5938,5940],[2,438,5939],[0,5941,5942],[2,474,5939],[0,5943,5944],[2,451,5939],[0,5945,5946],[5,0,27,-38],[2,400,5948],[0,5947,5949],[2,375,5948],[0,5950,5951],[2,411,5948],[0,5952,5953],[2,388,5948],[0,5954,5955],[5,0,47,-49],[2,413,5957],[0,5956,5958],[5,0,49,-53],[2,390,5960],[0,5959,5961],[2,465,5957],[0,5962,5963],[2,440,5960],[0,5964,5965],[2,476,5957],[0,5966,5967],[2,453,5960],[0,5968,5969],[5,0,47,-45],[2,402,5971],[0,5970,5972],[5,0,49,-49],[2,377,5974],[0,5973,5975],[0,5899,5976],[2,3701,5977],[5,0,175,28],[2,396,5979],[5,0,177,24],[2,371,5981],[0,5980,5982],[2,407,5979],[0,5983,5984],[2,384,5981],[0,5985,5986],[2,459,5979],[0,5987,5988],[2,434,5981],[0,5989,5990],[2,470,5979],[0,5991,5992],[2,447,5981],[0,5993,5994],[5,0,224,20],[2,594,5996],[2,302,2421],[1,5997,5998],[0,2418,5999],[2,472,6000],[0,5995,6001],[5,0,222,16],[2,594,6003],[5,0,232,16],[2,302,6005],[1,6004,6006],[0,2418,6007],[2,449,6008],[0,6002,6009],[2,398,6000],[0,6010,6011],[2,373,6008],[0,6012,6013],[2,409,6000],[0,6014,6015],[2,386,6008],[0,6016,6017],[2,461,6000],[0,6018,6019],[2,436,6008],[0,6020,6021],[5,0,207,12],[2,463,6023],[0,6022,6024],[5,0,209,8],[2,438,6026],[0,6025,6027],[2,474,6023],[0,6028,6029],[2,451,6026],[0,6030,6031],[2,400,6023],[0,6032,6033],[2,375,6026],[0,6034,6035],[2,411,6023],[0,6036,6037],[2,388,6026],[0,6038,6039],[5,0,191,4],[2,413,6041],[0,6040,6042],[2,390,2087],[0,6043,6044],[2,465,6041],[0,6045,6046],[2,440,2087],[0,6047,6048],[2,476,6041],[0,6049,6050],[2,453,2087],[0,6051,6052],[2,402,6041],[0,6053,6054],[2,377,2087],[0,6055,6056],[0,5978,6057],[2,3701,6058],[0,3708,6059],[0,3710,6060],[2,5897,6061],[2,5569,6062],[2,5559,5896],[2,5559,5733],[0,6064,6065],[2,6061,6066],[2,5559,5897],[0,6067,6068],[1,6063,6069],[5,0,252,0],[2,3324,3701],[2,3701,6072],[5,0,210,30],[2,396,6074],[5,0,212,26],[2,371,6076],[0,6075,6077],[2,407,6074],[0,6078,6079],[2,384,6076],[0,6080,6081],[5,0,210,26],[2,459,6083],[0,6082,6084],[5,0,212,22],[2,434,6086],[0,6085,6087],[2,470,6083],[0,6088,6089],[2,447,6086],[0,6090,6091],[5,0,194,18],[2,472,6093],[0,6092,6094],[5,0,196,14],[2,449,6096],[0,6095,6097],[5,0,194,22],[2,398,6099],[0,6098,6100],[5,0,196,18],[2,373,6102],[0,6101,6103],[2,409,6099],[0,6104,6105],[2,386,6102],[0,6106,6107],[2,461,6093],[0,6108,6109],[2,436,6096],[0,6110,6111],[5,0,28,-42],[2,463,6113],[0,6112,6114],[2,438,6113],[0,6115,6116],[2,474,6113],[0,6117,6118],[2,451,6113],[0,6119,6120],[5,0,28,-38],[2,400,6122],[0,6121,6123],[2,375,6122],[0,6124,6125],[2,411,6122],[0,6126,6127],[2,388,6122],[0,6128,6129],[5,0,50,-49],[2,413,6131],[0,6130,6132],[5,0,52,-53],[2,390,6134],[0,6133,6135],[2,465,6131],[0,6136,6137],[2,440,6134],[0,6138,6139],[2,476,6131],[0,6140,6141],[2,453,6134],[0,6142,6143],[5,0,50,-45],[2,402,6145],[0,6144,6146],[5,0,52,-49],[2,377,6148],[0,6147,6149],[0,6073,6150],[2,3701,6151],[5,0,178,28],[2,396,6153],[5,0,180,24],[2,371,6155],[0,6154,6156],[2,407,6153],[0,6157,6158],[2,384,6155],[0,6159,6160],[2,459,6153],[0,6161,6162],[2,434,6155],[0,6163,6164],[2,470,6153],[0,6165,6166],[2,447,6155],[0,6167,6168],[5,0,227,20],[2,594,6170],[2,302,3095],[1,6171,6172],[5,0,233,20],[0,6173,6174],[2,472,6175],[0,6169,6176],[5,0,229,16],[2,594,6178],[1,6179,6172],[0,3092,6180],[2,449,6181],[0,6177,6182],[2,398,6175],[0,6183,6184],[2,373,6181],[0,6185,6186],[2,409,6175],[0,6187,6188],[2,386,6181],[0,6189,6190],[2,461,6175],[0,6191,6192],[2,436,6181],[0,6193,6194],[5,0,210,12],[2,463,6196],[0,6195,6197],[5,0,212,8],[2,438,6199],[0,6198,6200],[2,474,6196],[0,6201,6202],[2,451,6199],[0,6203,6204],[2,400,6196],[0,6205,6206],[2,375,6199],[0,6207,6208],[2,411,6196],[0,6209,6210],[2,388,6199],[0,6211,6212],[5,0,194,4],[2,413,6214],[0,6213,6215],[2,390,2798],[0,6216,6217],[2,465,6214],[0,6218,6219],[2,440,2798],[0,6220,6221],[2,476,6214],[0,6222,6223],[2,453,2798],[0,6224,6225],[2,402,6214],[0,6226,6227],[2,377,2798],[0,6228,6229],[0,6152,6230],[2,3701,6231],[0,3708,6232],[0,3710,6233],[2,3327,3701],[2,3701,6235],[5,0,211,30],[2,396,6237],[5,0,213,26],[2,371,6239],[0,6238,6240],[2,407,6237],[0,6241,6242],[2,384,6239],[0,6243,6244],[5,0,211,26],[2,459,6246],[0,6245,6247],[5,0,213,22],[2,434,6249],[0,6248,6250],[2,470,6246],[0,6251,6252],[2,447,6249],[0,6253,6254],[5,0,195,18],[2,472,6256],[0,6255,6257],[5,0,197,14],[2,449,6259],[0,6258,6260],[5,0,195,22],[2,398,6262],[0,6261,6263],[5,0,197,18],[2,373,6265],[0,6264,6266],[2,409,6262],[0,6267,6268],[2,386,6265],[0,6269,6270],[2,461,6256],[0,6271,6272],[2,436,6259],[0,6273,6274],[5,0,29,-42],[2,463,6276],[0,6275,6277],[2,438,6276],[0,6278,6279],[2,474,6276],[0,6280,6281],[2,451,6276],[0,6282,6283],[5,0,29,-38],[2,400,6285],[0,6284,6286],[2,375,6285],[0,6287,6288],[2,411,6285],[0,6289,6290],[2,388,6285],[0,6291,6292],[5,0,51,-49],[2,413,6294],[0,6293,6295],[5,0,53,-53],[2,390,6297],[0,6296,6298],[2,465,6294],[0,6299,6300],[2,440,6297],[0,6301,6302],[2,476,6294],[0,6303,6304],[2,453,6297],[0,6305,6306],[5,0,51,-45],[2,402,6308],[0,6307,6309],[5,0,53,-49],[2,377,6311],[0,6310,6312],[0,6236,6313],[2,3701,6314],[5,0,179,28],[2,396,6316],[5,0,181,24],[2,371,6318],[0,6317,6319],[2,407,6316],[0,6320,6321],[2,384,6318],[0,6322,6323],[2,459,6316],[0,6324,6325],[2,434,6318],[0,6326,6327],[2,470,6316],[0,6328,6329],[2,447,6318],[0,6330,6331],[5,0,228,20],[2,594,6333],[2,302,3098],[1,6334,6335],[0,3095,6336],[2,472,6337],[0,6332,6338],[5,0,226,16],[2,594,6340],[5,0,233,16],[2,302,6342],[1,6341,6343],[0,3095,6344],[2,449,6345],[0,6339,6346],[2,398,6337],[0,6347,6348],[2,373,6345],[0,6349,6350],[2,409,6337],[0,6351,6352],[2,386,6345],[0,6353,6354],[2,461,6337],[0,6355,6356],[2,436,6345],[0,6357,6358],[5,0,211,12],[2,463,6360],[0,6359,6361],[5,0,213,8],[2,438,6363],[0,6362,6364],[2,474,6360],[0,6365,6366],[2,451,6363],[0,6367,6368],[2,400,6360],[0,6369,6370],[2,375,6363],[0,6371,6372],[2,411,6360],[0,6373,6374],[2,388,6363],[0,6375,6376],[5,0,195,4],[2,413,6378],[0,6377,6379],[2,390,2801],[0,6380,6381],[2,465,6378],[0,6382,6383],[2,440,2801],[0,6384,6385],[2,476,6378],[0,6386,6387],[2,453,2801],[0,6388,6389],[2,402,6378],[0,6390,6391],[2,377,2801],[0,6392,6393],[0,6315,6394],[2,3701,6395],[0,3708,6396],[0,3710,6397],[2,6234,6398],[2,6071,6399],[2,5559,6398],[2,5559,6234],[0,6401,6402],[1,6400,6403],[5,0,236,0],[5,0,236,-1],[5,1,42,0],[1,573,6407],[2,6406,6408],[1,6405,6409],[0,3700,3798],[0,3886,6411],[0,4220,6412],[0,4288,6413],[0,4383,6414],[0,4468,6415],[0,4521,6416],[0,4616,6417],[0,4702,6418],[0,4764,6419],[0,4840,6420],[0,4932,6421],[0,5026,6422],[0,5569,6423],[0,6071,6424],[1,6410,6425],[2,329,3701],[0,4138,6427],[0,3710,6428],[2,537,3701],[0,4138,6430],[0,3710,6431],[2,6429,6432],[2,313,3701],[0,4138,6434],[0,3710,6435],[2,6433,6436],[2,330,3701],[0,4138,6438],[0,3710,6439],[2,6437,6440],[2,538,3701],[0,4138,6442],[0,3710,6443],[2,6441,6444],[2,314,3701],[0,4138,6446],[0,3710,6447],[2,6445,6448],[2,6426,6449],[2,3778,6432],[2,3778,6429],[0,6451,6452],[2,6436,6453],[2,3778,6433],[0,6454,6455],[2,6440,6456],[2,3778,6437],[0,6457,6458],[2,6444,6459],[2,3778,6441],[0,6460,6461],[2,6448,6462],[2,3778,6445],[0,6463,6464],[1,6450,6465],[5,1,42,1],[1,3777,6405],[2,6467,6468],[5,0,254,0],[5,1,41,0],[2,3701,6471],[0,1,6472],[2,3701,6473],[0,573,6474],[0,3710,6475],[4,\"12275445934081160404\"],[2,6471,6477],[2,3701,6478],[0,5,6479],[2,3701,6480],[0,573,6481],[0,3710,6482],[2,6476,6483],[4,\"4756475762779100925\"],[2,6471,6485],[2,3701,6486],[0,9,6487],[2,3701,6488],[0,573,6489],[0,3710,6490],[2,6484,6491],[4,\"1279992132519201448\"],[2,6471,6493],[2,3701,6494],[0,13,6495],[2,3701,6496],[0,573,6497],[0,3710,6498],[2,6492,6499],[4,\"8312008622371998338\"],[2,6471,6501],[2,3701,6502],[0,17,6503],[2,3701,6504],[0,573,6505],[0,3710,6506],[2,6500,6507],[4,\"7781028390488215464\"],[2,6471,6509],[2,3701,6510],[0,21,6511],[2,3701,6512],[0,573,6513],[0,3710,6514],[2,6508,6515],[4,\"11302600489504509467\"],[2,6471,6517],[2,3701,6518],[0,25,6519],[2,3701,6520],[0,573,6521],[0,3710,6522],[2,6516,6523],[2,6470,6524],[5,1,0,0],[2,3701,6526],[0,1,6527],[2,3701,6528],[0,573,6529],[0,3710,6530],[5,1,1,0],[2,3701,6532],[0,5,6533],[2,3701,6534],[0,573,6535],[0,3710,6536],[2,6531,6537],[5,1,2,0],[2,3701,6539],[0,9,6540],[2,3701,6541],[0,573,6542],[0,3710,6543],[2,6538,6544],[5,1,3,0],[2,3701,6546],[0,13,6547],[2,3701,6548],[0,573,6549],[0,3710,6550],[2,6545,6551],[5,1,4,0],[2,3701,6553],[0,17,6554],[2,3701,6555],[0,573,6556],[0,3710,6557],[2,6552,6558],[5,1,5,0],[2,3701,6560],[0,21,6561],[2,3701,6562],[0,573,6563],[0,3710,6564],[2,6559,6565],[5,1,6,0],[2,3701,6567],[0,25,6568],[2,3701,6569],[0,573,6570],[0,3710,6571],[2,6566,6572],[5,1,7,0],[2,3701,6574],[0,29,6575],[2,3701,6576],[0,573,6577],[0,3710,6578],[2,6573,6579],[1,6525,6580],[5,0,255,0],[4,\"4549350404001778198\"],[2,6471,6583],[2,3701,6584],[0,29,6585],[2,3701,6586],[0,573,6587],[0,3710,6588],[4,\"3688660304411827445\"],[2,6471,6590],[2,3701,6591],[0,33,6592],[2,3701,6593],[0,573,6594],[0,3710,6595],[2,6589,6596],[4,\"16725109960945739746\"],[2,6471,6598],[2,3701,6599],[0,37,6600],[2,3701,6601],[0,573,6602],[0,3710,6603],[2,6597,6604],[4,\"16538725463549498621\"],[2,6471,6606],[2,3701,6607],[0,41,6608],[2,3701,6609],[0,573,6610],[0,3710,6611],[2,6605,6612],[4,\"12756200801261202346\"],[2,6471,6614],[2,3701,6615],[0,45,6616],[2,3701,6617],[0,573,6618],[0,3710,6619],[2,6613,6620],[4,\"15099809066790865939\"],[2,6471,6622],[2,3701,6623],[0,49,6624],[2,3701,6625],[0,573,6626],[0,3710,6627],[2,6621,6628],[4,\"17214954929431464349\"],[2,6471,6630],[2,3701,6631],[0,53,6632],[2,3701,6633],[0,573,6634],[0,3710,6635],[2,6629,6636],[2,6582,6637],[5,1,8,0],[2,3701,6639],[0,33,6640],[2,3701,6641],[0,573,6642],[0,3710,6643],[2,6470,6644],[5,1,9,0],[2,3701,6646],[0,37,6647],[2,3701,6648],[0,573,6649],[0,3710,6650],[2,6645,6651],[5,1,10,0],[2,3701,6653],[0,41,6654],[2,3701,6655],[0,573,6656],[0,3710,6657],[2,6652,6658],[5,1,11,0],[2,3701,6660],[0,45,6661],[2,3701,6662],[0,573,6663],[0,3710,6664],[2,6659,6665],[5,1,12,0],[2,3701,6667],[0,49,6668],[2,3701,6669],[0,573,6670],[0,3710,6671],[2,6666,6672],[5,1,13,0],[2,3701,6674],[0,53,6675],[2,3701,6676],[0,573,6677],[0,3710,6678],[2,6673,6679],[5,1,14,0],[2,3701,6681],[0,57,6682],[2,3701,6683],[0,573,6684],[0,3710,6685],[2,6680,6686],[1,6638,6687],[5,0,253,0],[4,\"11016800570561344835\"],[2,6471,6690],[2,3701,6691],[0,57,6692],[2,3701,6693],[0,573,6694],[0,3710,6695],[4,\"11274872323250451096\"],[2,6471,6697],[2,3701,6698],[0,61,6699],[2,3701,6700],[0,573,6701],[0,3710,6702],[2,6696,6703],[4,\"6534114114080170934\"],[2,6471,6705],[2,3701,6706],[0,65,6707],[2,3701,6708],[0,573,6709],[0,3710,6710],[2,6704,6711],[4,\"13047390008333835222\"],[2,6471,6713],[2,3701,6714],[0,69,6715],[2,3701,6716],[0,573,6717],[0,3710,6718],[2,6712,6719],[2,6689,6720],[5,0,253,-1],[2,6408,6722],[0,6407,6723],[5,1,15,0],[2,3701,6725],[0,61,6726],[2,3701,6727],[0,573,6728],[0,3710,6729],[2,6582,6730],[5,1,16,0],[2,3701,6732],[0,65,6733],[2,3701,6734],[0,573,6735],[0,3710,6736],[2,6731,6737],[5,1,17,0],[2,3701,6739],[0,69,6740],[2,3701,6741],[0,573,6742],[0,3710,6743],[2,6738,6744],[2,6724,6745],[1,6721,6746],[1,573,6689],[2,6467,6748]],\"roots\":[[4,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[0]-publics[0])\"],[8,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[1]-publics[1])\"],[12,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[2]-publics[2])\"],[16,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[3]-publics[3])\"],[20,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[4]-publics[4])\"],[24,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[5]-publics[5])\"],[28,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[6]-publics[6])\"],[32,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[7]-publics[7])\"],[36,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[8]-publics[8])\"],[40,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[9]-publics[9])\"],[44,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[10]-publics[10])\"],[48,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[11]-publics[11])\"],[52,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[12]-publics[12])\"],[56,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[13]-publics[13])\"],[60,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[14]-publics[14])\"],[64,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[15]-publics[15])\"],[68,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[16]-publics[16])\"],[72,0,\"blake3/aggregator.pil:170 FinalVadcop.PUBLICS_ROW*(a[17]-publics[17])\"],[76,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[0]-publics[18])\"],[79,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[1]-publics[19])\"],[82,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[2]-publics[20])\"],[85,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[3]-publics[21])\"],[88,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[4]-publics[22])\"],[91,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[5]-publics[23])\"],[94,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[6]-publics[24])\"],[97,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[7]-publics[25])\"],[100,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[8]-publics[26])\"],[103,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[9]-publics[27])\"],[106,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[10]-publics[28])\"],[109,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[11]-publics[29])\"],[112,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[12]-publics[30])\"],[115,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[13]-publics[31])\"],[118,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[14]-publics[32])\"],[121,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[15]-publics[33])\"],[124,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[16]-publics[34])\"],[127,0,\"blake3/aggregator.pil:170 'FinalVadcop.PUBLICS_ROW*(a[17]-publics[35])\"],[131,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[0]-publics[36])\"],[134,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[1]-publics[37])\"],[137,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[2]-publics[38])\"],[140,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[3]-publics[39])\"],[143,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[4]-publics[40])\"],[146,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[5]-publics[41])\"],[149,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[6]-publics[42])\"],[152,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[7]-publics[43])\"],[155,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[8]-publics[44])\"],[158,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[9]-publics[45])\"],[161,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[10]-publics[46])\"],[164,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[11]-publics[47])\"],[167,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[12]-publics[48])\"],[170,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[13]-publics[49])\"],[173,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[14]-publics[50])\"],[176,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[15]-publics[51])\"],[179,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[16]-publics[52])\"],[182,0,\"blake3/aggregator.pil:170 2'FinalVadcop.PUBLICS_ROW*(a[17]-publics[53])\"],[186,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[0]-publics[54])\"],[189,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[1]-publics[55])\"],[192,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[2]-publics[56])\"],[195,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[3]-publics[57])\"],[198,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[4]-publics[58])\"],[201,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[5]-publics[59])\"],[204,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[6]-publics[60])\"],[207,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[7]-publics[61])\"],[210,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[8]-publics[62])\"],[213,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[9]-publics[63])\"],[216,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[10]-publics[64])\"],[219,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[11]-publics[65])\"],[222,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[12]-publics[66])\"],[225,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[13]-publics[67])\"],[228,0,\"blake3/aggregator.pil:170 3'FinalVadcop.PUBLICS_ROW*(a[14]-publics[68])\"],[244,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[0]*a[1]))+(FinalVadcop.C[1]*a[0]))+(FinalVadcop.C[2]*a[1]))+(FinalVadcop.C[3]*a[2]))+FinalVadcop.C[4])\"],[254,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[3]*a[4]))+(FinalVadcop.C[1]*a[3]))+(FinalVadcop.C[2]*a[4]))+(FinalVadcop.C[3]*a[5]))+FinalVadcop.C[4])\"],[264,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[6]*a[7]))+(FinalVadcop.C[1]*a[6]))+(FinalVadcop.C[2]*a[7]))+(FinalVadcop.C[3]*a[8]))+FinalVadcop.C[4])\"],[274,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[9]*a[10]))+(FinalVadcop.C[1]*a[9]))+(FinalVadcop.C[2]*a[10]))+(FinalVadcop.C[3]*a[11]))+FinalVadcop.C[4])\"],[284,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[12]*a[13]))+(FinalVadcop.C[1]*a[12]))+(FinalVadcop.C[2]*a[13]))+(FinalVadcop.C[3]*a[14]))+FinalVadcop.C[4])\"],[294,0,\"circuits/plonk.pil:2 FinalVadcop.PLONK*(((((FinalVadcop.C[0]*(a[15]*a[16]))+(FinalVadcop.C[1]*a[15]))+(FinalVadcop.C[2]*a[16]))+(FinalVadcop.C[3]*a[17]))+FinalVadcop.C[4])\"],[340,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[506,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[546,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[571,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[576,0,\"circuits/blake3.pil:276 (BLAKE3_ANY)*(vb_pp_t[0]*(1-vb_pp_t[0]))\"],[592,0,\"circuits/blake3.pil:295 (BLAKE3_ANY)*(((ctd_clocks)+(rbr_clocks))*((va_packed)-(4'va_pp_packed)))\"],[668,0,\"circuits/blake3.pil:298 (BLAKE3_ANY)*(((((ctd123_clocks)*((vb_packed)-(3'vb_pp_packed)))+((ctd4_clocks)*((vb_packed)-(7'vb_pp_packed))))+((rbr1_clocks)*((vb_packed)-('vb_pp_packed))))+((rbr234_clocks)*((vb_packed)-(5'vb_pp_packed))))\"],[732,0,\"circuits/blake3.pil:307 (BLAKE3_ANY)*(((((ctd1_clocks)*((vd_packed)-('vd_pp_packed)))+((ctd234_clocks)*((vd_packed)-(5'vd_pp_packed))))+((rbr123_clocks)*((vd_packed)-(3'vd_pp_packed))))+((rbr4_clocks)*((vd_packed)-(7'vd_pp_packed))))\"],[737,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((va_packed)-1779033703)\"],[740,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((vb_packed)-1359893119)\"],[745,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((va_packed)-3144134277)\"],[748,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((vb_packed)-2600822924)\"],[753,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((va_packed)-1013904242)\"],[756,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((vb_packed)-528734635)\"],[761,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((va_packed)-2773480762)\"],[764,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((vb_packed)-1541459225)\"],[779,0,\"circuits/blake3.pil:483 (GL_ROUND0)*((x_packed)*(((d)*d_inv[0])-1))\"],[862,0,\"circuits/blake3.pil:501 (((((((((FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(((1-a[8])*a[0])+(a[8]*a[4])))+((FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(((1-'a[8])*'a[1])+('a[8]*'a[5]))))+((FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*(((1-2'a[8])*2'a[2])+(2'a[8]*2'a[6]))))+((FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*(((1-3'a[8])*3'a[3])+(3'a[8]*3'a[7]))))+((FinalVadcop.BLAKE3_NODE*4'FinalVadcop.CLK_0)*(((1-4'a[8])*4'a[4])+(4'a[8]*4'a[0]))))+((FinalVadcop.BLAKE3_NODE*5'FinalVadcop.CLK_0)*(((1-5'a[8])*5'a[5])+(5'a[8]*5'a[1]))))+((FinalVadcop.BLAKE3_NODE*6'FinalVadcop.CLK_0)*(((1-6'a[8])*6'a[6])+(6'a[8]*6'a[2]))))+((FinalVadcop.BLAKE3_NODE*7'FinalVadcop.CLK_0)*(((1-7'a[8])*7'a[7])+(7'a[8]*7'a[3]))))-((INPUT_CLK)*((x_packed)+(4294967296*(y_packed))))\"],[864,0,\"circuits/blake3.pil:628 (FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(a[8]*(1-a[8]))\"],[865,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(vd_packed)\"],[866,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(vd_packed)\"],[869,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*((vd_packed)-64)\"],[872,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*((vd_packed)-11)\"],[897,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[0]-(((28'out_bytes[0][0]+(28'out_bytes[0][1]*256))+(24'out_bytes[0][0]*65536))+(24'out_bytes[0][1]*16777216)))-(4294967296*(((27'out_bytes[0][0]+(27'out_bytes[0][1]*256))+(23'out_bytes[0][0]*65536))+(23'out_bytes[0][1]*16777216))))\"],[921,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[1]-(((26'out_bytes[0][0]+(26'out_bytes[0][1]*256))+(22'out_bytes[0][0]*65536))+(22'out_bytes[0][1]*16777216)))-(4294967296*(((25'out_bytes[0][0]+(25'out_bytes[0][1]*256))+(21'out_bytes[0][0]*65536))+(21'out_bytes[0][1]*16777216))))\"],[945,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[2]-(((17'out_bytes[0][0]+(17'out_bytes[0][1]*256))+(13'out_bytes[0][0]*65536))+(13'out_bytes[0][1]*16777216)))-(4294967296*(((20'out_bytes[0][0]+(20'out_bytes[0][1]*256))+(16'out_bytes[0][0]*65536))+(16'out_bytes[0][1]*16777216))))\"],[969,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[3]-(((19'out_bytes[0][0]+(19'out_bytes[0][1]*256))+(15'out_bytes[0][0]*65536))+(15'out_bytes[0][1]*16777216)))-(4294967296*(((18'out_bytes[0][0]+(18'out_bytes[0][1]*256))+(14'out_bytes[0][0]*65536))+(14'out_bytes[0][1]*16777216))))\"],[995,0,\"circuits/blake3.pil:501 (FinalVadcop.BLAKE3_CHUNK*((((((((FinalVadcop.CLK_0*a[8])+('FinalVadcop.CLK_0*'a[9]))+(2'FinalVadcop.CLK_0*2'a[10]))+(3'FinalVadcop.CLK_0*3'a[11]))+(4'FinalVadcop.CLK_0*4'a[12]))+(5'FinalVadcop.CLK_0*5'a[13]))+(6'FinalVadcop.CLK_0*6'a[14]))+(7'FinalVadcop.CLK_0*7'a[15])))-((ROUND0)*((x_packed)+(4294967296*(y_packed))))\"],[998,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[0])\"],[1000,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[4])\"],[1003,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-'a[1])\"],[1005,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-'a[5])\"],[1008,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-2'a[2])\"],[1010,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-2'a[6])\"],[1013,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-3'a[3])\"],[1015,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-3'a[7])\"],[1039,0,\"circuits/blake3.pil:834 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[0])+('FinalVadcop.CLK_0*'a[2]))+(2'FinalVadcop.CLK_0*2'a[4]))+(3'FinalVadcop.CLK_0*3'a[6]))+(4'FinalVadcop.CLK_0*4'a[8]))+(5'FinalVadcop.CLK_0*5'a[10]))+(6'FinalVadcop.CLK_0*6'a[12]))+(7'FinalVadcop.CLK_0*7'a[14]))-((round0_clk)*(x_packed)))\"],[1061,0,\"circuits/blake3.pil:835 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[1])+('FinalVadcop.CLK_0*'a[3]))+(2'FinalVadcop.CLK_0*2'a[5]))+(3'FinalVadcop.CLK_0*3'a[7]))+(4'FinalVadcop.CLK_0*4'a[9]))+(5'FinalVadcop.CLK_0*5'a[11]))+(6'FinalVadcop.CLK_0*6'a[13]))+(7'FinalVadcop.CLK_0*7'a[15]))-((round0_clk)*(y_packed)))\"],[1065,0,\"circuits/blake3.pil:559 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*FinalVadcop.CLK_0)*((vd_packed)-a[17])\"],[1067,0,\"circuits/blake3.pil:860 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*'FinalVadcop.CLK_0)*(vd_packed)\"],[1071,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*(vd[0][0]-2'a[16])\"],[1072,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[0][1]\"],[1073,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[0][2]\"],[1074,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[0][3]\"],[1078,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*(vd[0][0]-FinalVadcop.FLAGS)\"],[1079,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[0][1]\"],[1080,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[0][2]\"],[1081,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[0][3]\"],[1083,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[0]-(((28'out_bytes[0][0]+(28'out_bytes[0][1]*256))+(24'out_bytes[0][0]*65536))+(24'out_bytes[0][1]*16777216)))\"],[1085,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[1]-(((27'out_bytes[0][0]+(27'out_bytes[0][1]*256))+(23'out_bytes[0][0]*65536))+(23'out_bytes[0][1]*16777216)))\"],[1087,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[2]-(((26'out_bytes[0][0]+(26'out_bytes[0][1]*256))+(22'out_bytes[0][0]*65536))+(22'out_bytes[0][1]*16777216)))\"],[1089,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[3]-(((25'out_bytes[0][0]+(25'out_bytes[0][1]*256))+(21'out_bytes[0][0]*65536))+(21'out_bytes[0][1]*16777216)))\"],[1091,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[4]-(((17'out_bytes[0][0]+(17'out_bytes[0][1]*256))+(13'out_bytes[0][0]*65536))+(13'out_bytes[0][1]*16777216)))\"],[1093,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[5]-(((20'out_bytes[0][0]+(20'out_bytes[0][1]*256))+(16'out_bytes[0][0]*65536))+(16'out_bytes[0][1]*16777216)))\"],[1095,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[6]-(((19'out_bytes[0][0]+(19'out_bytes[0][1]*256))+(15'out_bytes[0][0]*65536))+(15'out_bytes[0][1]*16777216)))\"],[1097,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[7]-(((18'out_bytes[0][0]+(18'out_bytes[0][1]*256))+(14'out_bytes[0][0]*65536))+(14'out_bytes[0][1]*16777216)))\"],[1109,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[8]-(((10'out_bytes[0][0]+(10'out_bytes[0][1]*256))+(6'out_bytes[0][0]*65536))+(6'out_bytes[0][1]*16777216)))\"],[1121,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[9]-(((9'out_bytes[0][0]+(9'out_bytes[0][1]*256))+(5'out_bytes[0][0]*65536))+(5'out_bytes[0][1]*16777216)))\"],[1133,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[10]-(((12'out_bytes[0][0]+(12'out_bytes[0][1]*256))+(8'out_bytes[0][0]*65536))+(8'out_bytes[0][1]*16777216)))\"],[1145,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[11]-(((11'out_bytes[0][0]+(11'out_bytes[0][1]*256))+(7'out_bytes[0][0]*65536))+(7'out_bytes[0][1]*16777216)))\"],[1157,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[12]-(((3'out_bytes[0][0]+(3'out_bytes[0][1]*256))+(out_bytes[0][0]'*65536))+(out_bytes[0][1]'*16777216)))\"],[1169,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[13]-(((2'out_bytes[0][0]+(2'out_bytes[0][1]*256))+(out_bytes[0][0]'-2*65536))+(out_bytes[0][1]'-2*16777216)))\"],[1181,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[14]-((('out_bytes[0][0]+('out_bytes[0][1]*256))+(out_bytes[0][0]'-3*65536))+(out_bytes[0][1]'-3*16777216)))\"],[1193,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[15]-(((4'out_bytes[0][0]+(4'out_bytes[0][1]*256))+(out_bytes[0][0]*65536))+(out_bytes[0][1]*16777216)))\"],[1204,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*FinalVadcop.CLK_0)*((((out_bytes[0][0]+(out_bytes[0][1]*256))+(out_bytes[0][0]'-4*65536))+(out_bytes[0][1]'-4*16777216))-(va_packed))\"],[1206,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*'FinalVadcop.CLK_0)*((((out_bytes[0][0]+(out_bytes[0][1]*256))+(out_bytes[0][0]'-4*65536))+(out_bytes[0][1]'-4*16777216))-(va_packed))\"],[1208,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*2'FinalVadcop.CLK_0)*((((out_bytes[0][0]+(out_bytes[0][1]*256))+(out_bytes[0][0]'-4*65536))+(out_bytes[0][1]'-4*16777216))-(va_packed))\"],[1210,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*3'FinalVadcop.CLK_0)*((((out_bytes[0][0]+(out_bytes[0][1]*256))+(out_bytes[0][0]'-4*65536))+(out_bytes[0][1]'-4*16777216))-(va_packed))\"],[1217,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[0][0]*(1-36'out_bytes[0][0]))\"],[1221,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[0][1]*(1-36'out_bytes[0][1]))\"],[1225,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(32'out_bytes[0][0]*(1-32'out_bytes[0][0]))\"],[1261,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[1310,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[1350,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[1375,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[1379,0,\"circuits/blake3.pil:276 (BLAKE3_ANY)*(vb_pp_t[1]*(1-vb_pp_t[1]))\"],[1392,0,\"circuits/blake3.pil:295 (BLAKE3_ANY)*(((ctd_clocks)+(rbr_clocks))*((va_packed)-(4'va_pp_packed)))\"],[1464,0,\"circuits/blake3.pil:298 (BLAKE3_ANY)*(((((ctd123_clocks)*((vb_packed)-(3'vb_pp_packed)))+((ctd4_clocks)*((vb_packed)-(7'vb_pp_packed))))+((rbr1_clocks)*((vb_packed)-('vb_pp_packed))))+((rbr234_clocks)*((vb_packed)-(5'vb_pp_packed))))\"],[1526,0,\"circuits/blake3.pil:307 (BLAKE3_ANY)*(((((ctd1_clocks)*((vd_packed)-('vd_pp_packed)))+((ctd234_clocks)*((vd_packed)-(5'vd_pp_packed))))+((rbr123_clocks)*((vd_packed)-(3'vd_pp_packed))))+((rbr4_clocks)*((vd_packed)-(7'vd_pp_packed))))\"],[1528,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((va_packed)-1779033703)\"],[1530,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((vb_packed)-1359893119)\"],[1532,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((va_packed)-3144134277)\"],[1534,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((vb_packed)-2600822924)\"],[1536,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((va_packed)-1013904242)\"],[1538,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((vb_packed)-528734635)\"],[1540,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((va_packed)-2773480762)\"],[1542,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((vb_packed)-1541459225)\"],[1548,0,\"circuits/blake3.pil:483 (GL_ROUND0)*((x_packed)*(((d)*d_inv[1])-1))\"],[1606,0,\"circuits/blake3.pil:501 (((((((((FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(((1-a[8]')*a[0]')+(a[8]'*a[4]')))+((FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(((1-a[8])*a[1])+(a[8]*a[5]))))+((FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*(((1-'a[8])*'a[2])+('a[8]*'a[6]))))+((FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*(((1-2'a[8])*2'a[3])+(2'a[8]*2'a[7]))))+((FinalVadcop.BLAKE3_NODE*4'FinalVadcop.CLK_0)*(((1-3'a[8])*3'a[4])+(3'a[8]*3'a[0]))))+((FinalVadcop.BLAKE3_NODE*5'FinalVadcop.CLK_0)*(((1-4'a[8])*4'a[5])+(4'a[8]*4'a[1]))))+((FinalVadcop.BLAKE3_NODE*6'FinalVadcop.CLK_0)*(((1-5'a[8])*5'a[6])+(5'a[8]*5'a[2]))))+((FinalVadcop.BLAKE3_NODE*7'FinalVadcop.CLK_0)*(((1-6'a[8])*6'a[7])+(6'a[8]*6'a[3]))))-((INPUT_CLK)*((x_packed)+(4294967296*(y_packed))))\"],[1607,0,\"circuits/blake3.pil:628 (FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(a[8]*(1-a[8]))\"],[1608,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(vd_packed)\"],[1609,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(vd_packed)\"],[1611,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*((vd_packed)-64)\"],[1613,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*((vd_packed)-11)\"],[1638,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[0]-(((29'out_bytes[1][0]+(29'out_bytes[1][1]*256))+(25'out_bytes[1][0]*65536))+(25'out_bytes[1][1]*16777216)))-(4294967296*(((28'out_bytes[1][0]+(28'out_bytes[1][1]*256))+(24'out_bytes[1][0]*65536))+(24'out_bytes[1][1]*16777216))))\"],[1662,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[1]-(((27'out_bytes[1][0]+(27'out_bytes[1][1]*256))+(23'out_bytes[1][0]*65536))+(23'out_bytes[1][1]*16777216)))-(4294967296*(((26'out_bytes[1][0]+(26'out_bytes[1][1]*256))+(22'out_bytes[1][0]*65536))+(22'out_bytes[1][1]*16777216))))\"],[1686,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[2]-(((18'out_bytes[1][0]+(18'out_bytes[1][1]*256))+(14'out_bytes[1][0]*65536))+(14'out_bytes[1][1]*16777216)))-(4294967296*(((21'out_bytes[1][0]+(21'out_bytes[1][1]*256))+(17'out_bytes[1][0]*65536))+(17'out_bytes[1][1]*16777216))))\"],[1710,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[3]-(((20'out_bytes[1][0]+(20'out_bytes[1][1]*256))+(16'out_bytes[1][0]*65536))+(16'out_bytes[1][1]*16777216)))-(4294967296*(((19'out_bytes[1][0]+(19'out_bytes[1][1]*256))+(15'out_bytes[1][0]*65536))+(15'out_bytes[1][1]*16777216))))\"],[1734,0,\"circuits/blake3.pil:501 (FinalVadcop.BLAKE3_CHUNK*((((((((FinalVadcop.CLK_0*a[8]')+('FinalVadcop.CLK_0*a[9]))+(2'FinalVadcop.CLK_0*'a[10]))+(3'FinalVadcop.CLK_0*2'a[11]))+(4'FinalVadcop.CLK_0*3'a[12]))+(5'FinalVadcop.CLK_0*4'a[13]))+(6'FinalVadcop.CLK_0*5'a[14]))+(7'FinalVadcop.CLK_0*6'a[15])))-((ROUND0)*((x_packed)+(4294967296*(y_packed))))\"],[1736,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[0]')\"],[1738,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[4]')\"],[1740,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[1])\"],[1742,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[5])\"],[1744,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-'a[2])\"],[1746,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-'a[6])\"],[1748,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-2'a[3])\"],[1750,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-2'a[7])\"],[1771,0,\"circuits/blake3.pil:834 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[0]')+('FinalVadcop.CLK_0*a[2]))+(2'FinalVadcop.CLK_0*'a[4]))+(3'FinalVadcop.CLK_0*2'a[6]))+(4'FinalVadcop.CLK_0*3'a[8]))+(5'FinalVadcop.CLK_0*4'a[10]))+(6'FinalVadcop.CLK_0*5'a[12]))+(7'FinalVadcop.CLK_0*6'a[14]))-((round0_clk)*(x_packed)))\"],[1791,0,\"circuits/blake3.pil:835 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[1]')+('FinalVadcop.CLK_0*a[3]))+(2'FinalVadcop.CLK_0*'a[5]))+(3'FinalVadcop.CLK_0*2'a[7]))+(4'FinalVadcop.CLK_0*3'a[9]))+(5'FinalVadcop.CLK_0*4'a[11]))+(6'FinalVadcop.CLK_0*5'a[13]))+(7'FinalVadcop.CLK_0*6'a[15]))-((round0_clk)*(y_packed)))\"],[1794,0,\"circuits/blake3.pil:559 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*FinalVadcop.CLK_0)*((vd_packed)-a[17]')\"],[1795,0,\"circuits/blake3.pil:860 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*'FinalVadcop.CLK_0)*(vd_packed)\"],[1798,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*(vd[1][0]-'a[16])\"],[1799,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[1][1]\"],[1800,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[1][2]\"],[1801,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[1][3]\"],[1803,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*(vd[1][0]-FinalVadcop.FLAGS)\"],[1804,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[1][1]\"],[1805,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[1][2]\"],[1806,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[1][3]\"],[1808,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[0]-(((29'out_bytes[1][0]+(29'out_bytes[1][1]*256))+(25'out_bytes[1][0]*65536))+(25'out_bytes[1][1]*16777216)))\"],[1810,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[1]-(((28'out_bytes[1][0]+(28'out_bytes[1][1]*256))+(24'out_bytes[1][0]*65536))+(24'out_bytes[1][1]*16777216)))\"],[1812,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[2]-(((27'out_bytes[1][0]+(27'out_bytes[1][1]*256))+(23'out_bytes[1][0]*65536))+(23'out_bytes[1][1]*16777216)))\"],[1814,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[3]-(((26'out_bytes[1][0]+(26'out_bytes[1][1]*256))+(22'out_bytes[1][0]*65536))+(22'out_bytes[1][1]*16777216)))\"],[1816,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[4]-(((18'out_bytes[1][0]+(18'out_bytes[1][1]*256))+(14'out_bytes[1][0]*65536))+(14'out_bytes[1][1]*16777216)))\"],[1818,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[5]-(((21'out_bytes[1][0]+(21'out_bytes[1][1]*256))+(17'out_bytes[1][0]*65536))+(17'out_bytes[1][1]*16777216)))\"],[1820,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[6]-(((20'out_bytes[1][0]+(20'out_bytes[1][1]*256))+(16'out_bytes[1][0]*65536))+(16'out_bytes[1][1]*16777216)))\"],[1822,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[7]-(((19'out_bytes[1][0]+(19'out_bytes[1][1]*256))+(15'out_bytes[1][0]*65536))+(15'out_bytes[1][1]*16777216)))\"],[1834,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[8]-(((11'out_bytes[1][0]+(11'out_bytes[1][1]*256))+(7'out_bytes[1][0]*65536))+(7'out_bytes[1][1]*16777216)))\"],[1846,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[9]-(((10'out_bytes[1][0]+(10'out_bytes[1][1]*256))+(6'out_bytes[1][0]*65536))+(6'out_bytes[1][1]*16777216)))\"],[1858,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[10]-(((13'out_bytes[1][0]+(13'out_bytes[1][1]*256))+(9'out_bytes[1][0]*65536))+(9'out_bytes[1][1]*16777216)))\"],[1870,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[11]-(((12'out_bytes[1][0]+(12'out_bytes[1][1]*256))+(8'out_bytes[1][0]*65536))+(8'out_bytes[1][1]*16777216)))\"],[1882,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[12]-(((4'out_bytes[1][0]+(4'out_bytes[1][1]*256))+(out_bytes[1][0]*65536))+(out_bytes[1][1]*16777216)))\"],[1894,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[13]-(((3'out_bytes[1][0]+(3'out_bytes[1][1]*256))+(out_bytes[1][0]'*65536))+(out_bytes[1][1]'*16777216)))\"],[1906,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[14]-(((2'out_bytes[1][0]+(2'out_bytes[1][1]*256))+(out_bytes[1][0]'-2*65536))+(out_bytes[1][1]'-2*16777216)))\"],[1918,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[15]-(((5'out_bytes[1][0]+(5'out_bytes[1][1]*256))+('out_bytes[1][0]*65536))+('out_bytes[1][1]*16777216)))\"],[1928,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*FinalVadcop.CLK_0)*((((out_bytes[1][0]+(out_bytes[1][1]*256))+(out_bytes[1][0]'-4*65536))+(out_bytes[1][1]'-4*16777216))-(va_packed))\"],[1929,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*'FinalVadcop.CLK_0)*((((out_bytes[1][0]+(out_bytes[1][1]*256))+(out_bytes[1][0]'-4*65536))+(out_bytes[1][1]'-4*16777216))-(va_packed))\"],[1930,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*2'FinalVadcop.CLK_0)*((((out_bytes[1][0]+(out_bytes[1][1]*256))+(out_bytes[1][0]'-4*65536))+(out_bytes[1][1]'-4*16777216))-(va_packed))\"],[1931,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*3'FinalVadcop.CLK_0)*((((out_bytes[1][0]+(out_bytes[1][1]*256))+(out_bytes[1][0]'-4*65536))+(out_bytes[1][1]'-4*16777216))-(va_packed))\"],[1935,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[1][0]*(1-36'out_bytes[1][0]))\"],[1939,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[1][1]*(1-36'out_bytes[1][1]))\"],[1943,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(32'out_bytes[1][0]*(1-32'out_bytes[1][0]))\"],[1979,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[2028,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[2068,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[2093,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[2097,0,\"circuits/blake3.pil:276 (BLAKE3_ANY)*(vb_pp_t[2]*(1-vb_pp_t[2]))\"],[2110,0,\"circuits/blake3.pil:295 (BLAKE3_ANY)*(((ctd_clocks)+(rbr_clocks))*((va_packed)-(4'va_pp_packed)))\"],[2182,0,\"circuits/blake3.pil:298 (BLAKE3_ANY)*(((((ctd123_clocks)*((vb_packed)-(3'vb_pp_packed)))+((ctd4_clocks)*((vb_packed)-(7'vb_pp_packed))))+((rbr1_clocks)*((vb_packed)-('vb_pp_packed))))+((rbr234_clocks)*((vb_packed)-(5'vb_pp_packed))))\"],[2244,0,\"circuits/blake3.pil:307 (BLAKE3_ANY)*(((((ctd1_clocks)*((vd_packed)-('vd_pp_packed)))+((ctd234_clocks)*((vd_packed)-(5'vd_pp_packed))))+((rbr123_clocks)*((vd_packed)-(3'vd_pp_packed))))+((rbr4_clocks)*((vd_packed)-(7'vd_pp_packed))))\"],[2246,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((va_packed)-1779033703)\"],[2248,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((vb_packed)-1359893119)\"],[2250,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((va_packed)-3144134277)\"],[2252,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((vb_packed)-2600822924)\"],[2254,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((va_packed)-1013904242)\"],[2256,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((vb_packed)-528734635)\"],[2258,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((va_packed)-2773480762)\"],[2260,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((vb_packed)-1541459225)\"],[2266,0,\"circuits/blake3.pil:483 (GL_ROUND0)*((x_packed)*(((d)*d_inv[2])-1))\"],[2322,0,\"circuits/blake3.pil:501 (((((((((FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(((1-a[8]'-2)*a[0]'-2)+(a[8]'-2*a[4]'-2)))+((FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(((1-a[8]')*a[1]')+(a[8]'*a[5]'))))+((FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*(((1-a[8])*a[2])+(a[8]*a[6]))))+((FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*(((1-'a[8])*'a[3])+('a[8]*'a[7]))))+((FinalVadcop.BLAKE3_NODE*4'FinalVadcop.CLK_0)*(((1-2'a[8])*2'a[4])+(2'a[8]*2'a[0]))))+((FinalVadcop.BLAKE3_NODE*5'FinalVadcop.CLK_0)*(((1-3'a[8])*3'a[5])+(3'a[8]*3'a[1]))))+((FinalVadcop.BLAKE3_NODE*6'FinalVadcop.CLK_0)*(((1-4'a[8])*4'a[6])+(4'a[8]*4'a[2]))))+((FinalVadcop.BLAKE3_NODE*7'FinalVadcop.CLK_0)*(((1-5'a[8])*5'a[7])+(5'a[8]*5'a[3]))))-((INPUT_CLK)*((x_packed)+(4294967296*(y_packed))))\"],[2323,0,\"circuits/blake3.pil:628 (FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*(a[8]*(1-a[8]))\"],[2324,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(vd_packed)\"],[2325,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(vd_packed)\"],[2327,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*((vd_packed)-64)\"],[2329,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*((vd_packed)-11)\"],[2354,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[0]-(((30'out_bytes[2][0]+(30'out_bytes[2][1]*256))+(26'out_bytes[2][0]*65536))+(26'out_bytes[2][1]*16777216)))-(4294967296*(((29'out_bytes[2][0]+(29'out_bytes[2][1]*256))+(25'out_bytes[2][0]*65536))+(25'out_bytes[2][1]*16777216))))\"],[2378,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[1]-(((28'out_bytes[2][0]+(28'out_bytes[2][1]*256))+(24'out_bytes[2][0]*65536))+(24'out_bytes[2][1]*16777216)))-(4294967296*(((27'out_bytes[2][0]+(27'out_bytes[2][1]*256))+(23'out_bytes[2][0]*65536))+(23'out_bytes[2][1]*16777216))))\"],[2402,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[2]-(((19'out_bytes[2][0]+(19'out_bytes[2][1]*256))+(15'out_bytes[2][0]*65536))+(15'out_bytes[2][1]*16777216)))-(4294967296*(((22'out_bytes[2][0]+(22'out_bytes[2][1]*256))+(18'out_bytes[2][0]*65536))+(18'out_bytes[2][1]*16777216))))\"],[2426,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[3]-(((21'out_bytes[2][0]+(21'out_bytes[2][1]*256))+(17'out_bytes[2][0]*65536))+(17'out_bytes[2][1]*16777216)))-(4294967296*(((20'out_bytes[2][0]+(20'out_bytes[2][1]*256))+(16'out_bytes[2][0]*65536))+(16'out_bytes[2][1]*16777216))))\"],[2450,0,\"circuits/blake3.pil:501 (FinalVadcop.BLAKE3_CHUNK*((((((((FinalVadcop.CLK_0*a[8]'-2)+('FinalVadcop.CLK_0*a[9]'))+(2'FinalVadcop.CLK_0*a[10]))+(3'FinalVadcop.CLK_0*'a[11]))+(4'FinalVadcop.CLK_0*2'a[12]))+(5'FinalVadcop.CLK_0*3'a[13]))+(6'FinalVadcop.CLK_0*4'a[14]))+(7'FinalVadcop.CLK_0*5'a[15])))-((ROUND0)*((x_packed)+(4294967296*(y_packed))))\"],[2452,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[0]'-2)\"],[2454,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[4]'-2)\"],[2456,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[1]')\"],[2458,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[5]')\"],[2460,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[2])\"],[2462,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[6])\"],[2464,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-'a[3])\"],[2466,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-'a[7])\"],[2486,0,\"circuits/blake3.pil:834 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[0]'-2)+('FinalVadcop.CLK_0*a[2]'))+(2'FinalVadcop.CLK_0*a[4]))+(3'FinalVadcop.CLK_0*'a[6]))+(4'FinalVadcop.CLK_0*2'a[8]))+(5'FinalVadcop.CLK_0*3'a[10]))+(6'FinalVadcop.CLK_0*4'a[12]))+(7'FinalVadcop.CLK_0*5'a[14]))-((round0_clk)*(x_packed)))\"],[2506,0,\"circuits/blake3.pil:835 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[1]'-2)+('FinalVadcop.CLK_0*a[3]'))+(2'FinalVadcop.CLK_0*a[5]))+(3'FinalVadcop.CLK_0*'a[7]))+(4'FinalVadcop.CLK_0*2'a[9]))+(5'FinalVadcop.CLK_0*3'a[11]))+(6'FinalVadcop.CLK_0*4'a[13]))+(7'FinalVadcop.CLK_0*5'a[15]))-((round0_clk)*(y_packed)))\"],[2509,0,\"circuits/blake3.pil:559 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*FinalVadcop.CLK_0)*((vd_packed)-a[17]'-2)\"],[2510,0,\"circuits/blake3.pil:860 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*'FinalVadcop.CLK_0)*(vd_packed)\"],[2512,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*(vd[2][0]-a[16])\"],[2513,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[2][1]\"],[2514,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[2][2]\"],[2515,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[2][3]\"],[2517,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*(vd[2][0]-FinalVadcop.FLAGS)\"],[2518,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[2][1]\"],[2519,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[2][2]\"],[2520,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[2][3]\"],[2522,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[0]-(((30'out_bytes[2][0]+(30'out_bytes[2][1]*256))+(26'out_bytes[2][0]*65536))+(26'out_bytes[2][1]*16777216)))\"],[2524,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[1]-(((29'out_bytes[2][0]+(29'out_bytes[2][1]*256))+(25'out_bytes[2][0]*65536))+(25'out_bytes[2][1]*16777216)))\"],[2526,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[2]-(((28'out_bytes[2][0]+(28'out_bytes[2][1]*256))+(24'out_bytes[2][0]*65536))+(24'out_bytes[2][1]*16777216)))\"],[2528,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[3]-(((27'out_bytes[2][0]+(27'out_bytes[2][1]*256))+(23'out_bytes[2][0]*65536))+(23'out_bytes[2][1]*16777216)))\"],[2530,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[4]-(((19'out_bytes[2][0]+(19'out_bytes[2][1]*256))+(15'out_bytes[2][0]*65536))+(15'out_bytes[2][1]*16777216)))\"],[2532,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[5]-(((22'out_bytes[2][0]+(22'out_bytes[2][1]*256))+(18'out_bytes[2][0]*65536))+(18'out_bytes[2][1]*16777216)))\"],[2534,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[6]-(((21'out_bytes[2][0]+(21'out_bytes[2][1]*256))+(17'out_bytes[2][0]*65536))+(17'out_bytes[2][1]*16777216)))\"],[2536,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[7]-(((20'out_bytes[2][0]+(20'out_bytes[2][1]*256))+(16'out_bytes[2][0]*65536))+(16'out_bytes[2][1]*16777216)))\"],[2548,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[8]-(((12'out_bytes[2][0]+(12'out_bytes[2][1]*256))+(8'out_bytes[2][0]*65536))+(8'out_bytes[2][1]*16777216)))\"],[2560,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[9]-(((11'out_bytes[2][0]+(11'out_bytes[2][1]*256))+(7'out_bytes[2][0]*65536))+(7'out_bytes[2][1]*16777216)))\"],[2572,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[10]-(((14'out_bytes[2][0]+(14'out_bytes[2][1]*256))+(10'out_bytes[2][0]*65536))+(10'out_bytes[2][1]*16777216)))\"],[2584,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[11]-(((13'out_bytes[2][0]+(13'out_bytes[2][1]*256))+(9'out_bytes[2][0]*65536))+(9'out_bytes[2][1]*16777216)))\"],[2596,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[12]-(((5'out_bytes[2][0]+(5'out_bytes[2][1]*256))+('out_bytes[2][0]*65536))+('out_bytes[2][1]*16777216)))\"],[2608,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[13]-(((4'out_bytes[2][0]+(4'out_bytes[2][1]*256))+(out_bytes[2][0]*65536))+(out_bytes[2][1]*16777216)))\"],[2620,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[14]-(((3'out_bytes[2][0]+(3'out_bytes[2][1]*256))+(out_bytes[2][0]'*65536))+(out_bytes[2][1]'*16777216)))\"],[2632,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[15]-(((6'out_bytes[2][0]+(6'out_bytes[2][1]*256))+(2'out_bytes[2][0]*65536))+(2'out_bytes[2][1]*16777216)))\"],[2642,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*FinalVadcop.CLK_0)*((((out_bytes[2][0]+(out_bytes[2][1]*256))+(out_bytes[2][0]'-4*65536))+(out_bytes[2][1]'-4*16777216))-(va_packed))\"],[2643,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*'FinalVadcop.CLK_0)*((((out_bytes[2][0]+(out_bytes[2][1]*256))+(out_bytes[2][0]'-4*65536))+(out_bytes[2][1]'-4*16777216))-(va_packed))\"],[2644,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*2'FinalVadcop.CLK_0)*((((out_bytes[2][0]+(out_bytes[2][1]*256))+(out_bytes[2][0]'-4*65536))+(out_bytes[2][1]'-4*16777216))-(va_packed))\"],[2645,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*3'FinalVadcop.CLK_0)*((((out_bytes[2][0]+(out_bytes[2][1]*256))+(out_bytes[2][0]'-4*65536))+(out_bytes[2][1]'-4*16777216))-(va_packed))\"],[2649,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[2][0]*(1-36'out_bytes[2][0]))\"],[2653,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[2][1]*(1-36'out_bytes[2][1]))\"],[2657,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(32'out_bytes[2][0]*(1-32'out_bytes[2][0]))\"],[2693,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[2742,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[2782,0,\"circuits/blake3.pil:46 (BLAKE3_ANY)*(((sum)*((sum)+4294967296))*((sum)+8589934592))\"],[2807,0,\"circuits/blake3.pil:38 (BLAKE3_ANY)*((sum)*((sum)+4294967296))\"],[2811,0,\"circuits/blake3.pil:276 (BLAKE3_ANY)*(vb_pp_t[3]*(1-vb_pp_t[3]))\"],[2824,0,\"circuits/blake3.pil:295 (BLAKE3_ANY)*(((ctd_clocks)+(rbr_clocks))*((va_packed)-(4'va_pp_packed)))\"],[2896,0,\"circuits/blake3.pil:298 (BLAKE3_ANY)*(((((ctd123_clocks)*((vb_packed)-(3'vb_pp_packed)))+((ctd4_clocks)*((vb_packed)-(7'vb_pp_packed))))+((rbr1_clocks)*((vb_packed)-('vb_pp_packed))))+((rbr234_clocks)*((vb_packed)-(5'vb_pp_packed))))\"],[2958,0,\"circuits/blake3.pil:307 (BLAKE3_ANY)*(((((ctd1_clocks)*((vd_packed)-('vd_pp_packed)))+((ctd234_clocks)*((vd_packed)-(5'vd_pp_packed))))+((rbr123_clocks)*((vd_packed)-(3'vd_pp_packed))))+((rbr4_clocks)*((vd_packed)-(7'vd_pp_packed))))\"],[2960,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((va_packed)-1779033703)\"],[2962,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[0])+(FinalVadcop.BLAKE3_PARENT*FinalVadcop.CLK_0))*((vb_packed)-1359893119)\"],[2964,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((va_packed)-3144134277)\"],[2966,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[1])+(FinalVadcop.BLAKE3_PARENT*'FinalVadcop.CLK_0))*((vb_packed)-2600822924)\"],[2968,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((va_packed)-1013904242)\"],[2970,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[2])+(FinalVadcop.BLAKE3_PARENT*2'FinalVadcop.CLK_0))*((vb_packed)-528734635)\"],[2972,0,\"circuits/blake3.pil:532 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((va_packed)-2773480762)\"],[2974,0,\"circuits/blake3.pil:533 ((NODE_IN_CLK[3])+(FinalVadcop.BLAKE3_PARENT*3'FinalVadcop.CLK_0))*((vb_packed)-1541459225)\"],[2980,0,\"circuits/blake3.pil:483 (GL_ROUND0)*((x_packed)*(((d)*d_inv[3])-1))\"],[3034,0,\"circuits/blake3.pil:501 (((((((((FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(((1-a[8]'-3)*a[0]'-3)+(a[8]'-3*a[4]'-3)))+((FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(((1-a[8]'-2)*a[1]'-2)+(a[8]'-2*a[5]'-2))))+((FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*(((1-a[8]')*a[2]')+(a[8]'*a[6]'))))+((FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*(((1-a[8])*a[3])+(a[8]*a[7]))))+((FinalVadcop.BLAKE3_NODE*4'FinalVadcop.CLK_0)*(((1-'a[8])*'a[4])+('a[8]*'a[0]))))+((FinalVadcop.BLAKE3_NODE*5'FinalVadcop.CLK_0)*(((1-2'a[8])*2'a[5])+(2'a[8]*2'a[1]))))+((FinalVadcop.BLAKE3_NODE*6'FinalVadcop.CLK_0)*(((1-3'a[8])*3'a[6])+(3'a[8]*3'a[2]))))+((FinalVadcop.BLAKE3_NODE*7'FinalVadcop.CLK_0)*(((1-4'a[8])*4'a[7])+(4'a[8]*4'a[3]))))-((INPUT_CLK)*((x_packed)+(4294967296*(y_packed))))\"],[3035,0,\"circuits/blake3.pil:628 (FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*(a[8]*(1-a[8]))\"],[3036,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*FinalVadcop.CLK_0)*(vd_packed)\"],[3037,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*'FinalVadcop.CLK_0)*(vd_packed)\"],[3039,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*2'FinalVadcop.CLK_0)*((vd_packed)-64)\"],[3041,0,\"circuits/blake3.pil:522 (FinalVadcop.BLAKE3_NODE*3'FinalVadcop.CLK_0)*((vd_packed)-11)\"],[3066,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[0]-(((31'out_bytes[3][0]+(31'out_bytes[3][1]*256))+(27'out_bytes[3][0]*65536))+(27'out_bytes[3][1]*16777216)))-(4294967296*(((30'out_bytes[3][0]+(30'out_bytes[3][1]*256))+(26'out_bytes[3][0]*65536))+(26'out_bytes[3][1]*16777216))))\"],[3090,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[1]-(((29'out_bytes[3][0]+(29'out_bytes[3][1]*256))+(25'out_bytes[3][0]*65536))+(25'out_bytes[3][1]*16777216)))-(4294967296*(((28'out_bytes[3][0]+(28'out_bytes[3][1]*256))+(24'out_bytes[3][0]*65536))+(24'out_bytes[3][1]*16777216))))\"],[3114,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[2]-(((20'out_bytes[3][0]+(20'out_bytes[3][1]*256))+(16'out_bytes[3][0]*65536))+(16'out_bytes[3][1]*16777216)))-(4294967296*(((23'out_bytes[3][0]+(23'out_bytes[3][1]*256))+(19'out_bytes[3][0]*65536))+(19'out_bytes[3][1]*16777216))))\"],[3138,0,\"circuits/blake3.pil:666 (OUT_ROW)*((a[3]-(((22'out_bytes[3][0]+(22'out_bytes[3][1]*256))+(18'out_bytes[3][0]*65536))+(18'out_bytes[3][1]*16777216)))-(4294967296*(((21'out_bytes[3][0]+(21'out_bytes[3][1]*256))+(17'out_bytes[3][0]*65536))+(17'out_bytes[3][1]*16777216))))\"],[3162,0,\"circuits/blake3.pil:501 (FinalVadcop.BLAKE3_CHUNK*((((((((FinalVadcop.CLK_0*a[8]'-3)+('FinalVadcop.CLK_0*a[9]'-2))+(2'FinalVadcop.CLK_0*a[10]'))+(3'FinalVadcop.CLK_0*a[11]))+(4'FinalVadcop.CLK_0*'a[12]))+(5'FinalVadcop.CLK_0*2'a[13]))+(6'FinalVadcop.CLK_0*3'a[14]))+(7'FinalVadcop.CLK_0*4'a[15])))-((ROUND0)*((x_packed)+(4294967296*(y_packed))))\"],[3164,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[0]'-3)\"],[3166,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[4]'-3)\"],[3168,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[1]'-2)\"],[3170,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[5]'-2)\"],[3172,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[2]')\"],[3174,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[6]')\"],[3176,0,\"circuits/blake3.pil:807 (clk)*((va_packed)-a[3])\"],[3178,0,\"circuits/blake3.pil:808 (clk)*((vb_packed)-a[7])\"],[3197,0,\"circuits/blake3.pil:834 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[0]'-3)+('FinalVadcop.CLK_0*a[2]'-2))+(2'FinalVadcop.CLK_0*a[4]'))+(3'FinalVadcop.CLK_0*a[6]))+(4'FinalVadcop.CLK_0*'a[8]))+(5'FinalVadcop.CLK_0*2'a[10]))+(6'FinalVadcop.CLK_0*3'a[12]))+(7'FinalVadcop.CLK_0*4'a[14]))-((round0_clk)*(x_packed)))\"],[3216,0,\"circuits/blake3.pil:835 FinalVadcop.BLAKE3_PARENT*(((((((((FinalVadcop.CLK_0*a[1]'-3)+('FinalVadcop.CLK_0*a[3]'-2))+(2'FinalVadcop.CLK_0*a[5]'))+(3'FinalVadcop.CLK_0*a[7]))+(4'FinalVadcop.CLK_0*'a[9]))+(5'FinalVadcop.CLK_0*2'a[11]))+(6'FinalVadcop.CLK_0*3'a[13]))+(7'FinalVadcop.CLK_0*4'a[15]))-((round0_clk)*(y_packed)))\"],[3219,0,\"circuits/blake3.pil:559 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*FinalVadcop.CLK_0)*((vd_packed)-a[17]'-3)\"],[3220,0,\"circuits/blake3.pil:860 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*'FinalVadcop.CLK_0)*(vd_packed)\"],[3223,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*(vd[3][0]-a[16]')\"],[3224,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[3][1]\"],[3225,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[3][2]\"],[3226,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*2'FinalVadcop.CLK_0)*vd[3][3]\"],[3228,0,\"circuits/blake3.pil:548 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*(vd[3][0]-FinalVadcop.FLAGS)\"],[3229,0,\"circuits/blake3.pil:549 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[3][1]\"],[3230,0,\"circuits/blake3.pil:550 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[3][2]\"],[3231,0,\"circuits/blake3.pil:551 ((FinalVadcop.BLAKE3_CHUNK+FinalVadcop.BLAKE3_PARENT)*3'FinalVadcop.CLK_0)*vd[3][3]\"],[3233,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[0]-(((31'out_bytes[3][0]+(31'out_bytes[3][1]*256))+(27'out_bytes[3][0]*65536))+(27'out_bytes[3][1]*16777216)))\"],[3235,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[1]-(((30'out_bytes[3][0]+(30'out_bytes[3][1]*256))+(26'out_bytes[3][0]*65536))+(26'out_bytes[3][1]*16777216)))\"],[3237,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[2]-(((29'out_bytes[3][0]+(29'out_bytes[3][1]*256))+(25'out_bytes[3][0]*65536))+(25'out_bytes[3][1]*16777216)))\"],[3239,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[3]-(((28'out_bytes[3][0]+(28'out_bytes[3][1]*256))+(24'out_bytes[3][0]*65536))+(24'out_bytes[3][1]*16777216)))\"],[3241,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[4]-(((20'out_bytes[3][0]+(20'out_bytes[3][1]*256))+(16'out_bytes[3][0]*65536))+(16'out_bytes[3][1]*16777216)))\"],[3243,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[5]-(((23'out_bytes[3][0]+(23'out_bytes[3][1]*256))+(19'out_bytes[3][0]*65536))+(19'out_bytes[3][1]*16777216)))\"],[3245,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[6]-(((22'out_bytes[3][0]+(22'out_bytes[3][1]*256))+(18'out_bytes[3][0]*65536))+(18'out_bytes[3][1]*16777216)))\"],[3247,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[7]-(((21'out_bytes[3][0]+(21'out_bytes[3][1]*256))+(17'out_bytes[3][0]*65536))+(17'out_bytes[3][1]*16777216)))\"],[3259,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[8]-(((13'out_bytes[3][0]+(13'out_bytes[3][1]*256))+(9'out_bytes[3][0]*65536))+(9'out_bytes[3][1]*16777216)))\"],[3271,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[9]-(((12'out_bytes[3][0]+(12'out_bytes[3][1]*256))+(8'out_bytes[3][0]*65536))+(8'out_bytes[3][1]*16777216)))\"],[3283,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[10]-(((15'out_bytes[3][0]+(15'out_bytes[3][1]*256))+(11'out_bytes[3][0]*65536))+(11'out_bytes[3][1]*16777216)))\"],[3295,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[11]-(((14'out_bytes[3][0]+(14'out_bytes[3][1]*256))+(10'out_bytes[3][0]*65536))+(10'out_bytes[3][1]*16777216)))\"],[3307,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[12]-(((6'out_bytes[3][0]+(6'out_bytes[3][1]*256))+(2'out_bytes[3][0]*65536))+(2'out_bytes[3][1]*16777216)))\"],[3319,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[13]-(((5'out_bytes[3][0]+(5'out_bytes[3][1]*256))+('out_bytes[3][0]*65536))+('out_bytes[3][1]*16777216)))\"],[3331,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[14]-(((4'out_bytes[3][0]+(4'out_bytes[3][1]*256))+(out_bytes[3][0]*65536))+(out_bytes[3][1]*16777216)))\"],[3343,0,\"circuits/blake3.pil:880 (OUT_ROW)*(a[15]-(((7'out_bytes[3][0]+(7'out_bytes[3][1]*256))+(3'out_bytes[3][0]*65536))+(3'out_bytes[3][1]*16777216)))\"],[3353,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*FinalVadcop.CLK_0)*((((out_bytes[3][0]+(out_bytes[3][1]*256))+(out_bytes[3][0]'-4*65536))+(out_bytes[3][1]'-4*16777216))-(va_packed))\"],[3354,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*'FinalVadcop.CLK_0)*((((out_bytes[3][0]+(out_bytes[3][1]*256))+(out_bytes[3][0]'-4*65536))+(out_bytes[3][1]'-4*16777216))-(va_packed))\"],[3355,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*2'FinalVadcop.CLK_0)*((((out_bytes[3][0]+(out_bytes[3][1]*256))+(out_bytes[3][0]'-4*65536))+(out_bytes[3][1]'-4*16777216))-(va_packed))\"],[3356,0,\"circuits/blake3.pil:372 ((BLAKE3_ANY)*3'FinalVadcop.CLK_0)*((((out_bytes[3][0]+(out_bytes[3][1]*256))+(out_bytes[3][0]'-4*65536))+(out_bytes[3][1]'-4*16777216))-(va_packed))\"],[3360,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[3][0]*(1-36'out_bytes[3][0]))\"],[3364,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(36'out_bytes[3][1]*(1-36'out_bytes[3][1]))\"],[3368,0,\"circuits/blake3.pil:710 (((52'FinalVadcop.CLK_0+53'FinalVadcop.CLK_0)+54'FinalVadcop.CLK_0)+55'FinalVadcop.CLK_0)*(32'out_bytes[3][0]*(1-32'out_bytes[3][0]))\"],[3376,0,\"circuits/cmul.pil:7 FinalVadcop.CMUL*(a[6]-(((a[0]*a[3])+(a[1]*a[5]))+(a[2]*a[4])))\"],[3385,0,\"circuits/cmul.pil:8 FinalVadcop.CMUL*(a[7]-(((((a[0]*a[4])+(a[1]*a[3]))+(a[1]*a[5]))+(a[2]*a[4]))+(a[2]*a[5])))\"],[3393,0,\"circuits/cmul.pil:9 FinalVadcop.CMUL*(a[8]-((((a[0]*a[5])+(a[2]*a[5]))+(a[2]*a[3]))+(a[1]*a[4])))\"],[3400,0,\"circuits/cmul.pil:7 FinalVadcop.CMUL*(a[15]-(((a[9]*a[12])+(a[10]*a[14]))+(a[11]*a[13])))\"],[3409,0,\"circuits/cmul.pil:8 FinalVadcop.CMUL*(a[16]-(((((a[9]*a[13])+(a[10]*a[12]))+(a[10]*a[14]))+(a[11]*a[13]))+(a[11]*a[14])))\"],[3417,0,\"circuits/cmul.pil:9 FinalVadcop.CMUL*(a[17]-((((a[9]*a[14])+(a[11]*a[14]))+(a[11]*a[12]))+(a[10]*a[13])))\"],[3432,0,\"circuits/fft.pil:2 FinalVadcop.FFT4*(a[0]'-((((((FinalVadcop.C[0]*a[0])+(FinalVadcop.C[1]*a[3]))+(FinalVadcop.C[2]*a[6]))+(FinalVadcop.C[3]*a[9]))+(FinalVadcop.C[1]'*a[0]))+(FinalVadcop.C[2]'*a[3])))\"],[3444,0,\"circuits/fft.pil:3 FinalVadcop.FFT4*(a[1]'-((((((FinalVadcop.C[0]*a[1])+(FinalVadcop.C[1]*a[4]))+(FinalVadcop.C[2]*a[7]))+(FinalVadcop.C[3]*a[10]))+(FinalVadcop.C[1]'*a[1]))+(FinalVadcop.C[2]'*a[4])))\"],[3456,0,\"circuits/fft.pil:4 FinalVadcop.FFT4*(a[2]'-((((((FinalVadcop.C[0]*a[2])+(FinalVadcop.C[1]*a[5]))+(FinalVadcop.C[2]*a[8]))+(FinalVadcop.C[3]*a[11]))+(FinalVadcop.C[1]'*a[2]))+(FinalVadcop.C[2]'*a[5])))\"],[3466,0,\"circuits/fft.pil:5 FinalVadcop.FFT4*(a[3]'-((((((FinalVadcop.C[0]*a[0])-(FinalVadcop.C[1]*a[3]))+(FinalVadcop.C[4]*a[6]))-(FinalVadcop.C[0]'*a[9]))+(FinalVadcop.C[1]'*a[0]))-(FinalVadcop.C[2]'*a[3])))\"],[3475,0,\"circuits/fft.pil:6 FinalVadcop.FFT4*(a[4]'-((((((FinalVadcop.C[0]*a[1])-(FinalVadcop.C[1]*a[4]))+(FinalVadcop.C[4]*a[7]))-(FinalVadcop.C[0]'*a[10]))+(FinalVadcop.C[1]'*a[1]))-(FinalVadcop.C[2]'*a[4])))\"],[3484,0,\"circuits/fft.pil:7 FinalVadcop.FFT4*(a[5]'-((((((FinalVadcop.C[0]*a[2])-(FinalVadcop.C[1]*a[5]))+(FinalVadcop.C[4]*a[8]))-(FinalVadcop.C[0]'*a[11]))+(FinalVadcop.C[1]'*a[2]))-(FinalVadcop.C[2]'*a[5])))\"],[3493,0,\"circuits/fft.pil:8 FinalVadcop.FFT4*(a[6]'-((((((FinalVadcop.C[0]*a[0])+(FinalVadcop.C[1]*a[3]))-(FinalVadcop.C[2]*a[6]))-(FinalVadcop.C[3]*a[9]))+(FinalVadcop.C[1]'*a[6]))+(FinalVadcop.C[3]'*a[9])))\"],[3502,0,\"circuits/fft.pil:9 FinalVadcop.FFT4*(a[7]'-((((((FinalVadcop.C[0]*a[1])+(FinalVadcop.C[1]*a[4]))-(FinalVadcop.C[2]*a[7]))-(FinalVadcop.C[3]*a[10]))+(FinalVadcop.C[1]'*a[7]))+(FinalVadcop.C[3]'*a[10])))\"],[3510,0,\"circuits/fft.pil:10 FinalVadcop.FFT4*(a[8]'-((((((FinalVadcop.C[0]*a[2])+(FinalVadcop.C[1]*a[5]))-(FinalVadcop.C[2]*a[8]))-(FinalVadcop.C[3]*a[11]))+(FinalVadcop.C[1]'*a[8]))+(FinalVadcop.C[3]'*a[11])))\"],[3516,0,\"circuits/fft.pil:11 FinalVadcop.FFT4*(a[9]'-((((((FinalVadcop.C[0]*a[0])-(FinalVadcop.C[1]*a[3]))-(FinalVadcop.C[4]*a[6]))+(FinalVadcop.C[0]'*a[9]))+(FinalVadcop.C[1]'*a[6]))-(FinalVadcop.C[3]'*a[9])))\"],[3522,0,\"circuits/fft.pil:12 FinalVadcop.FFT4*(a[10]'-((((((FinalVadcop.C[0]*a[1])-(FinalVadcop.C[1]*a[4]))-(FinalVadcop.C[4]*a[7]))+(FinalVadcop.C[0]'*a[10]))+(FinalVadcop.C[1]'*a[7]))-(FinalVadcop.C[3]'*a[10])))\"],[3529,0,\"circuits/fft.pil:13 FinalVadcop.FFT4*(a[11]'-((((((FinalVadcop.C[0]*a[2])-(FinalVadcop.C[1]*a[5]))-(FinalVadcop.C[4]*a[8]))+(FinalVadcop.C[0]'*a[11]))+(FinalVadcop.C[1]'*a[8]))-(FinalVadcop.C[3]'*a[11])))\"],[3536,0,\"circuits/evpol.pil:58 FinalVadcop.EVPOL4*(a[3]'-((a[15]*a[15])+((a[16]*a[17])+(a[17]*a[16]))))\"],[3550,0,\"circuits/evpol.pil:60 FinalVadcop.EVPOL4*(((a[6]'-((a[12]*a[3]')+((a[13]*a[5]')+(a[14]*a[4]'))))-((a[9]*a[15])+((a[10]*a[17])+(a[11]*a[16]))))-a[6])\"],[3563,0,\"circuits/evpol.pil:62 FinalVadcop.EVPOL4*(((a[0]'-((a[6]'*a[3]')+((a[7]'*a[5]')+(a[8]'*a[4]'))))-((a[3]*a[15])+((a[4]*a[17])+(a[5]*a[16]))))-a[0])\"],[3569,0,\"circuits/evpol.pil:58 FinalVadcop.EVPOL4*(a[4]'-((((a[15]*a[16])+(a[16]*a[15]))+((a[16]*a[17])+(a[17]*a[16])))+(a[17]*a[17])))\"],[3585,0,\"circuits/evpol.pil:60 FinalVadcop.EVPOL4*(((a[7]'-((((a[12]*a[4]')+(a[13]*a[3]'))+((a[13]*a[5]')+(a[14]*a[4]')))+(a[14]*a[5]')))-((((a[9]*a[16])+(a[10]*a[15]))+((a[10]*a[17])+(a[11]*a[16])))+(a[11]*a[17])))-a[7])\"],[3600,0,\"circuits/evpol.pil:62 FinalVadcop.EVPOL4*(((a[1]'-((((a[6]'*a[4]')+(a[7]'*a[3]'))+((a[7]'*a[5]')+(a[8]'*a[4]')))+(a[8]'*a[5]')))-((((a[3]*a[16])+(a[4]*a[15]))+((a[4]*a[17])+(a[5]*a[16])))+(a[5]*a[17])))-a[1])\"],[3607,0,\"circuits/evpol.pil:58 FinalVadcop.EVPOL4*(a[5]'-((((a[15]*a[17])+(a[16]*a[16]))+(a[17]*a[15]))+(a[17]*a[17])))\"],[3623,0,\"circuits/evpol.pil:60 FinalVadcop.EVPOL4*(((a[8]'-((((a[12]*a[5]')+(a[13]*a[4]'))+(a[14]*a[3]'))+(a[14]*a[5]')))-((((a[9]*a[17])+(a[10]*a[16]))+(a[11]*a[15]))+(a[11]*a[17])))-a[8])\"],[3639,0,\"circuits/evpol.pil:62 FinalVadcop.EVPOL4*(((a[2]'-((((a[6]'*a[5]')+(a[7]'*a[4]'))+(a[8]'*a[3]'))+(a[8]'*a[5]')))-((((a[3]*a[17])+(a[4]*a[16]))+(a[5]*a[15]))+(a[5]*a[17])))-a[2])\"],[3646,0,\"circuits/treeselector.pil:15 (FinalVadcop.TREESELECTOR4*(m[0]))*(a[0]-a[14])\"],[3648,0,\"circuits/treeselector.pil:16 (FinalVadcop.TREESELECTOR4*(m[0]))*(a[1]-a[15])\"],[3650,0,\"circuits/treeselector.pil:17 (FinalVadcop.TREESELECTOR4*(m[0]))*(a[2]-a[16])\"],[3654,0,\"circuits/treeselector.pil:15 (FinalVadcop.TREESELECTOR4*(m[1]))*(a[3]-a[14])\"],[3656,0,\"circuits/treeselector.pil:16 (FinalVadcop.TREESELECTOR4*(m[1]))*(a[4]-a[15])\"],[3658,0,\"circuits/treeselector.pil:17 (FinalVadcop.TREESELECTOR4*(m[1]))*(a[5]-a[16])\"],[3662,0,\"circuits/treeselector.pil:15 (FinalVadcop.TREESELECTOR4*(m[2]))*(a[6]-a[14])\"],[3664,0,\"circuits/treeselector.pil:16 (FinalVadcop.TREESELECTOR4*(m[2]))*(a[7]-a[15])\"],[3666,0,\"circuits/treeselector.pil:17 (FinalVadcop.TREESELECTOR4*(m[2]))*(a[8]-a[16])\"],[3669,0,\"circuits/treeselector.pil:15 (FinalVadcop.TREESELECTOR4*(m[3]))*(a[9]-a[14])\"],[3671,0,\"circuits/treeselector.pil:16 (FinalVadcop.TREESELECTOR4*(m[3]))*(a[10]-a[15])\"],[3673,0,\"circuits/treeselector.pil:17 (FinalVadcop.TREESELECTOR4*(m[3]))*(a[11]-a[16])\"],[3675,0,\"circuits/treeselector.pil:20 FinalVadcop.TREESELECTOR4*(a[12]*(1-a[12]))\"],[3677,0,\"circuits/treeselector.pil:21 FinalVadcop.TREESELECTOR4*(a[13]*(1-a[13]))\"],[3683,0,\"circuits/selectval.pil:56 FinalVadcop.SELECTVAL_ARITY2*((a[0]-a[9])+(a[8]*(a[4]-a[0])))\"],[3688,0,\"circuits/selectval.pil:56 FinalVadcop.SELECTVAL_ARITY2*((a[1]-a[10])+(a[8]*(a[5]-a[1])))\"],[3693,0,\"circuits/selectval.pil:56 FinalVadcop.SELECTVAL_ARITY2*((a[2]-a[11])+(a[8]*(a[6]-a[2])))\"],[3698,0,\"circuits/selectval.pil:56 FinalVadcop.SELECTVAL_ARITY2*((a[3]-a[12])+(a[8]*(a[7]-a[3])))\"],[3699,0,\"circuits/selectval.pil:59 FinalVadcop.SELECTVAL_ARITY2*(a[8]*(1-a[8]))\"],[3797,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))*((FinalVadcop.gsum_e[8])+std_gamma))*((FinalVadcop.gsum_e[9])+std_gamma))*((FinalVadcop.gsum_e[10])+std_gamma))*((FinalVadcop.gsum_e[11])+std_gamma))*((FinalVadcop.gsum_e[12])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[6])*((FinalVadcop.gsum_e[7])+std_gamma))+((FinalVadcop.gsum_s[7])*((FinalVadcop.gsum_e[6])+std_gamma)))*((FinalVadcop.gsum_e[8])+std_gamma))+((FinalVadcop.gsum_s[8])*(((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))))*((FinalVadcop.gsum_e[9])+std_gamma))+((FinalVadcop.gsum_s[9])*((((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))*((FinalVadcop.gsum_e[8])+std_gamma))))*((FinalVadcop.gsum_e[10])+std_gamma))+((FinalVadcop.gsum_s[10])*(((((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))*((FinalVadcop.gsum_e[8])+std_gamma))*((FinalVadcop.gsum_e[9])+std_gamma))))*((FinalVadcop.gsum_e[11])+std_gamma))+((FinalVadcop.gsum_s[11])*((((((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))*((FinalVadcop.gsum_e[8])+std_gamma))*((FinalVadcop.gsum_e[9])+std_gamma))*((FinalVadcop.gsum_e[10])+std_gamma))))*((FinalVadcop.gsum_e[12])+std_gamma))+((FinalVadcop.gsum_s[12])*(((((((FinalVadcop.gsum_e[6])+std_gamma)*((FinalVadcop.gsum_e[7])+std_gamma))*((FinalVadcop.gsum_e[8])+std_gamma))*((FinalVadcop.gsum_e[9])+std_gamma))*((FinalVadcop.gsum_e[10])+std_gamma))*((FinalVadcop.gsum_e[11])+std_gamma))))\"],[3885,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))*((FinalVadcop.gsum_e[15])+std_gamma))*((FinalVadcop.gsum_e[16])+std_gamma))*((FinalVadcop.gsum_e[17])+std_gamma))*((FinalVadcop.gsum_e[18])+std_gamma))*((FinalVadcop.gsum_e[19])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[13])*((FinalVadcop.gsum_e[14])+std_gamma))+((FinalVadcop.gsum_s[14])*((FinalVadcop.gsum_e[13])+std_gamma)))*((FinalVadcop.gsum_e[15])+std_gamma))+((FinalVadcop.gsum_s[15])*(((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))))*((FinalVadcop.gsum_e[16])+std_gamma))+((FinalVadcop.gsum_s[16])*((((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))*((FinalVadcop.gsum_e[15])+std_gamma))))*((FinalVadcop.gsum_e[17])+std_gamma))+((FinalVadcop.gsum_s[17])*(((((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))*((FinalVadcop.gsum_e[15])+std_gamma))*((FinalVadcop.gsum_e[16])+std_gamma))))*((FinalVadcop.gsum_e[18])+std_gamma))+((FinalVadcop.gsum_s[18])*((((((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))*((FinalVadcop.gsum_e[15])+std_gamma))*((FinalVadcop.gsum_e[16])+std_gamma))*((FinalVadcop.gsum_e[17])+std_gamma))))*((FinalVadcop.gsum_e[19])+std_gamma))+((FinalVadcop.gsum_s[19])*(((((((FinalVadcop.gsum_e[13])+std_gamma)*((FinalVadcop.gsum_e[14])+std_gamma))*((FinalVadcop.gsum_e[15])+std_gamma))*((FinalVadcop.gsum_e[16])+std_gamma))*((FinalVadcop.gsum_e[17])+std_gamma))*((FinalVadcop.gsum_e[18])+std_gamma))))\"],[4219,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))*((FinalVadcop.gsum_e[22])+std_gamma))*((FinalVadcop.gsum_e[23])+std_gamma))*((FinalVadcop.gsum_e[26])+std_gamma))*((FinalVadcop.gsum_e[27])+std_gamma))*((FinalVadcop.gsum_e[28])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[20])*((FinalVadcop.gsum_e[21])+std_gamma))+((FinalVadcop.gsum_s[21])*((FinalVadcop.gsum_e[20])+std_gamma)))*((FinalVadcop.gsum_e[22])+std_gamma))+((FinalVadcop.gsum_s[22])*(((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))))*((FinalVadcop.gsum_e[23])+std_gamma))+((FinalVadcop.gsum_s[23])*((((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))*((FinalVadcop.gsum_e[22])+std_gamma))))*((FinalVadcop.gsum_e[26])+std_gamma))+((FinalVadcop.gsum_s[26])*(((((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))*((FinalVadcop.gsum_e[22])+std_gamma))*((FinalVadcop.gsum_e[23])+std_gamma))))*((FinalVadcop.gsum_e[27])+std_gamma))+((FinalVadcop.gsum_s[27])*((((((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))*((FinalVadcop.gsum_e[22])+std_gamma))*((FinalVadcop.gsum_e[23])+std_gamma))*((FinalVadcop.gsum_e[26])+std_gamma))))*((FinalVadcop.gsum_e[28])+std_gamma))+((FinalVadcop.gsum_s[28])*(((((((FinalVadcop.gsum_e[20])+std_gamma)*((FinalVadcop.gsum_e[21])+std_gamma))*((FinalVadcop.gsum_e[22])+std_gamma))*((FinalVadcop.gsum_e[23])+std_gamma))*((FinalVadcop.gsum_e[26])+std_gamma))*((FinalVadcop.gsum_e[27])+std_gamma))))\"],[4287,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))*((FinalVadcop.gsum_e[31])+std_gamma))*((FinalVadcop.gsum_e[32])+std_gamma))*((FinalVadcop.gsum_e[33])+std_gamma))*((FinalVadcop.gsum_e[34])+std_gamma))*((FinalVadcop.gsum_e[35])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[29])*((FinalVadcop.gsum_e[30])+std_gamma))+((FinalVadcop.gsum_s[30])*((FinalVadcop.gsum_e[29])+std_gamma)))*((FinalVadcop.gsum_e[31])+std_gamma))+((FinalVadcop.gsum_s[31])*(((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))))*((FinalVadcop.gsum_e[32])+std_gamma))+((FinalVadcop.gsum_s[32])*((((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))*((FinalVadcop.gsum_e[31])+std_gamma))))*((FinalVadcop.gsum_e[33])+std_gamma))+((FinalVadcop.gsum_s[33])*(((((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))*((FinalVadcop.gsum_e[31])+std_gamma))*((FinalVadcop.gsum_e[32])+std_gamma))))*((FinalVadcop.gsum_e[34])+std_gamma))+((FinalVadcop.gsum_s[34])*((((((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))*((FinalVadcop.gsum_e[31])+std_gamma))*((FinalVadcop.gsum_e[32])+std_gamma))*((FinalVadcop.gsum_e[33])+std_gamma))))*((FinalVadcop.gsum_e[35])+std_gamma))+((FinalVadcop.gsum_s[35])*(((((((FinalVadcop.gsum_e[29])+std_gamma)*((FinalVadcop.gsum_e[30])+std_gamma))*((FinalVadcop.gsum_e[31])+std_gamma))*((FinalVadcop.gsum_e[32])+std_gamma))*((FinalVadcop.gsum_e[33])+std_gamma))*((FinalVadcop.gsum_e[34])+std_gamma))))\"],[4382,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))*((FinalVadcop.gsum_e[38])+std_gamma))*((FinalVadcop.gsum_e[39])+std_gamma))*((FinalVadcop.gsum_e[40])+std_gamma))*((FinalVadcop.gsum_e[41])+std_gamma))*((FinalVadcop.gsum_e[42])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[36])*((FinalVadcop.gsum_e[37])+std_gamma))+((FinalVadcop.gsum_s[37])*((FinalVadcop.gsum_e[36])+std_gamma)))*((FinalVadcop.gsum_e[38])+std_gamma))+((FinalVadcop.gsum_s[38])*(((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))))*((FinalVadcop.gsum_e[39])+std_gamma))+((FinalVadcop.gsum_s[39])*((((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))*((FinalVadcop.gsum_e[38])+std_gamma))))*((FinalVadcop.gsum_e[40])+std_gamma))+((FinalVadcop.gsum_s[40])*(((((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))*((FinalVadcop.gsum_e[38])+std_gamma))*((FinalVadcop.gsum_e[39])+std_gamma))))*((FinalVadcop.gsum_e[41])+std_gamma))+((FinalVadcop.gsum_s[41])*((((((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))*((FinalVadcop.gsum_e[38])+std_gamma))*((FinalVadcop.gsum_e[39])+std_gamma))*((FinalVadcop.gsum_e[40])+std_gamma))))*((FinalVadcop.gsum_e[42])+std_gamma))+((FinalVadcop.gsum_s[42])*(((((((FinalVadcop.gsum_e[36])+std_gamma)*((FinalVadcop.gsum_e[37])+std_gamma))*((FinalVadcop.gsum_e[38])+std_gamma))*((FinalVadcop.gsum_e[39])+std_gamma))*((FinalVadcop.gsum_e[40])+std_gamma))*((FinalVadcop.gsum_e[41])+std_gamma))))\"],[4467,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))*((FinalVadcop.gsum_e[45])+std_gamma))*((FinalVadcop.gsum_e[46])+std_gamma))*((FinalVadcop.gsum_e[47])+std_gamma))*((FinalVadcop.gsum_e[48])+std_gamma))*((FinalVadcop.gsum_e[49])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[43])*((FinalVadcop.gsum_e[44])+std_gamma))+((FinalVadcop.gsum_s[44])*((FinalVadcop.gsum_e[43])+std_gamma)))*((FinalVadcop.gsum_e[45])+std_gamma))+((FinalVadcop.gsum_s[45])*(((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))))*((FinalVadcop.gsum_e[46])+std_gamma))+((FinalVadcop.gsum_s[46])*((((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))*((FinalVadcop.gsum_e[45])+std_gamma))))*((FinalVadcop.gsum_e[47])+std_gamma))+((FinalVadcop.gsum_s[47])*(((((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))*((FinalVadcop.gsum_e[45])+std_gamma))*((FinalVadcop.gsum_e[46])+std_gamma))))*((FinalVadcop.gsum_e[48])+std_gamma))+((FinalVadcop.gsum_s[48])*((((((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))*((FinalVadcop.gsum_e[45])+std_gamma))*((FinalVadcop.gsum_e[46])+std_gamma))*((FinalVadcop.gsum_e[47])+std_gamma))))*((FinalVadcop.gsum_e[49])+std_gamma))+((FinalVadcop.gsum_s[49])*(((((((FinalVadcop.gsum_e[43])+std_gamma)*((FinalVadcop.gsum_e[44])+std_gamma))*((FinalVadcop.gsum_e[45])+std_gamma))*((FinalVadcop.gsum_e[46])+std_gamma))*((FinalVadcop.gsum_e[47])+std_gamma))*((FinalVadcop.gsum_e[48])+std_gamma))))\"],[4520,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))*((FinalVadcop.gsum_e[54])+std_gamma))*((FinalVadcop.gsum_e[55])+std_gamma))*((FinalVadcop.gsum_e[56])+std_gamma))*((FinalVadcop.gsum_e[57])+std_gamma))*((FinalVadcop.gsum_e[58])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[52])*((FinalVadcop.gsum_e[53])+std_gamma))+((FinalVadcop.gsum_s[53])*((FinalVadcop.gsum_e[52])+std_gamma)))*((FinalVadcop.gsum_e[54])+std_gamma))+((FinalVadcop.gsum_s[54])*(((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))))*((FinalVadcop.gsum_e[55])+std_gamma))+((FinalVadcop.gsum_s[55])*((((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))*((FinalVadcop.gsum_e[54])+std_gamma))))*((FinalVadcop.gsum_e[56])+std_gamma))+((FinalVadcop.gsum_s[56])*(((((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))*((FinalVadcop.gsum_e[54])+std_gamma))*((FinalVadcop.gsum_e[55])+std_gamma))))*((FinalVadcop.gsum_e[57])+std_gamma))+((FinalVadcop.gsum_s[57])*((((((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))*((FinalVadcop.gsum_e[54])+std_gamma))*((FinalVadcop.gsum_e[55])+std_gamma))*((FinalVadcop.gsum_e[56])+std_gamma))))*((FinalVadcop.gsum_e[58])+std_gamma))+((FinalVadcop.gsum_s[58])*(((((((FinalVadcop.gsum_e[52])+std_gamma)*((FinalVadcop.gsum_e[53])+std_gamma))*((FinalVadcop.gsum_e[54])+std_gamma))*((FinalVadcop.gsum_e[55])+std_gamma))*((FinalVadcop.gsum_e[56])+std_gamma))*((FinalVadcop.gsum_e[57])+std_gamma))))\"],[4615,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))*((FinalVadcop.gsum_e[61])+std_gamma))*((FinalVadcop.gsum_e[62])+std_gamma))*((FinalVadcop.gsum_e[63])+std_gamma))*((FinalVadcop.gsum_e[64])+std_gamma))*((FinalVadcop.gsum_e[65])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[59])*((FinalVadcop.gsum_e[60])+std_gamma))+((FinalVadcop.gsum_s[60])*((FinalVadcop.gsum_e[59])+std_gamma)))*((FinalVadcop.gsum_e[61])+std_gamma))+((FinalVadcop.gsum_s[61])*(((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))))*((FinalVadcop.gsum_e[62])+std_gamma))+((FinalVadcop.gsum_s[62])*((((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))*((FinalVadcop.gsum_e[61])+std_gamma))))*((FinalVadcop.gsum_e[63])+std_gamma))+((FinalVadcop.gsum_s[63])*(((((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))*((FinalVadcop.gsum_e[61])+std_gamma))*((FinalVadcop.gsum_e[62])+std_gamma))))*((FinalVadcop.gsum_e[64])+std_gamma))+((FinalVadcop.gsum_s[64])*((((((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))*((FinalVadcop.gsum_e[61])+std_gamma))*((FinalVadcop.gsum_e[62])+std_gamma))*((FinalVadcop.gsum_e[63])+std_gamma))))*((FinalVadcop.gsum_e[65])+std_gamma))+((FinalVadcop.gsum_s[65])*(((((((FinalVadcop.gsum_e[59])+std_gamma)*((FinalVadcop.gsum_e[60])+std_gamma))*((FinalVadcop.gsum_e[61])+std_gamma))*((FinalVadcop.gsum_e[62])+std_gamma))*((FinalVadcop.gsum_e[63])+std_gamma))*((FinalVadcop.gsum_e[64])+std_gamma))))\"],[4701,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))*((FinalVadcop.gsum_e[68])+std_gamma))*((FinalVadcop.gsum_e[69])+std_gamma))*((FinalVadcop.gsum_e[70])+std_gamma))*((FinalVadcop.gsum_e[71])+std_gamma))*((FinalVadcop.gsum_e[72])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[66])*((FinalVadcop.gsum_e[67])+std_gamma))+((FinalVadcop.gsum_s[67])*((FinalVadcop.gsum_e[66])+std_gamma)))*((FinalVadcop.gsum_e[68])+std_gamma))+((FinalVadcop.gsum_s[68])*(((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))))*((FinalVadcop.gsum_e[69])+std_gamma))+((FinalVadcop.gsum_s[69])*((((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))*((FinalVadcop.gsum_e[68])+std_gamma))))*((FinalVadcop.gsum_e[70])+std_gamma))+((FinalVadcop.gsum_s[70])*(((((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))*((FinalVadcop.gsum_e[68])+std_gamma))*((FinalVadcop.gsum_e[69])+std_gamma))))*((FinalVadcop.gsum_e[71])+std_gamma))+((FinalVadcop.gsum_s[71])*((((((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))*((FinalVadcop.gsum_e[68])+std_gamma))*((FinalVadcop.gsum_e[69])+std_gamma))*((FinalVadcop.gsum_e[70])+std_gamma))))*((FinalVadcop.gsum_e[72])+std_gamma))+((FinalVadcop.gsum_s[72])*(((((((FinalVadcop.gsum_e[66])+std_gamma)*((FinalVadcop.gsum_e[67])+std_gamma))*((FinalVadcop.gsum_e[68])+std_gamma))*((FinalVadcop.gsum_e[69])+std_gamma))*((FinalVadcop.gsum_e[70])+std_gamma))*((FinalVadcop.gsum_e[71])+std_gamma))))\"],[4763,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))*((FinalVadcop.gsum_e[75])+std_gamma))*((FinalVadcop.gsum_e[78])+std_gamma))*((FinalVadcop.gsum_e[79])+std_gamma))*((FinalVadcop.gsum_e[80])+std_gamma))*((FinalVadcop.gsum_e[81])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[73])*((FinalVadcop.gsum_e[74])+std_gamma))+((FinalVadcop.gsum_s[74])*((FinalVadcop.gsum_e[73])+std_gamma)))*((FinalVadcop.gsum_e[75])+std_gamma))+((FinalVadcop.gsum_s[75])*(((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))))*((FinalVadcop.gsum_e[78])+std_gamma))+((FinalVadcop.gsum_s[78])*((((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))*((FinalVadcop.gsum_e[75])+std_gamma))))*((FinalVadcop.gsum_e[79])+std_gamma))+((FinalVadcop.gsum_s[79])*(((((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))*((FinalVadcop.gsum_e[75])+std_gamma))*((FinalVadcop.gsum_e[78])+std_gamma))))*((FinalVadcop.gsum_e[80])+std_gamma))+((FinalVadcop.gsum_s[80])*((((((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))*((FinalVadcop.gsum_e[75])+std_gamma))*((FinalVadcop.gsum_e[78])+std_gamma))*((FinalVadcop.gsum_e[79])+std_gamma))))*((FinalVadcop.gsum_e[81])+std_gamma))+((FinalVadcop.gsum_s[81])*(((((((FinalVadcop.gsum_e[73])+std_gamma)*((FinalVadcop.gsum_e[74])+std_gamma))*((FinalVadcop.gsum_e[75])+std_gamma))*((FinalVadcop.gsum_e[78])+std_gamma))*((FinalVadcop.gsum_e[79])+std_gamma))*((FinalVadcop.gsum_e[80])+std_gamma))))\"],[4839,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))*((FinalVadcop.gsum_e[84])+std_gamma))*((FinalVadcop.gsum_e[85])+std_gamma))*((FinalVadcop.gsum_e[86])+std_gamma))*((FinalVadcop.gsum_e[87])+std_gamma))*((FinalVadcop.gsum_e[88])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[82])*((FinalVadcop.gsum_e[83])+std_gamma))+((FinalVadcop.gsum_s[83])*((FinalVadcop.gsum_e[82])+std_gamma)))*((FinalVadcop.gsum_e[84])+std_gamma))+((FinalVadcop.gsum_s[84])*(((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))))*((FinalVadcop.gsum_e[85])+std_gamma))+((FinalVadcop.gsum_s[85])*((((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))*((FinalVadcop.gsum_e[84])+std_gamma))))*((FinalVadcop.gsum_e[86])+std_gamma))+((FinalVadcop.gsum_s[86])*(((((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))*((FinalVadcop.gsum_e[84])+std_gamma))*((FinalVadcop.gsum_e[85])+std_gamma))))*((FinalVadcop.gsum_e[87])+std_gamma))+((FinalVadcop.gsum_s[87])*((((((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))*((FinalVadcop.gsum_e[84])+std_gamma))*((FinalVadcop.gsum_e[85])+std_gamma))*((FinalVadcop.gsum_e[86])+std_gamma))))*((FinalVadcop.gsum_e[88])+std_gamma))+((FinalVadcop.gsum_s[88])*(((((((FinalVadcop.gsum_e[82])+std_gamma)*((FinalVadcop.gsum_e[83])+std_gamma))*((FinalVadcop.gsum_e[84])+std_gamma))*((FinalVadcop.gsum_e[85])+std_gamma))*((FinalVadcop.gsum_e[86])+std_gamma))*((FinalVadcop.gsum_e[87])+std_gamma))))\"],[4931,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))*((FinalVadcop.gsum_e[91])+std_gamma))*((FinalVadcop.gsum_e[92])+std_gamma))*((FinalVadcop.gsum_e[93])+std_gamma))*((FinalVadcop.gsum_e[94])+std_gamma))*((FinalVadcop.gsum_e[95])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[89])*((FinalVadcop.gsum_e[90])+std_gamma))+((FinalVadcop.gsum_s[90])*((FinalVadcop.gsum_e[89])+std_gamma)))*((FinalVadcop.gsum_e[91])+std_gamma))+((FinalVadcop.gsum_s[91])*(((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))))*((FinalVadcop.gsum_e[92])+std_gamma))+((FinalVadcop.gsum_s[92])*((((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))*((FinalVadcop.gsum_e[91])+std_gamma))))*((FinalVadcop.gsum_e[93])+std_gamma))+((FinalVadcop.gsum_s[93])*(((((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))*((FinalVadcop.gsum_e[91])+std_gamma))*((FinalVadcop.gsum_e[92])+std_gamma))))*((FinalVadcop.gsum_e[94])+std_gamma))+((FinalVadcop.gsum_s[94])*((((((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))*((FinalVadcop.gsum_e[91])+std_gamma))*((FinalVadcop.gsum_e[92])+std_gamma))*((FinalVadcop.gsum_e[93])+std_gamma))))*((FinalVadcop.gsum_e[95])+std_gamma))+((FinalVadcop.gsum_s[95])*(((((((FinalVadcop.gsum_e[89])+std_gamma)*((FinalVadcop.gsum_e[90])+std_gamma))*((FinalVadcop.gsum_e[91])+std_gamma))*((FinalVadcop.gsum_e[92])+std_gamma))*((FinalVadcop.gsum_e[93])+std_gamma))*((FinalVadcop.gsum_e[94])+std_gamma))))\"],[5025,0,\"std_sum.pil:601 (im_cluster*((((((((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))*((FinalVadcop.gsum_e[98])+std_gamma))*((FinalVadcop.gsum_e[99])+std_gamma))*((FinalVadcop.gsum_e[100])+std_gamma))*((FinalVadcop.gsum_e[101])+std_gamma))*((FinalVadcop.gsum_e[104])+std_gamma)))-(((((((((((((FinalVadcop.gsum_s[96])*((FinalVadcop.gsum_e[97])+std_gamma))+((FinalVadcop.gsum_s[97])*((FinalVadcop.gsum_e[96])+std_gamma)))*((FinalVadcop.gsum_e[98])+std_gamma))+((FinalVadcop.gsum_s[98])*(((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))))*((FinalVadcop.gsum_e[99])+std_gamma))+((FinalVadcop.gsum_s[99])*((((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))*((FinalVadcop.gsum_e[98])+std_gamma))))*((FinalVadcop.gsum_e[100])+std_gamma))+((FinalVadcop.gsum_s[100])*(((((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))*((FinalVadcop.gsum_e[98])+std_gamma))*((FinalVadcop.gsum_e[99])+std_gamma))))*((FinalVadcop.gsum_e[101])+std_gamma))+((FinalVadcop.gsum_s[101])*((((((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))*((FinalVadcop.gsum_e[98])+std_gamma))*((FinalVadcop.gsum_e[99])+std_gamma))*((FinalVadcop.gsum_e[100])+std_gamma))))*((FinalVadcop.gsum_e[104])+std_gamma))+(mul_table*(((((((FinalVadcop.gsum_e[96])+std_gamma)*((FinalVadcop.gsum_e[97])+std_gamma))*((FinalVadcop.gsum_e[98])+std_gamma))*((FinalVadcop.gsum_e[99])+std_gamma))*((FinalVadcop.gsum_e[100])+std_gamma))*((FinalVadcop.gsum_e[101])+std_gamma))))\"],[5568,0,\"std_sum.pil:601 (im_cluster*(((((FinalVadcop.gsum_e[105])+std_gamma)*((FinalVadcop.gsum_e[24])+std_gamma))*((FinalVadcop.gsum_e[25])+std_gamma))*((FinalVadcop.gsum_e[50])+std_gamma)))-((((((mul_range*((FinalVadcop.gsum_e[24])+std_gamma))+((FinalVadcop.gsum_s[24])*((FinalVadcop.gsum_e[105])+std_gamma)))*((FinalVadcop.gsum_e[25])+std_gamma))+((FinalVadcop.gsum_s[25])*(((FinalVadcop.gsum_e[105])+std_gamma)*((FinalVadcop.gsum_e[24])+std_gamma))))*((FinalVadcop.gsum_e[50])+std_gamma))+((FinalVadcop.gsum_s[50])*((((FinalVadcop.gsum_e[105])+std_gamma)*((FinalVadcop.gsum_e[24])+std_gamma))*((FinalVadcop.gsum_e[25])+std_gamma))))\"],[6070,0,\"std_sum.pil:601 (im_cluster*((((FinalVadcop.gsum_e[51])+std_gamma)*((FinalVadcop.gsum_e[76])+std_gamma))*((FinalVadcop.gsum_e[77])+std_gamma)))-(((((FinalVadcop.gsum_s[51])*((FinalVadcop.gsum_e[76])+std_gamma))+((FinalVadcop.gsum_s[76])*((FinalVadcop.gsum_e[51])+std_gamma)))*((FinalVadcop.gsum_e[77])+std_gamma))+((FinalVadcop.gsum_s[77])*(((FinalVadcop.gsum_e[51])+std_gamma)*((FinalVadcop.gsum_e[76])+std_gamma))))\"],[6404,0,\"std_sum.pil:601 (im_cluster*(((FinalVadcop.gsum_e[102])+std_gamma)*((FinalVadcop.gsum_e[103])+std_gamma)))-(((FinalVadcop.gsum_s[102])*((FinalVadcop.gsum_e[103])+std_gamma))+((FinalVadcop.gsum_s[103])*((FinalVadcop.gsum_e[102])+std_gamma)))\"],[6466,0,\"std_sum.pil:610 (((gsum-('gsum*(1-__L1__)))-(((((((((((((((im_cluster+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster)+im_cluster))*(((((((FinalVadcop.gsum_e[0])+std_gamma)*((FinalVadcop.gsum_e[1])+std_gamma))*((FinalVadcop.gsum_e[2])+std_gamma))*((FinalVadcop.gsum_e[3])+std_gamma))*((FinalVadcop.gsum_e[4])+std_gamma))*((FinalVadcop.gsum_e[5])+std_gamma)))-(((((((((((FinalVadcop.gsum_s[0])*((FinalVadcop.gsum_e[1])+std_gamma))+((FinalVadcop.gsum_s[1])*((FinalVadcop.gsum_e[0])+std_gamma)))*((FinalVadcop.gsum_e[2])+std_gamma))+((FinalVadcop.gsum_s[2])*(((FinalVadcop.gsum_e[0])+std_gamma)*((FinalVadcop.gsum_e[1])+std_gamma))))*((FinalVadcop.gsum_e[3])+std_gamma))+((FinalVadcop.gsum_s[3])*((((FinalVadcop.gsum_e[0])+std_gamma)*((FinalVadcop.gsum_e[1])+std_gamma))*((FinalVadcop.gsum_e[2])+std_gamma))))*((FinalVadcop.gsum_e[4])+std_gamma))+((FinalVadcop.gsum_s[4])*(((((FinalVadcop.gsum_e[0])+std_gamma)*((FinalVadcop.gsum_e[1])+std_gamma))*((FinalVadcop.gsum_e[2])+std_gamma))*((FinalVadcop.gsum_e[3])+std_gamma))))*((FinalVadcop.gsum_e[5])+std_gamma))+((FinalVadcop.gsum_s[5])*((((((FinalVadcop.gsum_e[0])+std_gamma)*((FinalVadcop.gsum_e[1])+std_gamma))*((FinalVadcop.gsum_e[2])+std_gamma))*((FinalVadcop.gsum_e[3])+std_gamma))*((FinalVadcop.gsum_e[4])+std_gamma))))\"],[6469,0,\"std_sum.pil:707 __L1__'*(0-gsum)\"],[6581,0,\"std_prod.pil:686 (im_low[0]*((((((((e)+std_gamma)*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma)))-(((((((((e)+std_gamma)*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))\"],[6688,0,\"std_prod.pil:686 (im_low[1]*((((((((e)+std_gamma)*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma)))-(((((((im_low[0]*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma))\"],[6747,0,\"std_prod.pil:856 (gprod*(((((e)+std_gamma)*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma)))-((('gprod*(1-__L1__))+__L1__)*(((im_low[1]*((e)+std_gamma))*((e)+std_gamma))*((e)+std_gamma)))\"],[6749,0,\"std_prod.pil:897 __L1__'*(1-gprod)\"]]}";
+
+#[rustfmt::skip]
+fn dag_tables() -> LowerTables {
+    LowerTables {
+        ev_map: vec![
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -55 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -54 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 40, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 41, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 44, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 45, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 48, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 49, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 52, offset: -53 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 53, offset: -53 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -52 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -51 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -50 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 38, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 39, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 40, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 41, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 42, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 43, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 44, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 45, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 46, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 47, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 48, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 49, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 50, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 51, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 52, offset: -49 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 53, offset: -49 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -48 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -47 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -46 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 38, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 39, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 42, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 43, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 46, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 47, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 50, offset: -45 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 51, offset: -45 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -44 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -43 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -42 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -42 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -41 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -40 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -39 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -38 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -38 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -37 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -36 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -36 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -35 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -34 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -33 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -32 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -32 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -32 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -32 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -32 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -31 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -31 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -31 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -30 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -29 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -29 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -28 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -27 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -27 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -26 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -25 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -25 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -24 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -23 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -23 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -22 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -21 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -21 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -20 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -19 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -19 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -18 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -17 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -17 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -16 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -15 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -15 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -14 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -13 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -13 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -12 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -11 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -11 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -10 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -10 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -9 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -9 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -8 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 15, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: -7 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: -7 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 15, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: -6 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: -6 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 15, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: -5 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: -5 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 15, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 166, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 167, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 168, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 169, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 170, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 171, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 172, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 173, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 174, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 175, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 176, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 177, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 178, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 179, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 180, offset: -4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 181, offset: -4 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -3 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 35, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: -3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: -3 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -2 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 35, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 16, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: -2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: -2 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: -1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 35, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 16, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 236, offset: -1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 253, offset: -1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 0, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 1, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 2, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 3, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 4, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 5, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 6, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 7, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 8, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 9, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 10, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 11, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 12, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 13, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 14, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 15, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 16, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 17, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 18, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 19, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 20, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 21, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 22, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 23, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 24, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 25, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 26, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 27, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 28, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 29, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 30, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 31, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 32, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 33, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 34, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 35, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 36, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 37, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 38, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 39, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 40, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 41, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 42, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 12, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 13, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 14, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 15, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 16, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 17, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 18, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 19, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 20, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 21, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 30, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 31, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 32, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 33, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 34, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 35, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 36, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 37, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 38, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 39, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 40, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 41, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 42, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 43, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 44, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 45, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 46, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 47, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 48, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 49, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 50, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 51, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 52, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 53, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 54, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 55, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 56, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 57, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 58, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 59, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 60, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 61, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 62, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 63, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 64, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 65, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 66, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 67, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 68, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 69, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 70, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 71, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 72, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 73, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 74, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 75, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 76, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 77, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 78, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 79, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 80, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 81, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 82, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 83, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 84, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 85, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 86, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 87, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 88, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 89, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 90, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 91, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 92, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 93, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 94, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 95, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 96, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 97, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 98, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 99, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 100, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 101, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 102, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 103, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 104, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 105, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 106, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 107, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 108, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 109, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 110, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 111, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 112, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 113, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 114, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 115, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 116, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 117, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 118, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 119, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 120, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 121, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 122, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 123, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 124, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 125, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 126, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 127, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 128, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 129, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 130, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 131, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 132, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 133, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 134, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 135, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 136, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 137, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 138, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 139, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 140, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 141, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 142, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 143, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 144, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 145, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 146, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 147, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 148, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 149, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 150, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 151, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 152, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 153, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 154, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 155, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 156, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 157, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 158, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 159, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 160, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 161, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 162, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 163, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 164, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 165, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 166, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 167, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 168, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 169, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 170, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 171, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 172, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 173, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 174, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 175, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 176, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 177, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 178, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 179, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 180, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 181, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 234, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 235, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 236, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 237, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 238, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 239, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 240, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 241, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 242, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 243, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 244, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 245, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 246, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 247, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 248, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 249, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 250, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 251, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 252, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 253, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 254, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 255, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 256, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 257, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 258, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 259, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 260, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 261, offset: 0 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 262, offset: 0 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 18, offset: 1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 19, offset: 1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 20, offset: 1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 21, offset: 1 },
+            ColRef { col: ColType::Fixed, commit_id: None, id: 42, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 6, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 7, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 10, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 11, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 16, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 17, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: 1 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 2, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 3, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 5, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 9, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 17, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: 2 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 0, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 1, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 4, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 8, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 17, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: 3 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 22, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 23, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 24, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 25, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 26, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 27, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 28, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 29, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: 4 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: 8 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: 12 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: 14 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 214, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 217, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 218, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 221, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 222, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 225, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 226, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 229, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: 16 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 184, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 185, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 188, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 189, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 192, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 193, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 196, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 197, offset: 18 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 215, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 216, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 219, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 220, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 223, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 224, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 227, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 228, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 230, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 231, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 232, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 233, offset: 20 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 182, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 183, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 186, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 187, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 190, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 191, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 194, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 195, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: 22 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 168, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 169, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 172, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 173, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 176, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 177, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 180, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 181, offset: 24 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 200, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 201, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 204, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 205, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 208, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 209, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 212, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 213, offset: 26 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 166, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 167, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 170, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 171, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 174, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 175, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 178, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 179, offset: 28 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 198, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 199, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 202, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 203, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 206, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 207, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 210, offset: 30 },
+            ColRef { col: ColType::Witness, commit_id: None, id: 211, offset: 30 },
+        ],
+        challenges: vec![
+            (2, 0),
+            (2, 1),
+            (3, 0),
+            (4, 0),
+            (5, 0),
+            (5, 1),
+        ],
+        vc: 2,
+        n_publics: 69,
+        ext_dim: 3,
+        ..Default::default()
+    }
 }
 
 #[rustfmt::skip]
@@ -6836,9 +1160,11 @@ fn verifier_info() -> VerifierInfo {
         n_fri_queries: 51,
         n_fri_steps: 5,
         n_challenges: 6,
+        xi_idx: 3,
+        vf1_idx: 4,
+        vf2_idx: 5,
         n_challenges_total: 11,
         fri_steps: vec![22, 18, 14, 10, 7],
-        hash_commits: true,
         last_level_verification: 5,
         pow_bits: 27,
         fri_ev_groups: vec![
@@ -6916,28 +1242,45 @@ fn verifier_info() -> VerifierInfo {
         ],
         num_vals: vec![236, 60, 21],
         opening_points: vec![-55, -54, -53, -52, -51, -50, -49, -48, -47, -46, -45, -44, -43, -42, -41, -40, -39, -38, -37, -36, -35, -34, -33, -32, -31, -30, -29, -28, -27, -26, -25, -24, -23, -22, -21, -20, -19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 8, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
-        boundaries: vec![Boundary { name: "everyRow".to_string(), offset_min: None, offset_max: None }],
         q_deg: 7,
         q_index: 934,
     }
 }
 
+/// The verifier with its constraint DAG parsed, checked and resolved once: build one, verify many proofs.
+pub struct Verifier {
+    info: VerifierInfo,
+    constraints: AirConstraints,
+}
+
+impl Verifier {
+    /// `None` when the constraint DAG does not check against its tables.
+    pub fn new() -> Option<Self> {
+        let constraints = AirConstraints::from_json(CONSTRAINT_DAG, &dag_tables()).ok()?;
+        Some(Verifier { info: verifier_info(), constraints })
+    }
+
+    pub fn verify(&self, proof: &VadcopFinalProof, vk: &[u64]) -> bool {
+        self.verify_u64(&proof.proof_with_publics(), vk)
+    }
+
+    pub fn verify_u64(&self, proof: &[u64], vk: &[u64]) -> bool {
+        stark_verify::<Blake3_8, Blake3_8, Blake3Transcript<Goldilocks>, Blake3_8>(
+            proof,
+            vk,
+            &self.info,
+            &self.constraints,
+        )
+    }
+}
+
+/// One `Verifier` per call: hold a `Verifier` to verify more than one proof.
 pub fn verify(proof: &VadcopFinalProof, vk: &[u64]) -> bool {
-    stark_verify::<Blake3_8, Blake3_8, Blake3Transcript<Goldilocks>, Blake3_8>(
-        &proof.proof_with_publics(),
-        vk,
-        &verifier_info(),
-        q_verify,
-    )
+    Verifier::new().is_some_and(|v| v.verify(proof, vk))
 }
 
 pub fn verify_u64(proof: &[u64], vk: &[u64]) -> bool {
-    stark_verify::<Blake3_8, Blake3_8, Blake3Transcript<Goldilocks>, Blake3_8>(
-        proof,
-        vk,
-        &verifier_info(),
-        q_verify,
-    )
+    Verifier::new().is_some_and(|v| v.verify_u64(proof, vk))
 }
 
 pub fn expected_proof_bytes() -> usize {
