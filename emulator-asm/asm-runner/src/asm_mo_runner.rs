@@ -393,6 +393,8 @@ impl AsmRunnerMO {
             );
         }
 
+        let data_waits = crate::DataWaits::open(asm_services.shm_prefix(), AsmService::MO);
+
         #[cfg(gpu)]
         let shm_prefix = asm_services.shm_prefix().to_string();
         // Capture parent id for thread
@@ -487,7 +489,9 @@ impl AsmRunnerMO {
             match crate::wait_for_chunk(
                 &mut sem_chunk_done,
                 || handle.is_finished(),
+                || data_waits.as_ref().and_then(crate::DataWaits::wait),
                 SEM_CHUNK_DONE_WAIT_DURATION,
+                crate::DATA_IDLE_LIMIT,
             ) {
                 Ok(()) => {
                     // Synchronize with memory changes from the C++ side
@@ -556,6 +560,11 @@ impl AsmRunnerMO {
                     error!("MO chunk stream on '{sem_chunk_done_name}' stopped: {stop}");
 
                     signal_runner_failure();
+
+                    // A guest left waiting for data that does not come: why is the error.
+                    if matches!(stop, crate::ChunkStop::NoData(..)) {
+                        break Err(anyhow::anyhow!("MO chunk stream stopped: {stop}"));
+                    }
 
                     // A stream that never reached its last chunk must not plan the block, even
                     // if the header, which a run that never started leaves as the previous
