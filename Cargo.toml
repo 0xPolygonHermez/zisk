@@ -247,7 +247,6 @@ bincode = { version = "2.0", default-features = false, features = [
   "serde",
   "std",
 ] }
-tera = "1"
 blake3 = "1.3.1"
 bytes = "1"
 hex = "0.4"

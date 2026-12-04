@@ -1,25 +1,12 @@
-use tera::{Context, Tera};
-
 use crate::error::{RecurserError, Result};
 
-const RECURSER_TMPL: &str = include_str!("../templates/aggregator.circom.tera");
+/// The static aggregator library (`template RecurserAggregator`); the generated main includes it.
+pub const RECURSER_AGGREGATOR_CIRCOM: &str =
+    include_str!("../circom/recurser_aggregator_lib.circom");
+pub const RECURSER_AGGREGATOR_FILENAME: &str = "recurser_aggregator_lib.circom";
 /// `GetPublic{LE,BE}` for reading typed values from the 64-slot publics array.
 pub const PUBLICS_HELPERS_CIRCOM: &str = include_str!("../circom_helpers/publics_helpers.circom");
 pub const PUBLICS_HELPERS_FILENAME: &str = "publics_helpers.circom";
-
-fn render(template_src: &str, ctx: &Context) -> Result<String> {
-    let mut tera = Tera::default();
-    tera.add_raw_template("t", template_src)?;
-    Ok(tera.render("t", ctx)?)
-}
-
-#[derive(Debug, Clone)]
-pub struct StarkInputBlocks<'a> {
-    pub define_a: &'a str,
-    pub define_b: &'a str,
-    pub assign_a: &'a str,
-    pub assign_b: &'a str,
-}
 
 /// Reserved public slot for `is_vadcop_final_proof` (1 = raw leaf, 0 =
 /// aggregator output). It is a `signal output` circom orders ahead of the input
@@ -31,12 +18,11 @@ pub const IS_VADCOP_FINAL_SLOT: usize = 0;
 /// second dependency.
 pub use zisk_verifier::ZISK_PUBLICS;
 
-// aggregator.circom.tera hardcodes VK_BASE = 1, assuming the flag sits in
-// slot 0; a nonzero value would alias a programVK/user-publics slot. Pin the
-// coupling so retuning the const fails the build.
+// recurser_aggregator_lib.circom reads the flag from slot 0 and hardcodes VK_BASE = 1; a nonzero
+// slot would alias a programVK/user-publics slot. Pin the coupling so retuning the const fails the build.
 const _: () = assert!(
     IS_VADCOP_FINAL_SLOT == 0,
-    "aggregator.circom.tera hardcodes VK_BASE = 1; IS_VADCOP_FINAL_SLOT must be 0"
+    "recurser_aggregator_lib.circom hardcodes slot 0 and VK_BASE = 1; IS_VADCOP_FINAL_SLOT must be 0"
 );
 
 /// The optional single normalization circuit applied to every leaf.
@@ -266,15 +252,15 @@ fn split_includes(body: &str) -> (Vec<String>, String) {
     (includes, rest)
 }
 
+/// The recurser main: the setup's data as `rec_*()` functions, the user circuits behind fixed-shape
+/// adapters, and `RecurserAggregator` (circom/recurser_aggregator_lib.circom) instantiated for them.
 pub fn gen_recurser(
     verifier_filename: &str,
     zisk_vk: &[String],
-    stark_inputs: &StarkInputBlocks<'_>,
     templates: &CircomTemplates,
 ) -> Result<String> {
     templates.validate()?;
     let n_free = templates.n_free();
-    let n_publics_agg = templates.n_publics_agg;
     let program_index = templates.program_index();
 
     let (mut includes, aggregate_body) = split_includes(&templates.aggregate_publics);
@@ -285,31 +271,96 @@ pub fn gen_recurser(
     });
     includes.dedup();
 
-    let mut ctx = Context::new();
-    ctx.insert("verifier_filename", verifier_filename);
-    ctx.insert("circuit_includes", &includes);
-    ctx.insert("is_vadcop_final_slot", &IS_VADCOP_FINAL_SLOT);
-    ctx.insert("root_c_vadcop_final_zisk", &zisk_vk);
-    ctx.insert("aggregate_publics_template", &aggregate_body);
-    ctx.insert("n_free", &n_free);
-    ctx.insert("zisk_publics", &ZISK_PUBLICS);
-    ctx.insert("n_publics_agg", &n_publics_agg);
-    ctx.insert("n_programs", &templates.program_vks.len());
-    ctx.insert("program_vks", &templates.program_vks);
-    ctx.insert("program_index", &program_index);
-    match &normalize_body {
-        Some(body) => {
-            ctx.insert("normalize", &true);
-            ctx.insert("normalize_body", body);
-        }
-        None => ctx.insert("normalize", &false),
-    }
-    ctx.insert("define_stark_inputs_a", stark_inputs.define_a);
-    ctx.insert("define_stark_inputs_b", stark_inputs.define_b);
-    ctx.insert("assign_stark_inputs_a", stark_inputs.assign_a);
-    ctx.insert("assign_stark_inputs_b", stark_inputs.assign_b);
+    let vk4 = |vk: &[String]| format!("[{}]", vk.join(","));
+    // circom types dead branches too: an empty allow-list still returns one (unused) row.
+    let program_vks = match templates.program_vks.is_empty() {
+        true => "[[0,0,0,0]]".to_string(),
+        false => format!(
+            "[{}]",
+            templates.program_vks.iter().map(|vk| vk4(vk)).collect::<Vec<_>>().join(",")
+        ),
+    };
 
-    render(RECURSER_TMPL, &ctx)
+    let mut out = format!(
+        "pragma circom 2.1.0;\npragma custom_templates;\n\n\
+         include \"{verifier_filename}\";\n\
+         include \"{RECURSER_AGGREGATOR_FILENAME}\";\n\
+         include \"{PUBLICS_HELPERS_FILENAME}\";\n"
+    );
+    for inc in &includes {
+        out += inc;
+        out += "\n";
+    }
+    out += &format!(
+        "\n// AggregatePublics and NormalizePublics size their publics arrays as `[ZISK_PUBLICS()]`.\n\
+         function ZISK_PUBLICS() {{ return {ZISK_PUBLICS}; }}\n\
+         function rec_rootCVadcopFinalZisk() {{ return {}; }}\n\
+         function rec_programVKs() {{ return {program_vks}; }}\n\n",
+        vk4(zisk_vk)
+    );
+    out += &aggregate_body;
+    out += "\n";
+    if let Some(body) = &normalize_body {
+        out += body;
+        out += "\n";
+    }
+    out += &aggregate_adapter(n_free);
+    out += &normalize_adapter(normalize_body.is_some(), n_free, program_index);
+    out += &format!(
+        "\ncomponent main = RecurserAggregator(ZISK_PUBLICS(), {n_free}, {}, {}, {}, {});\n",
+        templates.program_vks.len(),
+        u8::from(normalize_body.is_some()),
+        u8::from(program_index),
+        templates.n_publics_agg,
+    );
+    Ok(out)
+}
+
+/// `AggregatePublics` behind the one shape `RecurserAggregator` calls.
+fn aggregate_adapter(n_free: usize) -> String {
+    let call = match n_free {
+        0 => "AggregatePublics(nPublicsAgg)(a_publics, b_publics)",
+        _ => "AggregatePublics(nFree, nPublicsAgg)(a_publics, b_publics, free_a, free_b)",
+    };
+    format!(
+        "\ntemplate AggregateAdapter(nFree, nPublicsAgg) {{
+    signal input a_publics[ZISK_PUBLICS()];
+    signal input b_publics[ZISK_PUBLICS()];
+    signal input free_a[nFree];
+    signal input free_b[nFree];
+    signal output out[nPublicsAgg];
+    out <== {call};
+}}\n"
+    )
+}
+
+/// `NormalizePublics` behind the one shape `RecurserAggregator` calls (never instantiated without one).
+/// `programIndex` sits under the `hasIndex` param: circom resolves a component's signals statically.
+fn normalize_adapter(normalize: bool, n_free: usize, program_index: bool) -> String {
+    // The index goes in before the user circuit's outputs are read.
+    let mut body = String::new();
+    if normalize {
+        let args = if n_free > 0 { "nFree" } else { "" };
+        let wire_index = if program_index { " n.programIndex <== programIndex;" } else { "" };
+        body +=
+            &format!("    component n = NormalizePublics({args});\n    n.publics <== publics;\n");
+        body += &format!("    if (hasIndex) {{ signal input programIndex;{wire_index} }}\n");
+        if n_free > 0 {
+            body += "    n.free_inputs <== free_inputs;\n    free_outputs <== n.free_outputs;\n";
+        }
+        body += "    recurser_publics <== n.recurser_publics;\n";
+    } else {
+        body += "    if (hasIndex) { signal input programIndex; }\n";
+        body += "    recurser_publics <== publics;\n    free_outputs <== free_inputs;\n";
+    }
+    format!(
+        "\ntemplate NormalizeAdapter(nFree, hasIndex) {{
+    signal input publics[ZISK_PUBLICS()];
+    signal input free_inputs[nFree];
+    signal output recurser_publics[ZISK_PUBLICS()];
+    signal output free_outputs[nFree];
+{body}}}\n"
+    )
 }
 
 #[cfg(test)]

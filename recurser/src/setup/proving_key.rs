@@ -8,16 +8,14 @@ use pil2_pilout::pilout_proxy::PilOutProxy;
 use pil2_stark_recurser::plonk2pil::r1cs::types::PlonkOptions;
 use pil2_stark_recurser::plonk2pil::{self, PlonkResult, SetupKind};
 use pil2_stark_recurser::stark2circom::{gen_stark_verifier, key_dispatch, StarkVerifierOptions};
-use proofman_common::hash_family::HashFamily;
-use proofman_common::proof_inputs::{proof_inputs, Origin};
-use proofman_common::StarkInfo;
+use pil2_stark_setup::commands::compile_pil::{run_compile_pil, CompilePilOptions};
 use pil2_stark_setup::io::fixed_cols;
 use pil2_stark_setup::output::witness_gen::WitnessTracker;
-use pil2_stark_setup::commands::compile_pil::{run_compile_pil, CompilePilOptions};
 use pil2_stark_setup::proving_key::bctree;
+use proofman_common::hash_family::HashFamily;
+use proofman_common::StarkInfo;
 
 use crate::artifacts::RecurserArtifacts;
-use crate::templates::StarkInputBlocks;
 use crate::{gen_recurser, CircomTemplates};
 
 pub struct RecurserConfig<'a> {
@@ -95,29 +93,24 @@ pub fn gen_recurser_setup(
     )
     .context("Failed to write publics_helpers circom")?;
 
-    // The two proofs are unrelated: each verifier reads its own publics and proof.
+    // RecurserAggregator wires only publics and the flat proof into StarkVerifierGL.
     let info = StarkInfo::try_from_value(config.stark_info)
         .context("Failed to parse vadcop_final stark_info")?;
-    let (define_a, assign_a) = stark_inputs(&info, "a_sv", "vA")?;
-    let (define_b, assign_b) = stark_inputs(&info, "b_sv", "vB")?;
+    if info.proofvalues_map.as_ref().is_some_and(|m| !m.is_empty()) {
+        bail!("the recurser verifies proofs without proof values");
+    }
 
-    let stark_inputs = StarkInputBlocks {
-        define_a: define_a.as_str(),
-        define_b: define_b.as_str(),
-        assign_a: assign_a.as_str(),
-        assign_b: assign_b.as_str(),
-    };
+    fs::write(
+        circom_dir.join(crate::templates::RECURSER_AGGREGATOR_FILENAME),
+        crate::templates::RECURSER_AGGREGATOR_CIRCOM,
+    )
+    .context("Failed to write recurser_aggregator circom")?;
 
     let circom_out = circom_dir.join(format!("{}.circom", template));
     {
-        let circom_src = gen_recurser(
-            verifier_name,
-            &config.zisk_vk[..],
-            &stark_inputs,
-            config.circom_templates,
-        )
-        .map_err(anyhow::Error::new)
-        .context("gen_recurser failed")?;
+        let circom_src = gen_recurser(verifier_name, &config.zisk_vk[..], config.circom_templates)
+            .map_err(anyhow::Error::new)
+            .context("gen_recurser failed")?;
         fs::write(&circom_out, &circom_src).context("Failed to write recurser circom")?;
     }
 
@@ -177,8 +170,9 @@ pub fn gen_recurser_setup(
         blake3_lanes: None,
         min_n_bits: None,
     };
-    let plonk_result: PlonkResult = plonk2pil::plonk2pil(&r1cs_data, SetupKind::Aggregation, &plonk_opts)
-        .context("plonk2pil failed in recurser setup")?;
+    let plonk_result: PlonkResult =
+        plonk2pil::plonk2pil(&r1cs_data, SetupKind::Aggregation, &plonk_opts)
+            .context("plonk2pil failed in recurser setup")?;
 
     // The recurser's output proof must share vadcop_final's STARK domain so
     // it can be fed back into the next fold level (same circuit).
@@ -261,36 +255,4 @@ pub fn gen_recurser_setup(
 
     witness_tracker.await_all()?;
     Ok(())
-}
-
-/// One proof's inputs in zkin order (`<prefix>_<name>`, as proofman fills them positionally) and
-/// their wiring into `component <v> = StarkVerifierGL(0)`: the publics to `.publics`, the rest
-/// flattened into `.proof`.
-fn stark_inputs(info: &StarkInfo, prefix: &str, v: &str) -> Result<(String, String)> {
-    let (mut decl, mut wire, mut at) = (String::new(), String::new(), 0u64);
-    wire += &format!("    component {v} = StarkVerifierGL(0);\n");
-    for i in proof_inputs(info).map_err(anyhow::Error::msg)? {
-        let shape: String = i.dims.iter().map(|d| format!("[{d}]")).collect();
-        let name = format!("{prefix}_{}", i.name);
-        decl += &format!("    signal input {name}{shape};\n");
-        match i.origin {
-            Origin::Publics => wire += &format!("    {v}.publics <== {name};\n"),
-            Origin::ProofValues => bail!("the recurser verifies proofs without proof values"),
-            Origin::Proof | Origin::Unread => {
-                let vars: Vec<String> = (0..i.dims.len()).map(|d| format!("i{d}")).collect();
-                let mut flat = String::from("0");
-                for (var, d) in vars.iter().zip(&i.dims) {
-                    flat = format!("({flat}) * {d} + {var}");
-                }
-                let idx: String = vars.iter().map(|var| format!("[{var}]")).collect();
-                let mut line = format!("{v}.proof[{at} + {flat}] <== {name}{idx};");
-                for (var, d) in vars.iter().zip(&i.dims).rev() {
-                    line = format!("for (var {var} = 0; {var} < {d}; {var}++) {{ {line} }}");
-                }
-                wire += &format!("    {line}\n");
-                at += i.words();
-            }
-        }
-    }
-    Ok((decl, wire))
 }

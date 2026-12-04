@@ -11,7 +11,8 @@
 use std::fs;
 use std::process::Command;
 
-use zisk_recurser::{gen_recurser, templates::StarkInputBlocks, CircomTemplates, NormalizeCircuit};
+use zisk_recurser::templates::{RECURSER_AGGREGATOR_CIRCOM, RECURSER_AGGREGATOR_FILENAME};
+use zisk_recurser::{gen_recurser, CircomTemplates, NormalizeCircuit};
 
 mod common;
 use common::{
@@ -25,11 +26,14 @@ const STUB_VERIFIER_FILENAME: &str = "stub_verifier.circom";
 /// One branch combination: (label, normalize, aggregate body, n_free, allow-list).
 type BranchCase = (&'static str, Option<NormalizeCircuit>, &'static str, usize, Vec<[String; 4]>);
 
-/// Stub STARK verifier: exposes only what the aggregator touches — `publics[69]`
-/// and a `rootCIn[4]` input driven by its rootC mux.
+/// Stub STARK verifier with the key data the aggregator reads: `StarkVerifierGL(0)` with
+/// `publics[key_nPublics(0)]`, a one-word `proof` and a `rootCIn[4]` driven by its rootC mux.
 const STUB_VERIFIER: &str = r#"pragma circom 2.1.0;
-template StubVerifier() {
-    signal input publics[69];
+function key_nPublics(k) { return 69; }
+function key_proofSize(k) { return 1; }
+template StarkVerifierGL(k) {
+    signal input proof[key_proofSize(k)];
+    signal input publics[key_nPublics(k)];
     signal input rootCIn[4];
     // Consume inputs so circom does not warn/error on unused signals.
     signal sink;
@@ -37,6 +41,7 @@ template StubVerifier() {
     for (var i = 0; i < 69; i++) { acc += publics[i]; }
     for (var i = 0; i < 4; i++) { acc += rootCIn[i]; }
     sink <== acc;
+    _ <== proof[0];
 }"#;
 
 /// Stub `mux1.circom`: a real, sound linear MultiMux1 (sel in {0,1}).
@@ -52,7 +57,7 @@ template MultiMux1(n) {
     }
 }"#;
 
-/// Stub `iszero.circom` (only pulled in when an allow-list is configured).
+/// Stub `iszero.circom` (the allow-list membership).
 const STUB_ISZERO: &str = r#"pragma circom 2.1.0;
 template IsZero() {
     signal input in;
@@ -65,17 +70,6 @@ template IsZero() {
 
 /// Empty stub: the aggregator body calls none of its templates.
 const STUB_PUBLICS_HELPERS: &str = r#"pragma circom 2.1.0;"#;
-
-/// Declares what the aggregator reads (`a_sv_publics`/`b_sv_publics`) and
-/// instantiates the stub verifier so its `vA.rootCIn`/`vB.rootCIn` writes resolve.
-fn stub_stark() -> StarkInputBlocks<'static> {
-    StarkInputBlocks {
-        define_a: "    signal input a_sv_publics[69];\n    component vA = StubVerifier();",
-        define_b: "    signal input b_sv_publics[69];\n    component vB = StubVerifier();",
-        assign_a: "    for (var i = 0; i < 69; i++) { vA.publics[i] <== a_sv_publics[i]; }",
-        assign_b: "    for (var i = 0; i < 69; i++) { vB.publics[i] <== b_sv_publics[i]; }",
-    }
-}
 
 fn zisk_vk() -> [String; 4] {
     ["1".into(), "2".into(), "3".into(), "4".into()]
@@ -96,7 +90,7 @@ fn circom_available() -> bool {
 /// Render the aggregator, drop it plus stub includes into a fresh temp dir, and
 /// run `circom --r1cs`. Panics with circom's stderr on a compile error.
 fn assert_compiles(label: &str, templates: &CircomTemplates) {
-    let out = gen_recurser(STUB_VERIFIER_FILENAME, &zisk_vk(), &stub_stark(), templates)
+    let out = gen_recurser(STUB_VERIFIER_FILENAME, &zisk_vk(), templates)
         .unwrap_or_else(|e| panic!("[{label}] gen_recurser failed: {e}"));
 
     let dir = std::env::temp_dir().join(format!("recurser_circom_compile_{label}"));
@@ -105,6 +99,7 @@ fn assert_compiles(label: &str, templates: &CircomTemplates) {
 
     fs::write(dir.join("recurser_aggregator.circom"), &out).unwrap();
     fs::write(dir.join(STUB_VERIFIER_FILENAME), STUB_VERIFIER).unwrap();
+    fs::write(dir.join(RECURSER_AGGREGATOR_FILENAME), RECURSER_AGGREGATOR_CIRCOM).unwrap();
     fs::write(dir.join("mux1.circom"), STUB_MUX1).unwrap();
     fs::write(dir.join("iszero.circom"), STUB_ISZERO).unwrap();
     fs::write(dir.join("publics_helpers.circom"), STUB_PUBLICS_HELPERS).unwrap();
@@ -156,6 +151,13 @@ fn aggregator_circom_compiles_all_branches() {
             program_vks(),
         ),
         (
+            "allowlist1_indexed_normalize_nfree1",
+            Some(NormalizeCircuit { body: NORMALIZE_1_FREE_INDEXED.to_string() }),
+            AGGREGATE_1_FREE,
+            1,
+            program_vks()[..1].to_vec(),
+        ),
+        (
             "allowlist_normalize_nfree0",
             Some(NormalizeCircuit { body: NORMALIZE_0_FREE_INDEXED.to_string() }),
             AGGREGATE_0_FREE,
@@ -202,13 +204,14 @@ fn program_index_is_the_leafs_allow_list_position() {
         n_publics_agg: zisk_recurser::templates::ZISK_PUBLICS,
         program_vks: vks.clone(),
     };
-    let out = gen_recurser(STUB_VERIFIER_FILENAME, &zisk_vk(), &stub_stark(), &templates).unwrap();
+    let out = gen_recurser(STUB_VERIFIER_FILENAME, &zisk_vk(), &templates).unwrap();
 
     let dir = std::env::temp_dir().join(format!("recurser_program_index_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("agg.circom"), &out).unwrap();
     fs::write(dir.join(STUB_VERIFIER_FILENAME), STUB_VERIFIER).unwrap();
+    fs::write(dir.join(RECURSER_AGGREGATOR_FILENAME), RECURSER_AGGREGATOR_CIRCOM).unwrap();
     fs::write(dir.join("mux1.circom"), STUB_MUX1).unwrap();
     fs::write(dir.join("iszero.circom"), STUB_ISZERO).unwrap();
     fs::write(dir.join("publics_helpers.circom"), STUB_PUBLICS_HELPERS).unwrap();
@@ -261,7 +264,7 @@ fn program_index_is_the_leafs_allow_list_position() {
     };
     for k in 0..3 {
         let w = witness_of(
-            serde_json::json!({ "a_sv_publics": leaf(k), "b_sv_publics": leaf(1), "rootCRecurserAgg": ["9", "9", "9", "9"] }),
+            serde_json::json!({ "a_sv_publics": leaf(k), "b_sv_publics": leaf(1), "rootCRecurserAgg": ["9", "9", "9", "9"], "a_proof": ["0"], "b_proof": ["0"] }),
         );
         // Witness 0 is the constant 1; the main outputs follow, aggregatedPublics[5] is user public 0.
         assert_eq!(w[1 + 5], (1000 + k).to_string(), "leaf of allow-list program {k}");
@@ -272,9 +275,9 @@ fn program_index_is_the_leafs_allow_list_position() {
     let mut aggregate = leaf(2);
     aggregate[0] = "0".into();
     let w = witness_of(
-        serde_json::json!({ "a_sv_publics": aggregate, "b_sv_publics": leaf(1), "rootCRecurserAgg": ["9", "9", "9", "9"] }),
+        serde_json::json!({ "a_sv_publics": aggregate, "b_sv_publics": leaf(1), "rootCRecurserAgg": ["9", "9", "9", "9"], "a_proof": ["0"], "b_proof": ["0"] }),
     );
-    assert_eq!(w[signal("programIndexA")], "0", "an aggregate's program index");
-    assert_eq!(w[signal("programIndexB")], "1", "the leaf's program index");
+    assert_eq!(w[signal("programIndexA[0]")], "0", "an aggregate's program index");
+    assert_eq!(w[signal("programIndexB[0]")], "1", "the leaf's program index");
     let _ = fs::remove_dir_all(&dir);
 }
