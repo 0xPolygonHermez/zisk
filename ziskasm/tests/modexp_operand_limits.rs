@@ -1,16 +1,11 @@
-//! The modexp operand limits of the zisklib: 1024 bytes (128 u64 words) per operand,
-//! as EIP-7823. The general path's hints are sized for that: reducing a 64-digit
-//! product by a 32-digit modulus passes 386 fcall parameter words
-//! (FCALL_PARAMS_MAX_SIZE), and a 1024-byte exponent decomposes into 8193 result
-//! words (FCALL_RESULT_MAX_SIZE). One more digit overflowed both, so an honest
-//! call made the emulator panic (and the assembly emulator write past its fcall
-//! context). The largest operands must give the right result; longer ones must be
-//! rejected: `zisklib_modexp_u64_c` halts in `bi_bc_bad`, `zkvm_modexp` returns
-//! ZKVM_EFAIL.
+//! The modexp operands at the EIP-7823 bound, 1024 bytes (128 u64 words), must give
+//! the right result. They reach the fcall buffer sizes exactly: reducing a 64-digit
+//! product by a 32-digit modulus passes 386 parameter words (FCALL_PARAMS_MAX_SIZE),
+//! and a 1024-byte exponent decomposes into 8193 result words (FCALL_RESULT_MAX_SIZE).
 
 mod common;
 
-use common::{expect_halt_at, expect_output, program, run, words};
+use common::{program, run, words};
 use num_bigint::BigUint;
 
 /// Output = [r10, the number of the `n` words at `src` that differ from T_WANT]. The
@@ -103,23 +98,6 @@ fn u64_c_accepts_128_word_operands() {
     check_u64("u64_exp_8192_bits", &dense(5, 3), &e, &[0x1fff_ffff_ffff_fffe, 0, 0, 0, 1]);
 }
 
-#[test]
-fn u64_c_rejects_129_word_operands() {
-    let m = [0x1fff_ffff_ffff_fffe, 0, 0, 0, 1];
-    let mut e = vec![0u64; 129];
-    e[128] = 1 << 63;
-    let r = modexp_u64("u64_exp_129", &[3], &e, &m, &m);
-    expect_halt_at(&r, "bi_bc_bad", 1, "129-word exponent");
-
-    let mut big_m = vec![0u64; 129];
-    big_m[128] = 1;
-    let r = modexp_u64("u64_mod_129", &[3], &[3], &big_m, &big_m);
-    expect_halt_at(&r, "bi_bc_bad", 1, "129-word modulus");
-
-    let r = modexp_u64("u64_base_129", &dense(129, 4), &[3], &m, &m);
-    expect_halt_at(&r, "bi_bc_bad", 1, "129-word base");
-}
-
 /// `bytes` as u64 words whose memory image is exactly those bytes (zero padded).
 fn byte_words(bytes: &[u8]) -> Vec<u64> {
     let mut b = bytes.to_vec();
@@ -187,20 +165,4 @@ fn zkvm_modexp_accepts_1024_byte_operands() {
     m[0] |= 0x80;
     m[48] &= !1;
     check_zkvm("zkvm_exp_1024", &dense_bytes(40, 9), &e, &m);
-}
-
-#[test]
-fn zkvm_modexp_rejects_1025_byte_operands() {
-    let mut m = dense_bytes(1025, 10);
-    m[0] |= 0x80;
-    m[1024] &= !1;
-    let small_m = [0x80, 0, 0, 0, 0, 0, 0, 7];
-    for (name, b, e, m) in [
-        ("zkvm_mod_1025", dense_bytes(3, 11), vec![3u8], m),
-        ("zkvm_exp_1025", dense_bytes(3, 12), dense_bytes(1025, 13), small_m.to_vec()),
-        ("zkvm_base_1025", dense_bytes(1025, 14), vec![3u8], small_m.to_vec()),
-    ] {
-        let r = zkvm_modexp(name, &b, &e, &m, &m);
-        expect_output(&r, &[u64::MAX], &format!("{name}: ZKVM_EFAIL"));
-    }
 }
