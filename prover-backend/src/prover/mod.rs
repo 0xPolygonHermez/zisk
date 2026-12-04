@@ -294,16 +294,6 @@ impl BackendProverOpts {
         self
     }
 
-    /// No effect any more: the witness phase fits what it collects in the memory free, and a proof
-    /// says when it ran short of it ([`crate::ProveOutput::get_collect_memory`]).
-    #[deprecated(
-        note = "no effect: the witness phase fits its work in the free memory by itself; see \
-                `ProveOutput::get_collect_memory` and `memory_margin`"
-    )]
-    pub fn minimal_memory(self) -> Self {
-        self
-    }
-
     /// Set the verbosity level (`0` = quiet).
     pub fn verbose(mut self, level: u8) -> Self {
         self.verbose = level;
