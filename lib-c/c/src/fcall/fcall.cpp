@@ -1179,12 +1179,17 @@ int BinDecompCtx (
                 started = true;
             }
 
-            // If started, record the bit
+            // If started, record the bit, after checking it fits in result[1..]
             if (started)
             {
+                if (1 + ctx->result_size >= FCALL_RESULT_MAX_SIZE)
+                {
+                    printf("BinDecompCtx() Bit length exceeds %d bits\n", FCALL_RESULT_MAX_SIZE - 1);
+                    ctx->result_size = 0;
+                    return -1;
+                }
                 ctx->result[1 + ctx->result_size] = bit;
                 ctx->result_size += 1;
-                assert(ctx->result_size < FCALL_RESULT_MAX_SIZE);
             }
         }
     }
