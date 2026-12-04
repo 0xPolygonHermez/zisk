@@ -1014,6 +1014,7 @@ int Uint256InvCtx (
 //                    _r[9..12] = qm: modulus / gcd (zeroed when flag == 1)
 // On the no-inverse path (flag == 0) the gcd together with the cofactors qa, qm form a
 // witness that gcd(a, modulus) > 1, mirroring the Rust host implementation.
+// It assumes that modulus != 0 and fails otherwise.
 int Uint256InvMod (
     const uint64_t * _a, // 4 x 64 bits (a) + 4 x 64 bits (modulus)
           uint64_t * _r  // 1 x 64 bits (flag) + 12 x 64 bits (w, qa, qm)
@@ -1023,11 +1024,10 @@ int Uint256InvMod (
     array2scalar(_a, a);
     array2scalar(_a + 4, modulus);
 
-    // Modulo 0 there is no inverse.
     if (modulus == 0)
     {
-        for (int i = 0; i < 13; i++) _r[i] = 0;
-        return 0;
+        printf("Uint256InvMod() Modulus is zero\n");
+        return -1;
     }
 
     mpz_class inv;

@@ -9,6 +9,8 @@ use crate::zisklib::ModInvResult;
 /// If `flag` is 1 the inverse exists and is held in `w0..3` (the cofactor limbs are zero).
 /// If `flag` is 0 no inverse exists and `w0..3` holds `gcd(a, modulus)`, `qa0..3 = a / gcd`,
 /// `qm0..3 = modulus / gcd`, a witness proving `gcd(a, modulus) > 1`.
+///
+/// It assumes that `modulus != 0` and panics otherwise (see [`uint256_inv_mod`]).
 pub fn fcall_uint256_inv_mod(params: &[u64], results: &mut [u64]) -> i64 {
     // Get the input
     let a = &params[0..4].try_into().unwrap();
@@ -32,10 +34,11 @@ pub fn fcall_uint256_inv_mod(params: &[u64], results: &mut [u64]) -> i64 {
     13
 }
 
+/// Compute `a^(-1) mod modulus`, or a witness that `gcd(a, modulus) > 1` if it does not exist.
+///
+/// It assumes that `modulus != 0` and panics otherwise.
 pub fn uint256_inv_mod(a: &[u64; 4], modulus: &[u64; 4]) -> ModInvResult {
-    if *modulus == [0; 4] {
-        return ModInvResult::NoInverse { gcd: [0; 4], qa: [0; 4], qm: [0; 4] };
-    }
+    assert!(*modulus != [0; 4], "uint256_inv_mod: modulus must be non-zero");
 
     let a_big = biguint_from_u64_digits(a);
     let modulus_big = biguint_from_u64_digits(modulus);
@@ -73,16 +76,12 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "modulus must be non-zero")]
     fn test_inv_mod_modulus_zero() {
-        // No inverse modulo 0, and an all-zero witness instead of a panic.
-        let modulus = [0, 0, 0, 0];
-        for a in [[0, 0, 0, 0], [1, 0, 0, 0], [5, 0, 0, 0], [u64::MAX; 4]] {
-            let params = [a, modulus].concat();
-            let mut results = [0xff; 13];
-            let n = fcall_uint256_inv_mod(&params, &mut results);
-            assert_eq!(n, 13);
-            assert_eq!(results, [0; 13]);
-        }
+        // A zero modulus violates the precondition and is rejected.
+        let params = [[1, 0, 0, 0], [0, 0, 0, 0]].concat();
+        let mut results = [0; 13];
+        fcall_uint256_inv_mod(&params, &mut results);
     }
 
     #[test]
