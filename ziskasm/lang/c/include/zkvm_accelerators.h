@@ -130,9 +130,8 @@ zkvm_status zkvm_secp256r1_verify(const zkvm_secp256r1_hash* msg,
                                   const zkvm_secp256r1_pubkey* pubkey, bool* verified);
 
 /* Modular exponentiation (precompile 0x05). base_len, exp_len and mod_len must each
- * be <= 1024 bytes (the EIP-7823 bound): the .zisk implementation sizes its division
- * and bit-decomposition hints for 1024-byte operands and returns ZKVM_EFAIL for a
- * longer one. */
+ * be <= 1056 bytes: the .zisk implementation assembles operands in fixed-size limb
+ * buffers and returns ZKVM_EFAIL for a longer one. */
 zkvm_status zkvm_modexp(const uint8_t* base, size_t base_len,
                         const uint8_t* exp, size_t exp_len,
                         const uint8_t* modulus, size_t mod_len, uint8_t* output);

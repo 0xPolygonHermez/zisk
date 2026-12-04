@@ -813,7 +813,7 @@ zkvmcall! {
     ///
     /// # Safety
     /// `base`/`exp`/`modulus` point to their respective `*_len` readable u64s, with
-    /// each length in `1..=MODEXP_MAX_LIMBS` (128): a zero-length modulus aborts the
+    /// each length in `1..=MODEXP_MAX_LIMBS` (132): a zero-length modulus aborts the
     /// emulator, and a zero-length base or a longer operand ends the program. `result`
     /// must be writable for at least `modulus_len.next_multiple_of(4).max(4)` u64s: the
     /// edge-case paths (zero/one modulus value, zero exponent, zero/one base) write a
@@ -830,14 +830,13 @@ zkvmcall! {
     ) -> usize
 }
 
-/// Largest operand `zisklib_modexp_u64_c` accepts, in u64 limbs (= 1024 bytes, the
-/// EIP-7823 bound).
+/// Largest operand `zisklib_modexp_u64_c` accepts, in u64 limbs (= 1056 bytes).
 ///
-/// The `.zisk` routine's division and bit-decomposition hints are sized for operands
-/// of at most 128 limbs (FCALL_PARAMS_MAX_SIZE / FCALL_RESULT_MAX_SIZE). It does
+/// The `.zisk` routine stages operands in statically sized scratch buffers
+/// (`BI_BASEPAD` / `BI_MODPAD` / `BI_BITS` / `BI_RECEXP`, all `u64[132]`). It does
 /// guard the bound, but its failure path is `end` — it **halts the VM** rather than
 /// returning — so [`modexp_u64`] checks it first and panics with a message instead.
-pub const MODEXP_MAX_LIMBS: usize = 128;
+pub const MODEXP_MAX_LIMBS: usize = 132;
 
 /// Ergonomic API over [`zkvm_zisklib_modexp_u64_c`]: computes `base^exp mod modulus`
 /// where all operands are little-endian u64 limb slices. Writes the result to
