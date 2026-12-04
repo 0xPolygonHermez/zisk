@@ -18,7 +18,7 @@ use zisk_pil::get_packed_info;
 
 use anyhow::{anyhow, Result};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::PathBuf,
     sync::{Arc, RwLock},
 };
@@ -583,6 +583,19 @@ pub trait ProverEngine {
     /// Aggregation arity of the loaded proving key.
     fn aggregation_arity(&self) -> usize;
 
+    /// Weight of one instance of each AIR of the loaded proving key, by AIR name, as proofman
+    /// counts it when it distributes the instances of a job: basic proof, recursion and
+    /// compressor.
+    fn distribution_weights(&self) -> BTreeMap<String, u64>;
+
+    /// Instances of each AIR of the loaded proving key that one recursive1 proof takes, by AIR
+    /// name (the key's `r1BatchSize`; 1 = one proof per instance).
+    fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize>;
+
+    /// Instances of the current job beyond the executor's plan, by AIR name: the std tables
+    /// proofman adds.
+    fn std_instances(&self) -> Result<BTreeMap<String, usize>>;
+
     /// The Vadcop verification key (`minimal` selects the minimal variant).
     fn get_vadcop_vk(&self, minimal: bool) -> Result<Vec<u64>>;
 
@@ -1028,6 +1041,24 @@ impl<C: ZiskBackend> ZiskProver<C> {
     /// Aggregation arity of the loaded proving key.
     pub fn aggregation_arity(&self) -> usize {
         self.prover.aggregation_arity()
+    }
+
+    /// Weight of one instance of each AIR of the loaded proving key, by AIR name, as proofman
+    /// counts it when it distributes the instances of a job.
+    pub fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        self.prover.distribution_weights()
+    }
+
+    /// Instances of each AIR of the loaded proving key that one recursive1 proof takes, by AIR
+    /// name.
+    pub fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        self.prover.recursive1_batch_sizes()
+    }
+
+    /// Instances of the current job beyond the executor's plan, by AIR name: the std tables
+    /// proofman adds.
+    pub fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        self.prover.std_instances()
     }
 
     /// Broadcast data to all MPI processes.

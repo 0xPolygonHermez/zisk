@@ -84,8 +84,17 @@ typedef enum {
     Fast = 0,
     MinimalTrace = 1,
     RomHistogram = 2,
+#ifdef TRACE_TARGET_OC
+    OpCounts = 3, // No trace, as fast, plus the counters of op_counts.c
+#endif
     MemOp = 7,
 } GenMethod;
+
+// The hooks of the op-counts method. Here, not in server.c, which calls them: that file gains no
+// line above its asserts, so what the other emulators compile of it is unchanged to the line
+#ifdef TRACE_TARGET_OC
+#include "op_counts.hpp"
+#endif
 
 // Default generation method, can be overridden by the --gen argument
 extern GenMethod gen_method;

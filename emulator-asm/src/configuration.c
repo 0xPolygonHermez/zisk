@@ -29,6 +29,9 @@ void print_usage (void)
     asm_printf("\t--gen=0|--generate_fast\n");
     asm_printf("\t--gen=1|--generate_minimal_trace\n");
     asm_printf("\t--gen=2|--generate_rom_histogram\n");
+#ifdef TRACE_TARGET_OC
+    asm_printf("\t--gen=3|--generate_op_counts\n");
+#endif
     asm_printf("\t--gen=7|--generate_mem_op\n");
     asm_printf("\t--shutdown\n");
     asm_printf("\t--mt <number_of_mt_requests>\n");
@@ -104,6 +107,14 @@ void parse_arguments(int argc, char *argv[])
                 number_of_selected_generation_methods++;
                 continue;
             }
+#ifdef TRACE_TARGET_OC
+            if ( (strcmp(argv[i], "--gen=3") == 0) || (strcmp(argv[i], "--generate_op_counts") == 0))
+            {
+                gen_method = OpCounts;
+                number_of_selected_generation_methods++;
+                continue;
+            }
+#endif
             if ( (strcmp(argv[i], "--gen=7") == 0) || (strcmp(argv[i], "--generate_mem_op") == 0))
             {
                 gen_method = MemOp;
@@ -577,6 +588,9 @@ void configure (void)
     switch (gen_method)
     {
         case Fast:
+#ifdef TRACE_TARGET_OC
+        case OpCounts: // Served as fast: same shared memories, same request
+#endif
         {
             strcpy(shmem_control_input_name, shm_prefix);
             if (share_input_shm)

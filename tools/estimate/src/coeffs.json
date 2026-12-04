@@ -1,0 +1,474 @@
+{
+ "setup": "zisk 1.5.0-alpha blake3, verkey 95ae4ebf4cf0cba12010bda3084d73523a8da2acff3cfe0aec13f21c2440a0ea",
+ "cpu": "Intel(R) Core(TM) i9-14900K",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "note": "Fitted by zisk-estimate-fit on 2275 measured workers of 325 inputs (220 mainnet blocks, 105 Osaka benchmark blocks; jobs of 1, 2 and 4 workers) with zisk pre-develop-1.5.0-alpha c7d395551 (pil2-proofman 8540a90d). What the fit does not determine comes from the table of the previous proving key (verkey acb0217c792663c42bbbbcc7627ee22d17b1e746f95ff22a7318bad3d283a240): the costs of the AIRs no measured worker owns, link_mb_per_s and fold_replays. send_s is read from the logs of a 4-worker cluster (the coordinator's fold minus the worker's own fold and two hops).",
+ "constants": {
+  "exec_ratio": 1.0696903766637806,
+  "phase1_const_s": 0.0575698581174307,
+  "keccakf_saving_s": 0.04197203836769884,
+  "main_during_emulation_saving_s": 0.033905810848708105,
+  "phase1_sigma_s": 0.03705424416670644,
+  "phase2_const_s": -0.07655839676367739,
+  "lacks_keccakf_or_main_s": 0.03602184945817505,
+  "phase2_sigma_s": 0.02148810834088541,
+  "final_stark_minimal_s": 0.23614330249999999,
+  "final_stark_s": 0.11447790699999999,
+  "link_mb_per_s": 294.0517365360282,
+  "recursive2_mb": 0.80628,
+  "recursive2_s": 0.099518106,
+  "send_s": 0.0183,
+  "fold_replays": 1000,
+  "aggregation_arity": 2
+ },
+ "execution_costs": {
+  "const_s": 0.03459898898809728,
+  "call_scale": 0.963624507209491,
+  "call_ns": {
+   "add256": 6.112931590701703,
+   "arith_eq_384_arith384_mod": 72.90790224140348,
+   "arith_eq_384_bls12_381_complex_add": 21.769535659001175,
+   "arith_eq_384_bls12_381_complex_mul": 136.49664597612,
+   "arith_eq_384_bls12_381_complex_sub": 19.37317010185949,
+   "arith_eq_384_bls12_381_curve_add": 1336.8140991528278,
+   "arith_eq_384_bls12_381_curve_dbl": 1369.5194875131588,
+   "arith_eq_arith256": 18.18853309616966,
+   "arith_eq_arith256_mod": 62.62254870313515,
+   "arith_eq_bn254_complex_add": 19.875050801776105,
+   "arith_eq_bn254_complex_mul": 78.07862044003538,
+   "arith_eq_bn254_complex_sub": 19.753104752933652,
+   "arith_eq_bn254_curve_add": 856.8093723302395,
+   "arith_eq_bn254_curve_dbl": 872.2592622193208,
+   "arith_eq_secp256k1_add": 909.8313939486554,
+   "arith_eq_secp256k1_dbl": 936.5508404563033,
+   "arith_eq_secp256r1_add": 849.579415937563,
+   "arith_eq_secp256r1_dbl": 872.603023122708,
+   "blake2b": 16.546178300185034,
+   "fcall_bigint_div": 242.28713604327254,
+   "fcall_bin_decomp": 323.33441789453303,
+   "fcall_bls12_381_fp2_inv": 1375.6452471489854,
+   "fcall_bls12_381_fp2_sqrt": 163067.39079791668,
+   "fcall_bls12_381_fp_inv": 1412.3675853086654,
+   "fcall_bls12_381_fp_sqrt": 14869.243055589912,
+   "fcall_bls12_381_twist_add_line_coeffs": 1719.6758743280154,
+   "fcall_bls12_381_twist_dbl_line_coeffs": 1745.860371105811,
+   "fcall_bn254_fp2_inv": 879.5911638648781,
+   "fcall_bn254_fp_inv": 832.2496882639448,
+   "fcall_bn254_twist_add_line_coeffs": 1089.2612641096373,
+   "fcall_bn254_twist_dbl_line_coeffs": 1103.4361812287311,
+   "fcall_input_ready": 0.0,
+   "fcall_secp256k1_fn_inv": 951.6529752080884,
+   "fcall_secp256k1_fp_sqrt": 4339.491020247004,
+   "fcall_secp256k1_glv_decompose": 382.0303386678304,
+   "fcall_secp256r1_fn_inv": 545.1725137403997,
+   "fcall_uint256_div": 133.39916377351142,
+   "keccakf": 170.40346832918067,
+   "sha256f": 35.347313201239125
+  },
+  "operation_ns": {
+   "dma_64_aligned_memcpy": 8.551184311436753,
+   "dma_64_aligned_memset": 5.646388112417396,
+   "mem_ops_words": 1.697950455651954,
+   "min_trace_words": 0.28965438835454355,
+   "steps": 0.5368661030650304
+  }
+ },
+ "std_instances": {
+  "VirtualTableZisk1": 1
+ },
+ "compute_units_per_worker": 1,
+ "air_costs": {
+  "Add256": {
+   "phase1_ms": 7.694185208354465,
+   "phase2_ms": 161.044433356377,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2625634304
+  },
+  "Arith": {
+   "phase1_ms": 13.253206962084924,
+   "phase2_ms": 168.8892908298307,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2831155200
+  },
+  "Arith256X": {
+   "phase1_ms": 0.7385439405084753,
+   "phase2_ms": 158.2394271481278,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2690646016
+  },
+  "Arith256XLarge": {
+   "phase1_ms": 0.0,
+   "phase2_ms": 156.91862424324708,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3007315968
+  },
+  "ArithBn254": {
+   "phase1_ms": 3.70721021380717,
+   "phase2_ms": 172.20349666415402,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2728394752
+  },
+  "ArithBn254Large": {
+   "phase1_ms": 12.315376460419936,
+   "phase2_ms": 180.36049787269798,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3082813440
+  },
+  "ArithEq": {
+   "phase1_ms": 7.380537669899762,
+   "phase2_ms": 171.77860600483663,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2766143488
+  },
+  "ArithEq384": {
+   "phase1_ms": 3.6537992763325398,
+   "phase2_ms": 180.9023581941837,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2843738112
+  },
+  "ArithEq384Large": {
+   "phase1_ms": 17.938505145551552,
+   "phase2_ms": 220.3384055602627,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3313500160
+  },
+  "ArithEqLarge": {
+   "phase1_ms": 25.92168310733183,
+   "phase2_ms": 204.9090983884156,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3158310912
+  },
+  "ArithSecp256K1": {
+   "phase1_ms": 3.50992068879276,
+   "phase2_ms": 162.39376672795436,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2715811840
+  },
+  "ArithSecp256K1Large": {
+   "phase1_ms": 11.214289758428114,
+   "phase2_ms": 172.29092507396638,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3057647616
+  },
+  "Binary": {
+   "phase1_ms": 18.33640472529968,
+   "phase2_ms": 172.60507632157578,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2977955840
+  },
+  "BinaryAdd": {
+   "phase1_ms": 5.6177968726141625,
+   "phase2_ms": 166.3047829795448,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2692743168
+  },
+  "BinaryAddHi": {
+   "phase1_ms": 5.163432881560518,
+   "phase2_ms": 166.03453208314292,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2726297600
+  },
+  "BinaryAddHiHuge": {
+   "phase1_ms": 25.256470699597344,
+   "phase2_ms": 196.73476744404738,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3254779904
+  },
+  "BinaryAddHiLarge": {
+   "phase1_ms": 10.960596990301612,
+   "phase2_ms": 180.04582503994766,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2902458368
+  },
+  "BinaryAddHuge": {
+   "phase1_ms": 20.918982776360053,
+   "phase2_ms": 195.65843247581466,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3170893824
+  },
+  "BinaryAddLarge": {
+   "phase1_ms": 10.174167535388358,
+   "phase2_ms": 178.91125555353068,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2860515328
+  },
+  "BinaryExtension": {
+   "phase1_ms": 17.95620839943922,
+   "phase2_ms": 181.52821885798716,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2961178624
+  },
+  "BinaryExtensionLarge": {
+   "phase1_ms": 31.7433464978754,
+   "phase2_ms": 201.01073392773336,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3397386240
+  },
+  "BinaryHuge": {
+   "phase1_ms": 115.69395868960302,
+   "phase2_ms": 270.9939253299211,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 4311744512
+  },
+  "BinaryLarge": {
+   "phase1_ms": 42.28489579951923,
+   "phase2_ms": 213.42456168749294,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3430940672
+  },
+  "Blake2br": {
+   "phase1_ms": 10.983256674259897,
+   "phase2_ms": 173.108478220192,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3013607424
+  },
+  "Blake2s": {
+   "phase1_ms": 6.544,
+   "phase2_ms": 171.0,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3162505216
+  },
+  "Blake3f": {
+   "phase1_ms": 13.087,
+   "phase2_ms": 193.1,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3233808384
+  },
+  "Dma": {
+   "phase1_ms": 9.144431288098934,
+   "phase2_ms": 167.4956718700929,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2705326080
+  },
+  "Dma64Aligned": {
+   "phase1_ms": 9.583024094529494,
+   "phase2_ms": 174.8537505950818,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2755657728
+  },
+  "Dma64AlignedLarge": {
+   "phase1_ms": 37.00681416186789,
+   "phase2_ms": 264.55366651276495,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3900702720
+  },
+  "Dma64AlignedMem": {
+   "phase1_ms": 9.60541214461234,
+   "phase2_ms": 160.30784128931947,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2642411520
+  },
+  "Dma64AlignedMemCpy": {
+   "phase1_ms": 7.187974994048528,
+   "phase2_ms": 174.0761911088957,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2713714688
+  },
+  "Dma64AlignedMemLarge": {
+   "phase1_ms": 12.377871564747565,
+   "phase2_ms": 184.50894849454494,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2910846976
+  },
+  "Dma64AlignedMemSet": {
+   "phase1_ms": 3.233924054305824,
+   "phase2_ms": 165.13243680018516,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2575302656
+  },
+  "DmaPrePost": {
+   "phase1_ms": 15.77767723908365,
+   "phase2_ms": 172.32843784990064,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2860515328
+  },
+  "DmaUnaligned": {
+   "phase1_ms": 11.537549845254084,
+   "phase2_ms": 149.59613990929682,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2608857088
+  },
+  "InputData": {
+   "phase1_ms": 6.262943372378994,
+   "phase2_ms": 164.7996504740858,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2751463424
+  },
+  "JumpDest": {
+   "phase1_ms": 9.129876105727892,
+   "phase2_ms": 165.46122501185798,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2734686208
+  },
+  "Keccakf": {
+   "phase1_ms": 93.05653651803895,
+   "phase2_ms": 391.2179490427977,
+   "recursive1_batch_size": 2,
+   "recursive_batch_ms": 109.12968211333546,
+   "distribution_weight": 6855589888
+  },
+  "KeccakfProxy": {
+   "phase1_ms": 45.138948298056626,
+   "phase2_ms": 284.7905470396484,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3791650816
+  },
+  "Main": {
+   "phase1_ms": 90.9270683273924,
+   "phase2_ms": 304.99915467259706,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 4496293888
+  },
+  "Mem": {
+   "phase1_ms": 27.261516081796707,
+   "phase2_ms": 194.1449837953062,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3204448256
+  },
+  "MemAlign": {
+   "phase1_ms": 9.06791816949379,
+   "phase2_ms": 149.7832273515025,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2634022912
+  },
+  "MemAlignByte": {
+   "phase1_ms": 7.360193860767533,
+   "phase2_ms": 173.5,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2759852032
+  },
+  "MemAlignByteLarge": {
+   "phase1_ms": 14.795673967840374,
+   "phase2_ms": 205.12276367104297,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3145728000
+  },
+  "MemAlignLarge": {
+   "phase1_ms": 33.61009092802684,
+   "phase2_ms": 204.6749093091168,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3414163456
+  },
+  "MemAlignReadByte": {
+   "phase1_ms": 3.1975544509749074,
+   "phase2_ms": 161.48086573276808,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2684354560
+  },
+  "MemAlignReadByteLarge": {
+   "phase1_ms": 9.99198101708585,
+   "phase2_ms": 180.6721554164962,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2994733056
+  },
+  "MemAlignWriteByte": {
+   "phase1_ms": 6.429,
+   "phase2_ms": 172.1,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2743074816
+  },
+  "Poseidon": {
+   "phase1_ms": 1.205,
+   "phase2_ms": 149.29999999999998,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2490892288
+  },
+  "Poseidon2KoalaBear": {
+   "phase1_ms": 22.386,
+   "phase2_ms": 228.2,
+   "recursive1_batch_size": 2,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 3791650816
+  },
+  "Rom": {
+   "phase1_ms": 30.78821437704137,
+   "phase2_ms": 161.72690394677457,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2709520384
+  },
+  "RomData": {
+   "phase1_ms": 4.2134222310758105,
+   "phase2_ms": 158.24593652045357,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2659188736
+  },
+  "Sha256f": {
+   "phase1_ms": 4.21747130820616,
+   "phase2_ms": 148.88626243478652,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2778726400
+  },
+  "TwistedEdwards": {
+   "phase1_ms": 1.177,
+   "phase2_ms": 147.7,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2476736512
+  },
+  "VirtualTableZisk0": {
+   "phase1_ms": 2.812190668848213,
+   "phase2_ms": 160.64122222871507,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2587885568
+  },
+  "VirtualTableZisk1": {
+   "phase1_ms": 5.28100000001545,
+   "phase2_ms": 170.39999999822945,
+   "recursive1_batch_size": 1,
+   "recursive_batch_ms": 0.0,
+   "distribution_weight": 2717908992
+  }
+ }
+}
