@@ -8,10 +8,9 @@
 ;   hints the bit decomposition, then recomposes and asserts it equals exp.
 zisklib_bin_decomp:
 	push r1
-	; Length guard: an exponent of at most 128 u64 words (len_e = r11), whose bit
-	; decomposition fits the fcall result (1 + 8192 words, FCALL_RESULT_MAX_SIZE)
-	; and BI_BITS / BI_RECEXP (132 words).
-	ltu(128, r11), j(bi_bc_bad)
+	; Length guard: BI_BITS / BI_RECEXP hold 132 u64 words. Reject an exponent
+	; longer than that (len_e = r11 > 132) rather than overrunning them.
+	ltu(132, r11), j(bi_bc_bad)
 	copyb(0, BI_EXPP) -> r5
 	copyb(r5, r10) -> 8[a + 0]
 	copyb(0, BI_LENB) -> r5
@@ -51,8 +50,8 @@ bi_bc_apd:
 	; NBITS is prover-supplied: require NBITS <= len_e*64. The recomposition check
 	; below compares only len_e limbs, so a hinted bit at position >= len_e*64 would
 	; escape it and still drive the exponentiation loop: a prover could compute
-	; base^(exp + k*2^(64*len_e)) while the check sees exp. With the len_e <= 128
-	; guard at entry this also bounds NBITS <= 8192, within BI_BITS/BI_RECEXP,
+	; base^(exp + k*2^(64*len_e)) while the check sees exp. With the len_e <= 132
+	; guard at entry this also bounds NBITS <= 8448, the size of BI_BITS/BI_RECEXP,
 	; so an over-long hint cannot write past them. Mirrors modexp.rs.
 	copyb(0, BI_LENB) -> r5
 	copyb(r5, 8[a + 0]) -> r7
@@ -426,15 +425,12 @@ bi_dp_zt:
 ; the dispatcher body: writes the result's significant words and returns their count
 bi_dp_body:
 	push r1
-	; Length guards: base(r11)/exp(r13)/mod(r15) of at most 128 u64 words each
-	; (1024 bytes, EIP-7823); halt on a longer operand. That fits the 132-word
-	; static scratch (BI_BASEPAD / BI_MODPAD / BI_BITS / BI_RECEXP) and the fcall
-	; buffers: reducing a 64-digit product by a 32-digit modulus passes 2 + 256 +
-	; 128 = 386 parameter words (FCALL_PARAMS_MAX_SIZE), and a 128-word exponent
-	; decomposes into at most 1 + 8192 result words (FCALL_RESULT_MAX_SIZE).
-	ltu(128, r11), j(bi_bc_bad)
-	ltu(128, r13), j(bi_bc_bad)
-	ltu(128, r15), j(bi_bc_bad)
+	; Length guards: base(r11)/exp(r13)/mod(r15) u64 lengths must each fit the
+	; 132-u64 static scratch (BI_BASEPAD / BI_MODPAD / BI_BITS / BI_RECEXP); halt
+	; on an over-long operand instead of overrunning the buffers.
+	ltu(132, r11), j(bi_bc_bad)
+	ltu(132, r13), j(bi_bc_bad)
+	ltu(132, r15), j(bi_bc_bad)
 	; Drop the modulus' leading zero words (keeping one): the cores compare lengths
 	; first, so a zero-padded modulus would let an unreduced remainder hint pass.
 bi_dp_tm:
