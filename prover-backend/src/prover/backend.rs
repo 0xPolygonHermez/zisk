@@ -200,7 +200,7 @@ impl ProverBackend {
 
     /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
     pub fn hash(&self) -> Result<String> {
-        Ok(self.get_pctx()?.global_info.hash.clone())
+        Ok(self.get_pctx()?.global_info.hash.as_str().to_string())
     }
 
     /// Loaded proving key's hash family as a [`HashMode`]. Errors if the key's

@@ -5,15 +5,16 @@ use anyhow::{bail, Context, Result};
 use serde_json::Value;
 
 use pil2_pilout::pilout_proxy::PilOutProxy;
-use pil2_stark_recurser::plonk2pil::r1cs_types::PlonkOptions;
-use pil2_stark_recurser::plonk2pil::{self, PlonkResult};
-use pil2_stark_recurser::stark2circom::stark_inputs::{
-    assign_stark_inputs, define_stark_inputs, EnableInput, StarkInputOptions,
-};
-use pil2_stark_recurser::stark2circom::{gen_stark_verifier, StarkVerifierOptions};
+use pil2_stark_recurser::plonk2pil::r1cs::types::PlonkOptions;
+use pil2_stark_recurser::plonk2pil::{self, PlonkResult, SetupKind};
+use pil2_stark_recurser::stark2circom::{gen_stark_verifier, key_dispatch, StarkVerifierOptions};
+use proofman_common::hash_family::HashFamily;
+use proofman_common::proof_inputs::{proof_inputs, Origin};
+use proofman_common::StarkInfo;
 use pil2_stark_setup::io::fixed_cols;
 use pil2_stark_setup::output::witness_gen::WitnessTracker;
-use pil2_stark_setup::proving_key::{bctree, recursive::compile_pil};
+use pil2_stark_setup::commands::compile_pil::{run_compile_pil, CompilePilOptions};
+use pil2_stark_setup::proving_key::bctree;
 
 use crate::artifacts::RecurserArtifacts;
 use crate::templates::StarkInputBlocks;
@@ -26,10 +27,9 @@ pub struct RecurserConfig<'a> {
     /// `<output_dir>/provingKey/recurser/<recurser_id>/`.
     pub recurser_id: &'a str,
 
-    /// Hash family the recurser recurses over (e.g. `"Poseidon1"` /
-    /// `"Poseidon2"`). Must match vadcop_final's family; read from the proving
-    /// key's `globalInfo.json`.
-    pub hash: &'a str,
+    /// Hash family the recurser recurses over. Must match vadcop_final's family; read from the
+    /// proving key's `globalInfo.json`.
+    pub hash: HashFamily,
 
     /// Inner ZisK verifier's verkey (4 Goldilocks limbs). Baked into the
     /// recurser as `rootCVadcopFinalZisk`.
@@ -72,23 +72,19 @@ pub fn gen_recurser_setup(
     fs::create_dir_all(&build_path)?;
     fs::create_dir_all(&pil_dir)?;
 
-    // verkey_input=true so rootC is a signal driven by the recurser mux.
+    // verkey_input=true so rootC is a signal driven by the recurser mux. The key's data and
+    // ConstraintRootsAt go into the verifier file the main includes.
     {
         let rust_opts = StarkVerifierOptions {
-            skip_main: true,
             verkey_input: true,
             enable_input: false,
             input_challenges: false,
             fri_queries_batch_size: None,
-            hash: config.hash.to_string(),
+            hash: config.hash,
         };
-        let circom_src = gen_stark_verifier(
-            Some(config.zisk_vk),
-            config.stark_info,
-            config.verifier_info,
-            &rust_opts,
-        )
-        .context("gen_stark_verifier failed in recurser setup")?;
+        let key = gen_stark_verifier(None, config.stark_info, config.verifier_info, &rust_opts)
+            .context("gen_stark_verifier failed in recurser setup")?;
+        let circom_src = key.circom + "\n" + &key_dispatch(&[key.data], true);
         fs::write(circom_dir.join(verifier_name), &circom_src)
             .context("Failed to write inner verifier circom")?;
     }
@@ -99,19 +95,11 @@ pub fn gen_recurser_setup(
     )
     .context("Failed to write publics_helpers circom")?;
 
-    // The two proofs are unrelated, so each verifier reads its own publics.
-    let io_opts = StarkInputOptions {
-        add_publics: true,
-        is_final: false,
-        parallel: false,
-        shared_publics: false,
-    };
-    let define_a = define_stark_inputs(config.stark_info, "a_sv", &io_opts);
-    let define_b = define_stark_inputs(config.stark_info, "b_sv", &io_opts);
-    let assign_a =
-        assign_stark_inputs("vA", "a_sv", config.stark_info, &io_opts, &EnableInput::None);
-    let assign_b =
-        assign_stark_inputs("vB", "b_sv", config.stark_info, &io_opts, &EnableInput::None);
+    // The two proofs are unrelated: each verifier reads its own publics and proof.
+    let info = StarkInfo::try_from_value(config.stark_info)
+        .context("Failed to parse vadcop_final stark_info")?;
+    let (define_a, assign_a) = stark_inputs(&info, "a_sv", "vA")?;
+    let (define_b, assign_b) = stark_inputs(&info, "b_sv", "vB")?;
 
     let stark_inputs = StarkInputBlocks {
         define_a: define_a.as_str(),
@@ -184,12 +172,12 @@ pub fn gen_recurser_setup(
     let plonk_opts = PlonkOptions {
         airgroup_name: Some("RecurserAggregator".to_string()),
         max_constraint_degree: None,
-        hash_id: config.hash.to_string(),
+        hash: config.hash,
         merge_copies: true,
         blake3_lanes: None,
         min_n_bits: None,
     };
-    let plonk_result: PlonkResult = plonk2pil::plonk2pil(&r1cs_data, "aggregation", &plonk_opts)
+    let plonk_result: PlonkResult = plonk2pil::plonk2pil(&r1cs_data, SetupKind::Aggregation, &plonk_opts)
         .context("plonk2pil failed in recurser setup")?;
 
     // The recurser's output proof must share vadcop_final's STARK domain so
@@ -235,12 +223,12 @@ pub fn gen_recurser_setup(
     // .starkinfo.json / .bin are borrowed from vadcop_final at register time;
     // only .const + .verkey.{json,bin} need to land at the recurser stem.
     let pilout_path = build_path.join(format!("{}.pilout", template));
-    compile_pil(
-        pil_path.to_str().unwrap(),
-        pilout_path.to_str().unwrap(),
-        config.std_pil_path,
-        config.recurser_pil_path,
-    )
+    run_compile_pil(&CompilePilOptions {
+        pil_path: pil_path.to_str().unwrap().to_string(),
+        output_path: pilout_path.to_str().unwrap().to_string(),
+        include_paths: vec![config.std_pil_path.to_string(), config.recurser_pil_path.to_string()],
+        ..Default::default()
+    })
     .context("compile_pil failed for recurser")?;
 
     let pilout_proxy = PilOutProxy::new(pilout_path.to_str().unwrap())
@@ -273,4 +261,36 @@ pub fn gen_recurser_setup(
 
     witness_tracker.await_all()?;
     Ok(())
+}
+
+/// One proof's inputs in zkin order (`<prefix>_<name>`, as proofman fills them positionally) and
+/// their wiring into `component <v> = StarkVerifierGL(0)`: the publics to `.publics`, the rest
+/// flattened into `.proof`.
+fn stark_inputs(info: &StarkInfo, prefix: &str, v: &str) -> Result<(String, String)> {
+    let (mut decl, mut wire, mut at) = (String::new(), String::new(), 0u64);
+    wire += &format!("    component {v} = StarkVerifierGL(0);\n");
+    for i in proof_inputs(info).map_err(anyhow::Error::msg)? {
+        let shape: String = i.dims.iter().map(|d| format!("[{d}]")).collect();
+        let name = format!("{prefix}_{}", i.name);
+        decl += &format!("    signal input {name}{shape};\n");
+        match i.origin {
+            Origin::Publics => wire += &format!("    {v}.publics <== {name};\n"),
+            Origin::ProofValues => bail!("the recurser verifies proofs without proof values"),
+            Origin::Proof | Origin::Unread => {
+                let vars: Vec<String> = (0..i.dims.len()).map(|d| format!("i{d}")).collect();
+                let mut flat = String::from("0");
+                for (var, d) in vars.iter().zip(&i.dims) {
+                    flat = format!("({flat}) * {d} + {var}");
+                }
+                let idx: String = vars.iter().map(|var| format!("[{var}]")).collect();
+                let mut line = format!("{v}.proof[{at} + {flat}] <== {name}{idx};");
+                for (var, d) in vars.iter().zip(&i.dims).rev() {
+                    line = format!("for (var {var} = 0; {var} < {d}; {var}++) {{ {line} }}");
+                }
+                wire += &format!("    {line}\n");
+                at += i.words();
+            }
+        }
+    }
+    Ok((decl, wire))
 }

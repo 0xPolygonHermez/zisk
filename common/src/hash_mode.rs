@@ -227,7 +227,7 @@ mod tests {
     /// so the pin is a test: if proofman's default moves, move `#[default]` with it.
     #[test]
     fn the_default_mode_is_proofmans_default_family() {
-        assert_eq!(HashMode::default().as_str(), proofman_common::hash_family::DEFAULT_HASH_ID);
+        assert_eq!(HashMode::default().as_str(), proofman_common::hash_family::HashFamily::DEFAULT.as_str());
     }
 
     /// Every mode must have a wire tag and round-trip through it. Without this a family
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn the_modes_match_proofmans_family_list() {
         let mut mine: Vec<&str> = HashMode::ALL.iter().map(|m| m.as_str()).collect();
-        let mut theirs: Vec<&str> = proofman_common::hash_family::FAMILIES.to_vec();
+        let mut theirs: Vec<&str> = proofman_common::hash_family::HashFamily::ALL.iter().map(|f| f.as_str()).collect();
         mine.sort_unstable();
         theirs.sort_unstable();
         assert_eq!(mine, theirs);

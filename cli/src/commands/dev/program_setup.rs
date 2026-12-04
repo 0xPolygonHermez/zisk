@@ -107,7 +107,7 @@ impl ProgramSetupCmd {
 
         tracing::info!("Computing merkle root");
         let guest_program = GuestProgram::from_uri(self.elf.as_ref().unwrap().to_str().unwrap())?;
-        let hash_mode = HashMode::from_str(&pctx.global_info.hash).map_err(|e| {
+        let hash_mode = HashMode::from_str(pctx.global_info.hash.as_str()).map_err(|e| {
             anyhow::anyhow!(
                 "proving key global_info.hash {:?} is not a recognized HashMode: {e}",
                 pctx.global_info.hash

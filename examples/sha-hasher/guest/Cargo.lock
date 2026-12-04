@@ -849,6 +849,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "constraint-dag"
+version = "1.5.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1996,7 +2005,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -2008,11 +2017,13 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

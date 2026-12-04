@@ -1318,6 +1318,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "constraint-dag"
+version = "1.5.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "conv"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3688,21 +3697,20 @@ dependencies = [
 [[package]]
 name = "pil-info"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
- "indexmap 2.14.2",
+ "constraint-dag",
  "num-bigint",
  "pil2-pilout",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
 name = "pil2-pilout"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "bytes",
  "prost 0.13.5",
@@ -3713,27 +3721,32 @@ dependencies = [
 [[package]]
 name = "pil2-stark-recurser"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "anyhow",
+ "constraint-dag",
  "num-bigint",
+ "pil-info",
+ "pil2-pilout",
  "proofman-common",
  "proofman-fields",
+ "proofman-verifier",
  "serde",
  "serde_json",
- "tera",
  "tracing",
 ]
 
 [[package]]
 name = "pil2-stark-setup"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "anyhow",
  "clap",
  "indexmap 2.14.2",
  "mpi",
+ "num-bigint",
+ "num-traits",
  "pil-info",
  "pil2-pilout",
  "pil2-stark-recurser",
@@ -3744,6 +3757,7 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "proofman-util",
+ "proofman-verifier",
  "prost 0.13.5",
  "rayon",
  "serde",
@@ -3757,7 +3771,7 @@ dependencies = [
 [[package]]
 name = "pil2-std-lib"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "colored",
  "proofman-common",
@@ -3776,7 +3790,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-setup"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -3785,9 +3799,7 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "prost 0.13.5",
- "serde",
  "serde_json",
- "tera",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -3795,7 +3807,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-wrap-witness"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "cc",
  "proofman-common",
@@ -3990,7 +4002,7 @@ dependencies = [
 [[package]]
 name = "proofman"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "bincode",
  "blake3",
@@ -4025,7 +4037,7 @@ dependencies = [
 [[package]]
 name = "proofman-common"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "borsh",
  "colored",
@@ -4057,7 +4069,7 @@ dependencies = [
 [[package]]
 name = "proofman-curves"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "proofman-fields",
 ]
@@ -4065,7 +4077,7 @@ dependencies = [
 [[package]]
 name = "proofman-exps-codegen"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4080,7 +4092,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -4092,7 +4104,7 @@ dependencies = [
 [[package]]
 name = "proofman-hints"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "itoa",
  "proofman-common",
@@ -4104,7 +4116,7 @@ dependencies = [
 [[package]]
 name = "proofman-macros"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4114,7 +4126,7 @@ dependencies = [
 [[package]]
 name = "proofman-pilfflonk"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "libloading",
  "num-bigint",
@@ -4130,7 +4142,7 @@ dependencies = [
 [[package]]
 name = "proofman-starks-lib-c"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "crossbeam-channel",
  "proofman-starks-src",
@@ -4139,12 +4151,12 @@ dependencies = [
 [[package]]
 name = "proofman-starks-src"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 
 [[package]]
 name = "proofman-util"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "colored",
  "sysinfo 0.35.2",
@@ -4153,19 +4165,21 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "bincode",
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
  "tracing",
 ]
 
 [[package]]
 name = "proofman-witness"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fverifier-dag#dabbf4f565bc3ef3cd2847347b936f848b75f828"
 dependencies = [
  "libloading",
  "proofman-common",
@@ -6967,6 +6981,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
  "tracing",
  "zisk-core",
@@ -7044,6 +7059,7 @@ dependencies = [
  "proofman-util",
  "proofman-witness",
  "rayon",
+ "sysinfo 0.38.4",
  "thiserror 2.0.21",
  "tracing",
  "zisk-asm-runner",
@@ -7291,6 +7307,7 @@ dependencies = [
  "zisk-pil",
  "zisk-precomp-common",
  "zisk-precomp-helpers",
+ "zisk-sm-binary",
 ]
 
 [[package]]
@@ -7575,6 +7592,7 @@ dependencies = [
  "proofman-util",
  "tracing",
  "zisk-common",
+ "zisk-core",
  "zisk-cuda-build",
  "zisk-pil",
  "zisk-sm-mem-common",

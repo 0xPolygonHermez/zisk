@@ -11,6 +11,7 @@ use super::resolve::{resolve_circom_exec, resolve_path_env};
 use crate::artifacts::RecurserArtifacts;
 use crate::manifest::{write_manifest_and_templates, RecurserManifest, RecurserManifestInputs};
 use crate::CircomTemplates;
+use proofman_common::hash_family::HashFamily;
 
 pub struct SetupRecurserAggregatorOptions {
     /// The proving key directory itself, containing `<name>/vadcop_final/`.
@@ -95,7 +96,7 @@ pub fn run_setup_recurser_aggregator(opts: &SetupRecurserAggregatorOptions) -> R
     let config = RecurserConfig {
         output_dir,
         recurser_id: &recurser_id,
-        hash: &hash,
+        hash,
         zisk_vk: &zisk_vk,
         stark_info: &stark_info,
         verifier_info: &verifier_info,
@@ -129,20 +130,12 @@ pub fn run_setup_recurser_aggregator(opts: &SetupRecurserAggregatorOptions) -> R
 
 /// Hash family the proving key was built with. Never guesses a default: the recurser
 /// verifier is family-specific, so a wrong family verifies nothing.
-fn hash_from_global_info(global_info: &Value, path: &std::path::Path) -> Result<String> {
+fn hash_from_global_info(global_info: &Value, path: &std::path::Path) -> Result<HashFamily> {
     let hash = global_info
         .get("hash")
         .and_then(|v| v.as_str())
         .with_context(|| format!("No 'hash' field in {}", path.display()))?;
-    if !proofman_common::hash_family::is_known_family(hash) {
-        bail!(
-            "Unrecognized hash family {:?} in {}; expected one of {:?}",
-            hash,
-            path.display(),
-            proofman_common::hash_family::FAMILIES,
-        );
-    }
-    Ok(hash.to_string())
+    hash.parse().map_err(|e| anyhow::anyhow!("Unrecognized hash family in {}: {e}", path.display()))
 }
 
 /// Read the local proving key's vadcop_final verkey as 4 decimal-string limbs.

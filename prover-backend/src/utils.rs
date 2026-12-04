@@ -13,7 +13,7 @@ use proofman_common::{
 use zisk_rom_setup::{get_elf_data_hash, get_rom_path, rom_merkle_setup, HashMode};
 
 fn hash_mode_from_pctx<F: PrimeField64>(pctx: &ProofCtx<F>) -> Result<HashMode> {
-    HashMode::from_str(&pctx.global_info.hash).with_context(|| {
+    HashMode::from_str(pctx.global_info.hash.as_str()).with_context(|| {
         format!(
             "proving key global_info.hash {:?} is not a recognized HashMode",
             pctx.global_info.hash

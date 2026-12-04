@@ -53,8 +53,8 @@ pub(crate) struct ZiskProofmanSetupSetup {
     output: Option<String>,
 
     /// Hash function to use: Poseidon1, Poseidon2 or blake3
-    #[arg(long, default_value = proofman_common::hash_family::DEFAULT_HASH_ID, value_parser = clap::builder::PossibleValuesParser::new(proofman_common::hash_family::FAMILIES))]
-    pub hash: String,
+    #[arg(long, default_value = proofman_common::hash_family::HashFamily::DEFAULT.as_str())]
+    pub hash: proofman_common::hash_family::HashFamily,
 
     /// Proofs each recursive2 circuit aggregates. Must be 2 or 3. Defaults per hash family --
     /// 2 for blake3, 3 for poseidon.
@@ -68,8 +68,8 @@ pub(crate) struct ZiskProofmanSetupSetup {
 
     /// Build the `vadcop_final_compressed` stage. On by default for every hash family; a key
     /// built without it can gain it later with `setup-compressed-final`.
-    #[arg(long)]
-    compressed_final: Option<bool>,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    compressed_final: bool,
 
     /// Generate + compile per-AIR Q-expression CUDA kernels (.exps.so) at the end
     /// of setup. No-op if nvcc is not on PATH.
@@ -103,7 +103,7 @@ impl ZiskProofmanSetupSetup {
 
         let agg_arity = self
             .agg_arity
-            .unwrap_or_else(|| proofman_common::hash_family::default_aggregation_arity(&self.hash));
+            .unwrap_or_else(|| proofman_common::hash_family::default_aggregation_arity(self.hash));
         if !proofman_common::global_info::is_valid_aggregation_arity(agg_arity) {
             anyhow::bail!(
                 "unsupported --agg-arity {}; valid values: {:?}",
@@ -111,12 +111,8 @@ impl ZiskProofmanSetupSetup {
                 proofman_common::global_info::VALID_AGGREGATION_ARITIES
             );
         }
-        let compressed_final = self.compressed_final.unwrap_or_else(|| {
-            proofman_common::hash_family::compressed_final_by_default(&self.hash)
-        });
-
         let opts = SetupOptions {
-            hash: self.hash.clone(),
+            hash: self.hash,
             airout_path: self.airout.clone(),
             build_dir: self.build_dir.clone(),
             fixed_dir: self.fixed_dir.clone(),
@@ -127,7 +123,7 @@ impl ZiskProofmanSetupSetup {
             stats_output_path: self.output.clone(),
             agg_arity,
             recursive_n_bits: self.recursive_n_bits,
-            compressed_final,
+            compressed_final: self.compressed_final,
             setup_version: Some(zisk_setup::ZISK_SETUP_VERSION.to_string()),
             gen_exps: self.gen_exps,
             exps_arch: self.exps_arch.clone(),

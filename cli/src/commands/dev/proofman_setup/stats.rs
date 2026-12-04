@@ -1,5 +1,5 @@
 use anyhow::Result;
-use pil2_stark_recurser::plonk2pil::setups::blake3::DEFAULT_LANES;
+use pil2_stark_recurser::plonk2pil::gen::blocks::DEFAULT_LANES;
 use pil2_stark_setup::commands::stats::{run_stats, StatsOptions};
 use zisk_build::ZISK_VERSION_MESSAGE;
 use zisk_prover_backend::setup_logger;
@@ -47,8 +47,8 @@ pub(crate) struct ZiskProofmanSetupStats {
     impols: bool,
 
     /// Hash family (tree/transcript geometry), as in proofman-setup
-    #[arg(long, default_value = proofman_common::hash_family::DEFAULT_HASH_ID, value_parser = clap::builder::PossibleValuesParser::new(proofman_common::hash_family::FAMILIES))]
-    hash: String,
+    #[arg(long, default_value = proofman_common::hash_family::HashFamily::DEFAULT.as_str())]
+    hash: proofman_common::hash_family::HashFamily,
 
     /// Parallel BLAKE3 permutations per 56-row block the recursion is built at; only affects
     /// needsCompressor. blake3 family only; defaults to the recurser's own default.
@@ -65,7 +65,7 @@ impl ZiskProofmanSetupStats {
         setup_logger(self.verbose.into());
 
         if let Some(l) = self.blake3_lanes {
-            if self.hash != "blake3" {
+            if !self.hash.is_blake3() {
                 anyhow::bail!("--blake3-lanes only applies to --hash blake3, got {:?}", self.hash);
             }
             if !(1..=8).contains(&l) {
@@ -79,7 +79,7 @@ impl ZiskProofmanSetupStats {
             proving_key_path: self.proving_key.clone(),
             aggregation: self.aggregation,
             airout_path: self.airout.clone().unwrap_or_default(),
-            hash: self.hash.clone(),
+            hash: self.hash,
             output_path: self.output.clone(),
             stark_structs_path: self.starkstructs.clone(),
             airgroups: self.airgroups.clone(),
