@@ -45,8 +45,9 @@ uint64_t zkvm_zisklib_overflowing_mul256(const uint64_t *a, const uint64_t *b, u
 /* q = a / b, r = a % b. Requires b != 0: b == 0 ends the program. */
 void zkvm_zisklib_div_rem256(const uint64_t *a, const uint64_t *b, uint64_t *q, uint64_t *r);
 
-/* The modular functions below require m != 0: m == 0 aborts the emulator (the
- * arith256_mod precompile divides by m). */
+/* reduce_mod256, add_mod256 and mul_mod256 require m != 0: m == 0 aborts the
+ * emulator (the arith256_mod precompile divides by m). inv_mod256 and pow_mod256
+ * document their own contracts. */
 
 /* result = a mod m. */
 void zkvm_zisklib_reduce_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
