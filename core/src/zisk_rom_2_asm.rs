@@ -1901,6 +1901,11 @@ impl ZiskRom2Asm {
                 *code +=
                     &ctx.full_line_comment(format!("b=SRC_IND width={}", instruction.ind_width));
 
+                // The address of b is only known at runtime. A constant-address a source
+                // (SRC_MEM) leaves address_is_constant set, and the mem-ops record of b
+                // (b_src_ind_mops) would then carry a's address instead.
+                ctx.address_is_constant = false;
+
                 // Make sure register a is stored in REG_A
                 // However, since b's source is an indirection, a's source is normally a register
                 if ctx.a.is_constant && !ctx.a.is_saved {
@@ -10435,5 +10440,44 @@ mod tests {
             "the store address must be a + store_offset:\n{}",
             block.join("\n")
         );
+    }
+
+    /// An indirect b read after a constant-address a read (a = mem[A], b = mem[a + 16]) must
+    /// record the runtime address of b, not A: the a source leaves `address_is_constant` set,
+    /// and the b record used to trust it.
+    #[test]
+    fn indirect_b_after_constant_mem_a_records_the_runtime_address() {
+        use crate::ZiskInstBuilder;
+
+        const A_ADDR: u64 = crate::RAM_ADDR + 0x10000;
+        let mut builder = ZiskInstBuilder::new(ROM_ADDR);
+        builder.src_a("mem", A_ADDR, false);
+        builder.src_b("ind", 16, false);
+        builder.ind_width(8);
+        builder.op("copyb").unwrap();
+        builder.store("none", 0, false, false);
+        builder.j(4, 4);
+        builder.i.end = true;
+        let rom = ZiskRom {
+            sorted_pc_list: vec![ROM_ADDR],
+            insts: BTreeMap::from([(ROM_ADDR, builder)]),
+            ..Default::default()
+        };
+
+        let asm = |method| {
+            let mut code = String::new();
+            ZiskRom2Asm::save_to_asm(&rom, &mut code, method, false, false, false);
+            code
+        };
+
+        // Mem-ops trace: only a's record is a constant aligned read at A
+        let header = format!("0x{:x}", F_MOPS_ALIGNED_READ + A_ADDR);
+        let code = asm(AsmGenerationMethod::AsmMemOp);
+        assert_eq!(code.matches(&header).count(), 1, "one constant record, a's:\n{code}");
+
+        // Op counts: a is an aligned read, b a plain 8-byte read at its runtime address
+        let code = asm(AsmGenerationMethod::AsmOpCounts);
+        assert_eq!(code.matches("call op_counts_mem_ar_").count(), 1, "a only:\n{code}");
+        assert_eq!(code.matches("call op_counts_mem_r8_").count(), 1, "b only:\n{code}");
     }
 }
