@@ -55,7 +55,7 @@ void zkvm_zisklib_add_mod256(const uint64_t *a, const uint64_t *b, const uint64_
 /* result = (a * b) mod m. */
 void zkvm_zisklib_mul_mod256(const uint64_t *a, const uint64_t *b, const uint64_t *m, uint64_t *result);
 /* result = a^{-1} mod m; returns 1 and writes `result` if the inverse exists,
- * 0 otherwise. Requires m != 0. */
+ * 0 otherwise. m == 0 has no inverse (returns 0) and m == 1 has the inverse 0. */
 uint64_t zkvm_zisklib_inv_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
 /* result = base^exp mod m. Requires m >= 2 (with m == 1 and exp == 0 it returns
  * 1, not 0). */

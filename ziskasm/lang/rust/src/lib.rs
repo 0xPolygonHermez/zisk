@@ -418,18 +418,16 @@ zkvmcall! {
     ///
     /// # Safety
     /// `a`, `m` must point to valid `[u64; 4]`; `result` to a writable `[u64; 4]`.
-    /// `m` must be nonzero: `m == 0` aborts the emulator.
+    /// `m == 0` returns 0 (no inverse) and `m == 1` writes 0 and returns 1, without a hint.
     fn zkvm_zisklib_inv_mod256(a: *const u64, m: *const u64, result: *mut u64) -> u64
 }
 
 /// Modular inverse: `a^(-1) mod modulus`, or `None` if it does not exist (i.e.
-/// `gcd(a, modulus) > 1`). `modulus == 0` yields `None`. The ziskasm routine hints
-/// the result and verifies it (`a·inv ≡ 1 (mod m)` with `inv < m`, or a gcd witness
-/// for non-existence) before returning.
+/// `gcd(a, modulus) > 1`). `modulus == 0` yields `None` and `modulus == 1` yields
+/// `Some(0)`. For a larger modulus the ziskasm routine hints the result and verifies it
+/// (`a·inv ≡ 1 (mod m)` with `inv < m`, or a gcd witness for non-existence) before
+/// returning.
 pub fn inv_mod256(a: &[u64; 4], modulus: &[u64; 4]) -> Option<[u64; 4]> {
-    if modulus == &ZERO_256 {
-        return None;
-    }
     let mut result = [0u64; 4];
     // SAFETY: `a`, `modulus` are valid `[u64; 4]`; `result` is a writable `[u64; 4]`.
     let has_inv =

@@ -224,11 +224,30 @@ pm_expzero:
 ;     - inverse `x`: check x < m and a*x == 1 (mod m) via arith256_mod;
 ;     - no inverse: a witness (gcd d, qa, qm) with d > 1, d|a (qa*d == a) and
 ;       d|m (qm*d == m), proving gcd(a,m) > 1.
-;   A bad hint halts (like the reference asserts). The Rust wrapper guards m == 0.
+;   A bad hint halts (like the reference asserts). The moduli 0 and 1 return before
+;   the fcall: m = 0 has no inverse (returns 0) and m = 1 has the inverse 0 (writes
+;   0, returns 1), for any a. No hint passes the checks for them (nothing is < 0,
+;   and a*x mod 1 is never 1) and the hosts reject m = 0.
 ;   Args: r10 = a, r11 = m, r12 = result. Caller-saved regs only (r14 = fcall/
 ;   precompile passthrough throwaway).
 ; ----------------------------------------------------------------------------
 zisklib_inv_mod256:
+	copyb(r11, 8[a + 8]) -> r5
+	copyb(r11, 8[a + 16]) -> r6
+	or(r5, r6) -> r5
+	copyb(r11, 8[a + 24]) -> r6
+	or(r5, r6) -> r5
+	ltu(0, r5), j(im_hint)             ; m >= 2^64
+	copyb(r11, 8[a + 0]) -> r5
+	ltu(1, r5), j(im_hint)             ; m >= 2
+	eq(r5, 0), j(im_ret0)              ; m = 0: no inverse
+	copyb(r12, 0) -> 8[a + 0]          ; m = 1: the inverse is 0
+	copyb(r12, 0) -> 8[a + 8]
+	copyb(r12, 0) -> 8[a + 16]
+	copyb(r12, 0) -> 8[a + 24]
+	copyb(0, 1) -> r10
+	ret
+im_hint:
 	fcall_param(4, r10) -> r14         ; append a[0..4]
 	fcall_param(4, r11) -> r14         ; append m[0..4]
 	fcall(FCALL_UINT256_INV_MOD, 0) -> r14
@@ -432,7 +451,7 @@ im_dm_eq_n:
 	jump(im_dm_eq)
 
 im_ret0:
-	copyb(0, 0) -> r10                 ; witness valid -> no inverse
+	copyb(0, 0) -> r10                 ; m = 0, or the witness is valid: no inverse
 	ret
 
 im_panic:

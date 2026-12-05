@@ -98,10 +98,9 @@ func MulMod256(a, b, m *[4]uint64) (r [4]uint64) {
 	return
 }
 
-// InvMod256 returns a^-1 mod m, and false when it does not exist. It panics when
-// m is 0.
+// InvMod256 returns a^-1 mod m, and false when it does not exist. m == 0 has no
+// inverse and m == 1 has the inverse 0.
 func InvMod256(a, m *[4]uint64) (inv [4]uint64, ok bool) {
-	nonZero(m, "modulus")
 	ok = zisklibInvMod256(limbsPtr(a), limbsPtr(m), limbsPtr(&inv)) == 1
 	return
 }
