@@ -14,6 +14,7 @@ pub mod gpu_witness;
 mod op_counts;
 mod plan;
 mod ports;
+pub mod rust_op_counts;
 mod sm;
 mod state;
 mod witness;

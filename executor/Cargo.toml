@@ -37,6 +37,7 @@ paste = { workspace = true }
 crossbeam = "0.8.4"
 
 zisk-precomp-common = { workspace = true }
+zisk-precomp-helpers = { workspace = true }
 zisk-precomp-keccakf = { workspace = true }
 zisk-precomp-sha256f = { workspace = true }
 zisk-precomp-poseidon = { workspace = true }
