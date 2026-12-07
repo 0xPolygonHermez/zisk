@@ -220,7 +220,7 @@ struct Args {
     #[arg(long, value_delimiter = ',', default_value = "1")]
     workers: Vec<usize>,
 
-    /// Final proof the job asks for, as `zisk-prove-client --proof-type` names it
+    /// Final proof the job asks for, as `zisk-prove-client prove --proof` names it
     #[arg(long, value_enum, default_value = "stark-minimal")]
     proof_type: ProofType,
 

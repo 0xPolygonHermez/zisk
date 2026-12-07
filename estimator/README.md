@@ -1,4 +1,4 @@
-# estimator
+# ZisK Estimator
 
 > This crate is part of **[ZisK](https://github.com/0xPolygonHermez/zisk)**. See the [ZisK documentation](https://0xpolygonhermez.github.io/zisk-docs/) for an overview of the system.
 
@@ -14,9 +14,10 @@ It estimates the time of the whole proof and of its parts:
 - each AIR: what its instances cost in phases 1 and 2;
 - all of it for each worker count asked for (`--workers 1,2,4`), from the same execution.
 
-It has three binaries, in two crates. `zisk-estimator` (this directory) is the library with `zisk-estimate`
-and `zisk-estimate-fit`; `zisk-estimator-measure` (`measure/`) is `zisk-estimate-measure`, the only one that
-depends on the prover backend:
+It has three binaries, in two crates. The crates, which are what `cargo -p` takes, are named
+`zisk-estimator...`; the binaries, `zisk-estimate...`. The crate `zisk-estimator` (this directory) is the
+library and builds `zisk-estimate` and `zisk-estimate-fit`; the crate `zisk-estimator-measure` (`measure/`)
+builds `zisk-estimate-measure`, the only one that depends on the prover backend:
 
 | Binary | What it does | Needs |
 |---|---|---|
@@ -73,13 +74,19 @@ The estimated proof time is the sum of the three. The execution is inside phase 
 
 ## Build
 
+From the root of the tree:
+
 ```bash
-cargo build --release -p zisk-estimator -p zisk-estimator-measure -p zisk-coordinator-server -p zisk-worker
+# to estimate or to fit
+cargo build --release -p zisk-estimator
+# to measure as well (Linux x86-64, on a worker)
+cargo build --release -p zisk-estimator-measure -p zisk-coordinator-server -p zisk-worker
 B=$PWD/target/release
 ```
 
-`zisk-coordinator` and `zisk-worker` are only needed by `zisk-estimate-measure`, which starts them from its
-own directory. To estimate, `-p zisk-estimator` is enough.
+`zisk-estimate-measure` starts the `zisk-coordinator` and `zisk-worker` binaries that sit next to its own
+(`$B`), so the three have to be built into the same target directory; nothing else needs them.
+`zisk-coordinator` is the binary of the package `zisk-coordinator-server`.
 
 ## Estimate
 
@@ -142,7 +149,7 @@ Options worth knowing:
 | Option | Meaning |
 |---|---|
 | `--workers 1,2,4` | one estimate per worker count, from the same execution (default `1`) |
-| `--proof-type stark` or `stark-minimal` | the final proof the job asks for, as `zisk-prove-client --proof-type` names it (default `stark-minimal`, the compressed one; with the embedded table it takes 0.12 s more than `stark`) |
+| `--proof-type stark` or `stark-minimal` | the final proof the job asks for, named as `zisk-prove-client prove --proof` names it. Default `stark-minimal`, the compressed one, while that client's default is `stark`; with the embedded table `stark-minimal` takes 0.12 s more than `stark` |
 | `--coordinator-on-worker` | the coordinator runs on the machine of worker 0, which gets the input without the network. Without it, with two or more workers, the input travels to every worker and phase 1 includes that |
 | `--compute-capacity N` | compute units of each worker (the `--compute-capacity` of `zisk-worker`, which defaults to 10): they change how the instances are placed. Defaults to the coefficient file's; the embedded table was measured with 1 |
 | `--coeffs mine.json` | your own coefficient file instead of the embedded table |
@@ -205,7 +212,8 @@ which is all the fit needs. It announces its five stages as it goes:
 A row of stage 4 reads `<input> W=4 worker 2  execution 0.353s  phase 1 0.712s  phase 2 1.847s`. The run ends
 with `done: 35 rows, 5 coordinator jobs, 10 recursive2 proofs -> m.json` (here for five inputs). The
 coordinator and the worker of stage 3 write their logs to `m.json.coordinator.log` and `m.json.worker.log`,
-and that coordinator listens on ports 17001, 17052 and 17091 while the stage runs.
+the configuration of that coordinator goes to `m.json.coordinator.toml`, and it listens on ports 17001, 17052
+and 17091 while the stage runs.
 
 **2. Fit.**
 
@@ -220,9 +228,11 @@ determine keeps its starting value. Its report is grouped by where each number o
 ```
 FITTED on 35 measured workers of 5 inputs
   execution: constant 11.5 ms, call scale 0.7248
+    ...
     WARNING: 5 measured inputs for its 7 terms: not to be trusted
   phase 1: c1 90.0 ms, rho 0.9182, kappa 21.1 ms, eta 2.2 ms, sigma1 29.7 ms
     WARNING: 35 measured workers for its 37 terms: its constants are not to be trusted
+  ...
   costs of an AIR that moved 3 ms or more (starting -> fitted, ms; blank where it moved less):
     Keccakf                  t1    93.1 ->    78.5   t2   391.2 ->   353.0
   WARNING: no measured worker owns Arith256XLarge, ...: their costs are the starting file's

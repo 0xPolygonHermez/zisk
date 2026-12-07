@@ -38,7 +38,7 @@ impl AirCost {
     }
 }
 
-/// The final proof a job asks for, named as `zisk-prove-client --proof-type` names it.
+/// The final proof a job asks for, named as `zisk-prove-client prove --proof` names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProofType {
