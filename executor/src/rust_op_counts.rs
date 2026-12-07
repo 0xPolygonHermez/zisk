@@ -985,7 +985,7 @@ mod tests {
 
     /// What is counted here is what this version of the counting code of the assembly counts:
     /// after a change there, port it and check with the test `op_counts_producers` of
-    /// zisk-estimate.
+    /// zisk-estimator.
     #[test]
     fn the_counting_code_of_the_assembly_is_the_one_ported() {
         assert_eq!(OC_VERSION, 0x4F43_0004);

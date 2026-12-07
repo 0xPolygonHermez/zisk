@@ -1,4 +1,6 @@
-# zisk-estimate
+# estimator
+
+> This crate is part of **[ZisK](https://github.com/0xPolygonHermez/zisk)**. See the [ZisK documentation](https://0xpolygonhermez.github.io/zisk-docs/) for an overview of the system.
 
 The proof-time estimator of ZisK. It answers one question: how long will this block take to prove on a
 cluster, as a coordinator job on W workers? To answer, it executes the block once on a CPU. It needs no GPU
@@ -12,7 +14,9 @@ It estimates the time of the whole proof and of its parts:
 - each AIR: what its instances cost in phases 1 and 2;
 - all of it for each worker count asked for (`--workers 1,2,4`), from the same execution.
 
-The crate has three binaries:
+It has three binaries, in two crates. `zisk-estimator` (this directory) is the library with `zisk-estimate`
+and `zisk-estimate-fit`; `zisk-estimator-measure` (`measure/`) is `zisk-estimate-measure`, the only one that
+depends on the prover backend:
 
 | Binary | What it does | Needs |
 |---|---|---|
@@ -70,12 +74,12 @@ The estimated proof time is the sum of the three. The execution is inside phase 
 ## Build
 
 ```bash
-cargo build --release -p zisk-estimate -p zisk-coordinator-server -p zisk-worker
+cargo build --release -p zisk-estimator -p zisk-estimator-measure -p zisk-coordinator-server -p zisk-worker
 B=$PWD/target/release
 ```
 
 `zisk-coordinator` and `zisk-worker` are only needed by `zisk-estimate-measure`, which starts them from its
-own directory. To estimate, `-p zisk-estimate` is enough.
+own directory. To estimate, `-p zisk-estimator` is enough.
 
 ## Estimate
 

@@ -1,0 +1,40 @@
+[package]
+name = "zisk-estimator-measure"
+description = "Measures proofs of ZisK blocks on the real prover, for the fit of the proof-time estimator"
+version = { workspace = true }
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+keywords = { workspace = true }
+repository = { workspace = true }
+documentation = { workspace = true }
+categories = { workspace = true }
+# it starts the zisk-coordinator and zisk-worker binaries built from the same tree, which are not
+# published
+publish = false
+
+[[bin]]
+name = "zisk-estimate-measure"
+path = "src/main.rs"
+
+[dependencies]
+zisk-estimator = { workspace = true }
+zisk-coordinator-api = { workspace = true }
+zisk-coordinator-client = { workspace = true }
+zisk-common = { workspace = true }
+zisk-prover-backend = { workspace = true }
+
+proofman = { workspace = true }
+proofman-common = { workspace = true }
+
+anyhow = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[features]
+default = []
+cpu-only = ["zisk-estimator/cpu-only", "zisk-prover-backend/cpu-only"]
+# As the features of zisk-estimator.
+input_2gb = ["zisk-estimator/input_2gb", "zisk-prover-backend/input_2gb"]
+ram_2gb = ["zisk-estimator/ram_2gb", "zisk-prover-backend/ram_2gb"]

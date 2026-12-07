@@ -3,7 +3,7 @@
 //! of every chunk, for every input of a directory.
 //!
 //! Not run by default, as it needs a guest and its inputs:
-//! `ZISK_OP_COUNTS_ELF=<elf> ZISK_OP_COUNTS_INPUTS=<dir> cargo test --release -p zisk-estimate
+//! `ZISK_OP_COUNTS_ELF=<elf> ZISK_OP_COUNTS_INPUTS=<dir> cargo test --release -p zisk-estimator
 //! --test op_counts_producers -- --ignored --nocapture` (`ZISK_OP_COUNTS_THREADS` inputs at
 //! once, one per CPU by default).
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use zisk_common::io::ZiskStdin;
 use zisk_common::RandomSeed;
-use zisk_estimate::asm_op_counts::AsmOpCountsPool;
-use zisk_estimate::files::input_files;
-use zisk_estimate::rust_op_counts::RustOpCountsPool;
+use zisk_estimator::asm_op_counts::AsmOpCountsPool;
+use zisk_estimator::files::input_files;
+use zisk_estimator::rust_op_counts::RustOpCountsPool;
 use zisk_executor::asm_op_counts::AsmOpCounters;
 
 /// The words of `rust` that differ from those of `asm`, the first few of each kind.

@@ -17,9 +17,9 @@ use zisk_coordinator_api::dto::{
     DomainSetupRequest, TerminalStatus,
 };
 use zisk_coordinator_client::CoordinatorClient;
-use zisk_estimate::coeffs::ProofType;
-use zisk_estimate::files::remove_shm_names;
-use zisk_estimate::measurement::CoordinatorJob;
+use zisk_estimator::coeffs::ProofType;
+use zisk_estimator::files::remove_shm_names;
+use zisk_estimator::measurement::CoordinatorJob;
 
 // Ports of the coordinator started here; not the defaults, which a real coordinator may hold.
 const API_PORT: u16 = 17001;

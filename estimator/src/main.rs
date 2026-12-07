@@ -18,16 +18,16 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tracing::{info, warn};
-use zisk_estimate::asm_op_counts::{
+use zisk_estimator::asm_op_counts::{
     AsmOpCountsExecution, AsmOpCountsPool, DEFAULT_EMULATION_TIMEOUT,
 };
-use zisk_estimate::coeffs::{Coeffs, ProofType};
-use zisk_estimate::estimate::{
+use zisk_estimator::coeffs::{Coeffs, ProofType};
+use zisk_estimator::estimate::{
     estimate, mem_align_overflows, Estimate, Job, MEM_ALIGN_REGION_MB, MEM_ALIGN_REGION_RECORDS,
 };
-use zisk_estimate::files::{input_files, write_json};
-use zisk_estimate::partition::{sort_by_planning_order, AirInstances, WorkerLoad};
-use zisk_estimate::rust_op_counts::RustOpCountsPool;
+use zisk_estimator::files::{input_files, write_json};
+use zisk_estimator::partition::{sort_by_planning_order, AirInstances, WorkerLoad};
+use zisk_estimator::rust_op_counts::RustOpCountsPool;
 
 /// The emulators that execute the inputs: the assembly ones, or the Rust ones.
 enum OpCountsPool {
@@ -42,11 +42,11 @@ impl OpCountsPool {
         let timeout = Duration::from_secs(args.emulation_timeout);
         Ok(if args.rust_emulator() {
             let emulators =
-                emulators.unwrap_or_else(zisk_estimate::rust_op_counts::default_emulators);
+                emulators.unwrap_or_else(zisk_estimator::rust_op_counts::default_emulators);
             Self::Rust(Box::new(RustOpCountsPool::new(&args.elf, emulators.min(inputs), timeout)?))
         } else {
             let emulators =
-                emulators.unwrap_or_else(zisk_estimate::asm_op_counts::default_emulators);
+                emulators.unwrap_or_else(zisk_estimator::asm_op_counts::default_emulators);
             let verbose = args.verbose > 1;
             Self::Asm(AsmOpCountsPool::new(&args.elf, emulators.min(inputs), timeout, verbose)?)
         })
@@ -399,7 +399,7 @@ impl Args {
         }
         anyhow::ensure!(self.workers.iter().all(|&w| w >= 1), "--workers must be at least 1");
         anyhow::ensure!(self.emulators != Some(0), "--emulators must be at least 1");
-        zisk_prover_backend::setup_logger(self.verbose.into());
+        proofman_common::initialize_logger(self.verbose.into(), None);
 
         banner_field("Program", self.elf.display());
         banner_field("Input", self.inputs.as_deref().unwrap_or("None"));
