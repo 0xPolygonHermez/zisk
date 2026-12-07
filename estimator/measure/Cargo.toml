@@ -1,6 +1,6 @@
 [package]
 name = "zisk-estimator-measure"
-description = "Measures proofs of ZisK blocks on the real prover, for the fit of the proof-time estimator"
+description = "Measures proofs of ZisK programs on the real prover, for the fit of the proof-time estimator"
 version = { workspace = true }
 edition = { workspace = true }
 rust-version = { workspace = true }

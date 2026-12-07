@@ -1,6 +1,6 @@
 [package]
 name = "zisk-estimator"
-description = "Proof-time estimator for ZisK blocks proved as coordinator jobs"
+description = "Proof-time estimator for ZisK programs proved as coordinator jobs"
 version = { workspace = true }
 edition = { workspace = true }
 rust-version = { workspace = true }

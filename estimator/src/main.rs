@@ -175,7 +175,7 @@ fn estimate_inputs(
 #[command(
     name = "zisk-estimate",
     version,
-    about = "Estimate the proof time of a block from one execution of it: the whole proof, the execution, each phase and each worker of the job"
+    about = "Estimate the proof time of a guest program on an input from one execution of it: the whole proof, the execution, each phase and each worker of the job"
 )]
 struct Args {
     /// Guest program (RISC-V ELF)
