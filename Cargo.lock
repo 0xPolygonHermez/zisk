@@ -7882,6 +7882,7 @@ dependencies = [
  "zisk-prover-backend",
  "zisk-rom-setup",
  "zisk-transpiler-common",
+ "ziskemu",
 ]
 
 [[package]]
@@ -7915,6 +7916,7 @@ dependencies = [
  "zisk-precomp-common",
  "zisk-precomp-dma",
  "zisk-precomp-evm",
+ "zisk-precomp-helpers",
  "zisk-precomp-hints",
  "zisk-precomp-keccakf",
  "zisk-precomp-poseidon",

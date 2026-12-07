@@ -39,16 +39,19 @@ the workers of your cluster.
   applies when the proving key or the prover version changes.
 - The tools have been used with workers of one GPU. A worker of several GPUs has not been tried.
 
-Requirements: Linux x86-64 only for now, as the assembly emulators. The tools are built and run from a ZisK
-source tree: the first time `zisk-estimate` sees an ELF, it compiles an emulator for it from the tree's
-`emulator-asm` sources. Every binary lists its options with `-h` (`--help` for the long form).
+Requirements: the tools are built and run from a ZisK source tree. On Linux x86-64 `zisk-estimate` executes
+the block on an assembly emulator: the first time it sees an ELF, it compiles an emulator for it from the
+tree's `emulator-asm` sources. On any other platform, or with `--no-asm`, it executes the block on the Rust
+emulator: nothing is built for an ELF, the counts and so the estimate are the same, and the execution takes
+about four times longer. `zisk-estimate-measure` runs the prover and its assembly emulators, so it needs
+Linux x86-64. Every binary lists its options with `-h` (`--help` for the long form).
 
 ## How it works
 
 1. **One execution.** The block runs once on the *op-counts emulator*, an assembly emulator of the guest
    that produces no trace and no witness. It only counts: how many operations of each kind the block executes
    (steps, calls of each precompile, words of memory operations...) and how many instances of each AIR the
-   executor plans for it.
+   executor plans for it. Where there is no assembly emulator, the Rust emulator counts the same.
 2. **Placement.** The instances are placed on the W workers of the job as the prover places them.
 3. **Model.** A fitted model turns the operation counts into the execution time, and the instances each
    worker owns into the time of the three phases. Its coefficients are the coefficient table.
@@ -141,6 +144,7 @@ Options worth knowing:
 | `--coeffs mine.json` | your own coefficient file instead of the embedded table |
 | `--json-out est.json` | also write the estimates as JSON |
 | `--emulators N` | how many inputs of a directory are executed at once (default: one per CPU, as memory allows) |
+| `--no-asm` | execute on the Rust emulator where the assembly emulator is the default: the same estimate, from a slower execution |
 | `-v` | adds, for each input, the cost of each AIR, the count and price of each operation, the size of the input and the time of phases 1 and 2 on each worker |
 | `-h`, `--help` | every option, in short or in full |
 

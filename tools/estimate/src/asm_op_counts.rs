@@ -15,7 +15,6 @@
 //! pool, and the next pool removes it with the cleanup of the assembly services, whose
 //! namespace the names are in.
 
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -25,23 +24,19 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use proofman_fields::Goldilocks;
-use sysinfo::System;
 use zisk_asm_runner::{AsmServices, ControlShmem, InputsShmemWriter};
 use zisk_common::io::ZiskStdin;
 use zisk_common::RandomSeed;
 use zisk_core::{
-    asm_op_counts::{OC_MAX_CHUNKS, OC_MEM_INPUT_ROWS, OC_MEM_RAM_ROWS, OC_MEM_ROM_ROWS},
-    is_elf_file, is_wasm_file,
-    zisk_ops::ZiskOp,
-    AsmGenerationMethod, ZiskRom, CHUNK_SIZE, RAM_SIZE, ROM_SIZE,
+    asm_op_counts::OC_MAX_CHUNKS, is_elf_file, is_wasm_file, zisk_ops::ZiskOp, AsmGenerationMethod,
+    ZiskRom, CHUNK_SIZE, RAM_SIZE, ROM_SIZE,
 };
-use zisk_executor::asm_op_counts::{
-    reduce_asm_op_counts, AsmOpCounters, AsmOpCountsRom, OC_VERSION,
-};
+use zisk_executor::asm_op_counts::{AsmOpCounters, AsmOpCountsRom, OC_VERSION};
 use zisk_transpiler_common::ZiskTranspiler;
 
 use crate::files::remove_shm_names;
+use crate::op_counts::{self, available_memory, ensure_not_empty, reduce};
+pub use crate::op_counts::{AsmOpCountsExecution, DEFAULT_EMULATION_TIMEOUT};
 
 /// The request for an emulation without a trace, which the op-counts emulator serves, and its
 /// response (`TYPE_FA_REQUEST`, `TYPE_FA_RESPONSE` in emulator-asm/src/constants.hpp).
@@ -58,10 +53,6 @@ const GEN_OP_COUNTS: u64 = 3;
 /// emulation ends in an error, or at the deadline of its request.
 const MAX_STEPS: u64 = (OC_MAX_CHUNKS as u64 * CHUNK_SIZE).next_power_of_two();
 
-/// Time an emulator has to answer a request when nothing says how long: the longest emulations
-/// of a block take seconds, and a guest that never halts must not hold its emulator for ever.
-pub const DEFAULT_EMULATION_TIMEOUT: Duration = Duration::from_secs(600);
-
 /// The variable that names the file an emulator built with `metrics=1` appends its timed calls
 /// to (emulator-asm/src/emu.c). An op-counts emulator is not one of the emulators that are timed:
 /// it is started without it.
@@ -77,27 +68,10 @@ pub const CALL_METRICS_CSV_VARIABLE: &str = "ZISK_ASM_CALL_METRICS_CSV";
 /// its excess.
 const EMULATOR_LOCKED_BYTES: u64 = RAM_SIZE + ROM_SIZE + (128 << 20) + RAM_SIZE / 4 + (16 << 20);
 
-/// Memory available to this process now, within its cgroup if that has a limit; `None` when the
-/// platform reports no memory figures.
-fn available_memory() -> Option<u64> {
-    let mut system = System::new();
-    system.refresh_memory();
-    if system.total_memory() == 0 {
-        // No memory figures. sysinfo panics when asked for a cgroup's limits without a total.
-        return None;
-    }
-    let available = system.available_memory();
-    Some(system.cgroup_limits().map_or(available, |limits| available.min(limits.free_memory)))
-}
-
 /// Emulators to run at once when nothing says how many: one per CPU, as far as half of the
 /// memory available now holds them.
 pub fn default_emulators() -> usize {
-    let cpus = thread::available_parallelism().map_or(1, |cpus| cpus.get());
-    match available_memory() {
-        Some(available) => cpus.min((available / 2 / EMULATOR_LOCKED_BYTES) as usize).max(1),
-        None => cpus,
-    }
+    op_counts::default_emulators(EMULATOR_LOCKED_BYTES)
 }
 
 /// Takes the lock of the builds of op-counts emulators into the cache directory `cache`, waiting
@@ -293,26 +267,6 @@ fn generate_op_counts_assembly(
     Ok(bin_file)
 }
 
-/// What one execution of the op-counts emulator gives.
-#[derive(Clone, Debug)]
-pub struct AsmOpCountsExecution {
-    /// Executed instructions.
-    pub steps: u64,
-    /// Operations by kind, as the coefficient file names them.
-    pub op_counts: BTreeMap<String, u64>,
-    /// Planned (AIR, instances), without the tables proofman adds.
-    pub plan: Vec<(String, usize)>,
-    /// MemAlign operations, every chunk and kind summed: one record each in the MemAlign region
-    /// of the device memory witness.
-    pub mem_align_records: u64,
-    /// Rows of Mem, RomData and InputData, summed: the word accesses of the block, less the RAM
-    /// reads paired with another access of their word inside their chunk.
-    pub mem_rows: u64,
-    /// Wall time of the execution, ms: the emulation, the reduction of its counters and, for the
-    /// first execution of an emulator, its start.
-    pub execution_ms: u64,
-}
-
 /// The names in `/dev/shm` of an emulator start with its prefix and this.
 fn is_of_prefix(name: &str, shm_prefix: &str) -> bool {
     let name = name.strip_prefix("sem.").unwrap_or(name);
@@ -410,8 +364,9 @@ impl AsmOpCountsRunner {
         Ok(Self { stdin, stdout, inputs, counters_file, timeout, process })
     }
 
-    /// Emulates the guest on `input` and returns the counters file the emulator leaves.
-    fn execute(&mut self, input: &ZiskStdin) -> Result<Vec<u8>> {
+    /// Emulates the guest on `input`, with the host randomness `seed`, and returns the counters
+    /// file the emulator leaves.
+    fn execute(&mut self, input: &ZiskStdin, seed: RandomSeed) -> Result<Vec<u8>> {
         // A file of an earlier emulation must not pass for this one's
         match std::fs::remove_file(&self.counters_file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
@@ -422,7 +377,7 @@ impl AsmOpCountsRunner {
         // Also zeroes what the input before wrote, which a guest may read past its own
         self.inputs.reset();
         input.with_data(|data| self.inputs.write_input(data))?;
-        self.inputs.set_random_seed(&RandomSeed::random()?.to_le_words())?;
+        self.inputs.set_random_seed(&seed.to_le_words())?;
 
         let response = request(
             &mut self.stdin,
@@ -505,13 +460,6 @@ fn readable_by(stdout: &ChildStdout, deadline: Instant) -> Result<bool> {
     }
 }
 
-/// An input that was given holds something: an empty one is refused before any emulator gets
-/// it, since a guest that waits for its input does not halt.
-fn ensure_not_empty(input: &ZiskStdin, name: &str) -> Result<()> {
-    anyhow::ensure!(!input.is_empty(), "{name} is empty: not an input");
-    Ok(())
-}
-
 /// A request to start an emulator with a prefix, and where the answer goes.
 type SpawnRequest = (String, mpsc::Sender<std::io::Result<AsmOpCountsProcess>>);
 
@@ -541,16 +489,7 @@ impl AsmOpCountsPool {
     /// when [`Self::execute_all`] needs them.
     pub fn new(elf: &Path, emulators: usize, timeout: Duration, verbose: bool) -> Result<Self> {
         anyhow::ensure!(emulators >= 1, "a pool needs at least one emulator");
-        if let Some(available) = available_memory() {
-            let fit = available / EMULATOR_LOCKED_BYTES;
-            anyhow::ensure!(
-                emulators as u64 <= fit,
-                "{emulators} op-counts emulators of {} MB each do not fit in the {} MB of memory \
-                 available: {fit} do",
-                EMULATOR_LOCKED_BYTES >> 20,
-                available >> 20
-            );
-        }
+        op_counts::ensure_fit(emulators, EMULATOR_LOCKED_BYTES)?;
         let elf_data = std::fs::read(elf).with_context(|| format!("reading {}", elf.display()))?;
         // The ROM comes first: its digest names the emulator
         let rom = ZiskTranspiler::new(&elf_data)
@@ -630,10 +569,16 @@ impl AsmOpCountsPool {
         AsmOpCountsRunner::new(process, self.timeout)
     }
 
-    /// Counts one execution on the emulator of `slot`, starting it if the slot has none. An
-    /// emulator is not used again after an execution that failed, whatever failed.
-    fn execute_on(&self, slot: usize, input: &ZiskStdin) -> Result<AsmOpCountsExecution> {
-        let start = Instant::now();
+    /// What `counted` makes of the counters of one execution, with the host randomness `seed`,
+    /// on the emulator of `slot`, started if the slot has none. An emulator is not used again
+    /// after an execution that failed, whatever failed.
+    fn counters_on<T>(
+        &self,
+        slot: usize,
+        input: &ZiskStdin,
+        seed: RandomSeed,
+        counted: impl FnOnce(AsmOpCounters) -> Result<T>,
+    ) -> Result<T> {
         let mut resident = self.runners[slot].lock().unwrap_or_else(|e| e.into_inner());
         // Out of its slot until the execution is whole: whatever fails, the emulator goes with
         // the error, and the next execution of the slot starts another
@@ -641,20 +586,22 @@ impl AsmOpCountsPool {
             Some(runner) => runner,
             None => self.start_runner()?,
         };
-        let counters = AsmOpCounters::from_bytes(&runner.execute(input)?)?;
-        let reduction = reduce_asm_op_counts::<Goldilocks>(&self.rom, &counters)?;
+        let counted = counted(AsmOpCounters::from_bytes(&runner.execute(input, seed)?)?)?;
         *resident = Some(runner);
-        Ok(AsmOpCountsExecution {
-            steps: counters.steps,
-            op_counts: reduction.op_counts,
-            plan: reduction.plan.iter().map(|e| (e.name.to_string(), e.count)).collect(),
-            mem_align_records: counters.align.iter().flatten().sum(),
-            mem_rows: [OC_MEM_RAM_ROWS, OC_MEM_ROM_ROWS, OC_MEM_INPUT_ROWS]
-                .iter()
-                .map(|&rows| counters.counts[rows])
-                .sum(),
-            execution_ms: start.elapsed().as_millis() as u64,
+        Ok(counted)
+    }
+
+    /// Counts one execution on the emulator of `slot`.
+    fn execute_on(&self, slot: usize, input: &ZiskStdin) -> Result<AsmOpCountsExecution> {
+        let start = Instant::now();
+        self.counters_on(slot, input, RandomSeed::random()?, |counters| {
+            reduce(&self.rom, &counters, start)
         })
+    }
+
+    /// The counters of the execution of the guest on `input`, with the host randomness `seed`.
+    pub fn counters(&self, input: &ZiskStdin, seed: RandomSeed) -> Result<AsmOpCounters> {
+        self.counters_on(0, input, seed, Ok)
     }
 
     /// Counts the execution of the guest on `input` (a file or an inline input, as

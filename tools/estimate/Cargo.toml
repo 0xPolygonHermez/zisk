@@ -50,6 +50,9 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
+[dev-dependencies]
+ziskemu = { workspace = true }
+
 [features]
 default = []
 cpu-only = ["zisk-prover-backend/cpu-only"]

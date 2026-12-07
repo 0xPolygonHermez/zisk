@@ -4,7 +4,8 @@
 //! proving key) and applies the model of this crate to the plan and the operation counts it
 //! gives: a coordinator job on `--workers W` workers (one by default). A list (`--workers 1,2,4`)
 //! gives one estimate per W from the same execution. How long that execution takes here does not
-//! enter.
+//! enter. Where there is no assembly emulator, or with `--no-asm`, the Rust emulator executes
+//! the block: the same counts, so the same estimate, from a slower execution.
 //!
 //! `-i <dir>` estimates every file of the directory, on `--emulators` resident emulators at
 //! once: the emulator of the ELF is built the first time it is asked for and started once per
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tracing::{info, warn};
 use zisk_estimate::asm_op_counts::{
-    default_emulators, AsmOpCountsExecution, AsmOpCountsPool, DEFAULT_EMULATION_TIMEOUT,
+    AsmOpCountsExecution, AsmOpCountsPool, DEFAULT_EMULATION_TIMEOUT,
 };
 use zisk_estimate::coeffs::{Coeffs, ProofType};
 use zisk_estimate::estimate::{
@@ -26,6 +27,52 @@ use zisk_estimate::estimate::{
 };
 use zisk_estimate::files::{input_files, write_json};
 use zisk_estimate::partition::{sort_by_planning_order, AirInstances, WorkerLoad};
+use zisk_estimate::rust_op_counts::RustOpCountsPool;
+
+/// The emulators that execute the inputs: the assembly ones, or the Rust ones.
+enum OpCountsPool {
+    Asm(AsmOpCountsPool),
+    Rust(Box<RustOpCountsPool>),
+}
+
+impl OpCountsPool {
+    /// A pool of the emulators `args` asks for: `emulators` of them, or as many as it runs at
+    /// once by default, and no more than `inputs`.
+    fn new(args: &Args, emulators: Option<usize>, inputs: usize) -> Result<Self> {
+        let timeout = Duration::from_secs(args.emulation_timeout);
+        Ok(if args.rust_emulator() {
+            let emulators =
+                emulators.unwrap_or_else(zisk_estimate::rust_op_counts::default_emulators);
+            Self::Rust(Box::new(RustOpCountsPool::new(&args.elf, emulators.min(inputs), timeout)?))
+        } else {
+            let emulators =
+                emulators.unwrap_or_else(zisk_estimate::asm_op_counts::default_emulators);
+            let verbose = args.verbose > 1;
+            Self::Asm(AsmOpCountsPool::new(&args.elf, emulators.min(inputs), timeout, verbose)?)
+        })
+    }
+
+    fn emulators(&self) -> usize {
+        match self {
+            Self::Asm(pool) => pool.emulators(),
+            Self::Rust(pool) => pool.emulators(),
+        }
+    }
+
+    fn execute(&self, input: Option<&str>) -> Result<AsmOpCountsExecution> {
+        match self {
+            Self::Asm(pool) => pool.execute(input),
+            Self::Rust(pool) => pool.execute(input),
+        }
+    }
+
+    fn execute_all(&self, inputs: &[PathBuf]) -> Vec<Result<AsmOpCountsExecution>> {
+        match self {
+            Self::Asm(pool) => pool.execute_all(inputs),
+            Self::Rust(pool) => pool.execute_all(inputs),
+        }
+    }
+}
 
 /// The estimate of one input on one worker count: an entry of the JSON. `input` is the file
 /// name, empty for a guest run without input.
@@ -91,7 +138,7 @@ fn estimate_execution(
 /// reports are printed in the order of the files once they have all run. Returns the estimates
 /// (one entry per input and worker count) and the names of the inputs that failed.
 fn estimate_inputs(
-    pool: &AsmOpCountsPool,
+    pool: &OpCountsPool,
     files: &[PathBuf],
     coeffs: &Coeffs,
     args: &Args,
@@ -149,6 +196,11 @@ struct Args {
     /// that input
     #[arg(long, default_value_t = DEFAULT_EMULATION_TIMEOUT.as_secs())]
     emulation_timeout: u64,
+
+    /// Execute on the Rust emulator, not on the assembly emulator: the same estimate, from a
+    /// slower execution. Always so where there is no assembly emulator (off Linux x86-64)
+    #[arg(long)]
+    no_asm: bool,
 
     /// Verbosity (-v, -vv)
     #[arg(short = 'v', long, action = clap::ArgAction::Count)]
@@ -331,6 +383,11 @@ fn print_estimate(est: &Estimate, verbose: bool) {
 }
 
 impl Args {
+    /// Whether the Rust emulator executes the inputs: asked for, or the only one there is.
+    fn rust_emulator(&self) -> bool {
+        self.no_asm || !cfg!(all(target_os = "linux", target_arch = "x86_64"))
+    }
+
     fn run(&self) -> Result<()> {
         let mut coeffs = match &self.coeffs {
             Some(p) => Coeffs::from_file(p)?,
@@ -346,6 +403,7 @@ impl Args {
 
         banner_field("Program", self.elf.display());
         banner_field("Input", self.inputs.as_deref().unwrap_or("None"));
+        banner_field("Emulator", if self.rust_emulator() { "Rust" } else { "assembly" });
         banner_field(
             "Coeffs",
             self.coeffs
@@ -375,8 +433,7 @@ impl Args {
         }
 
         let tool_start = std::time::Instant::now();
-        let timeout = Duration::from_secs(self.emulation_timeout);
-        let pool = AsmOpCountsPool::new(&self.elf, 1, timeout, self.verbose > 1)?;
+        let pool = OpCountsPool::new(self, Some(1), 1)?;
         let execution = pool.execute(self.inputs.as_deref())?;
         let input = self.inputs.as_ref().map(Path::new);
         let ests = estimate_execution(execution, input, &coeffs, self)?;
@@ -405,12 +462,9 @@ impl Args {
     /// run.
     fn run_directory(&self, dir: &Path, coeffs: &Coeffs) -> Result<()> {
         let files = input_files(dir)?;
-        let emulators = self.emulators.unwrap_or_else(default_emulators);
 
         let tool_start = std::time::Instant::now();
-        let timeout = Duration::from_secs(self.emulation_timeout);
-        let pool =
-            AsmOpCountsPool::new(&self.elf, emulators.min(files.len()), timeout, self.verbose > 1)?;
+        let pool = OpCountsPool::new(self, self.emulators, files.len())?;
         let setup_ms = tool_start.elapsed().as_millis() as u64;
 
         let (entries, failed) = estimate_inputs(&pool, &files, coeffs, self);
