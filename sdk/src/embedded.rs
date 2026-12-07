@@ -279,7 +279,7 @@ impl<Out> EmbeddedClientBuilder<Out> {
         self
     }
 
-    /// Set proof generation options (e.g. minimal memory mode).
+    /// Set the proof generation options.
     #[must_use]
     pub fn with_embedded_opts(mut self, opts: EmbeddedOpts) -> Self {
         self.embedded_opts = opts;

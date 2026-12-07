@@ -10,9 +10,7 @@ use zisk_prover_backend::GuestProgram;
 use zisk_prover_backend::{AsmOptions, BackendProverOpts, HostMemoryMargin, ProverClientBuilder};
 
 use crate::common::detect_current_project_elf;
-use crate::ux::{
-    print_banner, print_banner_command, print_banner_field, print_random_seed, warn_minimal_memory,
-};
+use crate::ux::{print_banner, print_banner_command, print_banner_field, print_random_seed};
 
 /// What a stats run reports: world rank, number of processes, the stats (`None` on inactive
 /// ranks) and the host randomness seed.
@@ -64,10 +62,6 @@ pub(crate) struct StatsCmd {
     #[arg(short = 'x', long)]
     max_witness_stored: Option<usize>,
 
-    /// Deprecated, no effect: the witness phase fits its work in the free memory by itself
-    #[arg(short = 'm', long, hide = true)]
-    minimal_memory: bool,
-
     /// Host memory left free for everything else while proving, out of what the witness phase
     /// may use: a share of the total memory (`5%`) or a size (`4G`, `512M`). Default: the larger
     /// of 2 GiB and 5 %
@@ -110,7 +104,6 @@ pub(crate) struct StatsCmd {
 
 impl StatsCmd {
     pub(crate) fn run(&mut self) -> Result<()> {
-        warn_minimal_memory(self.minimal_memory);
         // Check if the deprecated alias was used
         if std::env::args().any(|arg| arg == "--input") {
             eprintln!("{}", "Warning: --input is deprecated, use --inputs instead".yellow().bold());
