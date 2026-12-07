@@ -44,14 +44,16 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 use zisk_common::io::ZiskStdin;
 use zisk_common::RandomSeed;
-use zisk_estimate::asm_op_counts::{default_emulators, AsmOpCountsPool, DEFAULT_EMULATION_TIMEOUT};
-use zisk_estimate::coeffs::ProofType;
-use zisk_estimate::files::{input_files, write_json};
-use zisk_estimate::measurement::{InputExecution, Measurements, PlannedAir, WorkerMeasurement};
+use zisk_estimator::asm_op_counts::{
+    default_emulators, AsmOpCountsPool, DEFAULT_EMULATION_TIMEOUT,
+};
+use zisk_estimator::coeffs::ProofType;
+use zisk_estimator::files::{input_files, write_json};
+use zisk_estimator::machine;
+use zisk_estimator::measurement::{InputExecution, Measurements, PlannedAir, WorkerMeasurement};
 use zisk_prover_backend::{AsmOptions, BackendProverOpts, GuestProgram, ProverClientBuilder};
 
 mod coordinator_measure;
-mod machine;
 mod timed_calls;
 
 /// Compute units of a worker in every measured job: here (`units_of`) and through the

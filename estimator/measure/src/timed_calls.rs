@@ -19,11 +19,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tracing::{info, warn};
 use zisk_common::io::ZiskStdin;
-use zisk_estimate::asm_op_counts::{
+use zisk_estimator::asm_op_counts::{
     default_emulators, AsmOpCountsPool, CALL_METRICS_CSV_VARIABLE, DEFAULT_EMULATION_TIMEOUT,
 };
-use zisk_estimate::files::{read_json, write_json};
-use zisk_estimate::measurement::TimedCalls;
+use zisk_estimator::files::{read_json, write_json};
+use zisk_estimator::measurement::TimedCalls;
 use zisk_prover_backend::{
     AsmOptions, BackendProverOpts, ExecuteClient, GuestProgram, ProverClientBuilder,
 };

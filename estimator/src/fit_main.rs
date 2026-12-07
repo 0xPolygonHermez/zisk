@@ -12,10 +12,10 @@
 use anyhow::Result;
 use clap::Parser;
 use std::path::PathBuf;
-use zisk_estimate::coeffs::Coeffs;
-use zisk_estimate::files::{read_json, write_json};
-use zisk_estimate::fit::{fit, Options};
-use zisk_estimate::measurement::Measurements;
+use zisk_estimator::coeffs::Coeffs;
+use zisk_estimator::files::{read_json, write_json};
+use zisk_estimator::fit::{fit, Options};
+use zisk_estimator::measurement::Measurements;
 
 #[derive(Parser)]
 #[command(

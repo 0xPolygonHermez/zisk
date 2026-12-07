@@ -1,10 +1,10 @@
 //! What `zisk-estimate-measure` reads of where it measures, so that nobody has to type it: the
 //! proving key as it describes itself, and the processor and the GPUs of the machine.
 
+use crate::files::read_json;
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::Path;
-use zisk_estimate::files::read_json;
 
 /// The proving key at `proving_key`: `<name> <setup version> <hash>, verkey <key>`. The version
 /// and the hash name a family of keys; the verification key of the final proof tells one key

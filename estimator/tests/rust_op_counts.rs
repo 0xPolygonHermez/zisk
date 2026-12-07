@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use zisk_common::RandomSeed;
-use zisk_estimate::rust_op_counts::RustOpCountsPool;
+use zisk_estimator::rust_op_counts::RustOpCountsPool;
 use zisk_executor::rust_op_counts::RustOpCounts;
 use zisk_transpiler_common::ZiskTranspiler;
 use ziskemu::{Emu, EmuOptions};
 
 #[test]
 fn the_rust_emulator_counts_an_execution() {
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../emulator/benches/data");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../emulator/benches/data");
     let elf = data.join("my.elf");
     let rom = ZiskTranspiler::new(&std::fs::read(&elf).unwrap()).run().unwrap();
     let input = std::fs::read(data.join("input.bin")).unwrap();
