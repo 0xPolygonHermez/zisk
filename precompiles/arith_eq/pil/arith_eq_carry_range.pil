@@ -1,0 +1,40 @@
+// Carry range of the arith-eq machines (ArithEq, ArithEq384 and TwistedEdwards).
+//
+// The three machines must use the same range: std_range_check shares one table among the range
+// checks with the same [min, max], and this one has more than 2^23 rows. A different range in one
+// of them would add a second table of that size.
+//
+// Every equation is evaluated in 16-bit chunks and the carry that enters chunk k+1 is the exact
+// quotient
+//
+//     carry[k+1] = (eq[0] + eq[1] * 2^16 + ... + eq[k] * 2^(16k)) / 2^(16(k+1))
+//
+// and, because the whole equation is zero, also minus the same sum over the chunks above k. Every
+// term of an equation has a fixed sign and non negative factors, so both sums reach their extremes
+// at the bounds of the chunks and the carry lies in the intersection of the two intervals.
+//
+// The range below is the union of those intervals over all the equations of the three machines,
+// for the witnesses the executors produce:
+//
+//   · operands and results of the prime field operations are alias free (lower than the prime),
+//     which is the precondition of these operations and what the lt checks force on the results.
+//   · s is the canonical value of the slope.
+//   · the quotients are the ones the offset of each equation implies for those values.
+//   · the operands of arith256, arith256_mod and arith384_mod are any 256/384-bit value.
+//
+// The binding equation is the BLS12-381 doubling, 2*s*y1 - 3*x1*x1 + p*q0 - p*offset, at the carry
+// that enters chunk 23, the last one that only adds products of full 16-bit chunks:
+//
+//   · minimum: the 23 products x1[i]*x1[22-i] at 0xFFFF^2 and the positive terms at zero.
+//   · maximum: the 23 products s[i]*y1[22-i] at 0xFFFF^2, q0 at 0xFFFF and x1 at zero.
+//
+// The range is not symmetric and it is not a power of two: the table has exactly the rows the
+// machines need. It is computed from the generated equations by
+// precompiles/arith_eq/src/carry_range.rs, whose tests fail when the constants below or their
+// Rust counterparts (ARITH_EQ_CARRY_MIN/MAX) stop matching it after a change to the equations,
+// the offsets or the primes. To see the range of every equation:
+//
+//     cargo run --release --bin zisk-arith-eq-carry-range
+
+const int ARITH_EQ_CARRY_MIN = -4521912;
+const int ARITH_EQ_CARRY_MAX = 3941962;

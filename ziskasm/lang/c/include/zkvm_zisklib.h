@@ -45,8 +45,9 @@ uint64_t zkvm_zisklib_overflowing_mul256(const uint64_t *a, const uint64_t *b, u
 /* q = a / b, r = a % b. Requires b != 0: b == 0 ends the program. */
 void zkvm_zisklib_div_rem256(const uint64_t *a, const uint64_t *b, uint64_t *q, uint64_t *r);
 
-/* The modular functions below require m != 0: m == 0 aborts the emulator (the
- * arith256_mod precompile divides by m). */
+/* reduce_mod256, add_mod256 and mul_mod256 require m != 0: m == 0 aborts the
+ * emulator (the arith256_mod precompile divides by m). inv_mod256 and pow_mod256
+ * document their own contracts. */
 
 /* result = a mod m. */
 void zkvm_zisklib_reduce_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
@@ -55,7 +56,7 @@ void zkvm_zisklib_add_mod256(const uint64_t *a, const uint64_t *b, const uint64_
 /* result = (a * b) mod m. */
 void zkvm_zisklib_mul_mod256(const uint64_t *a, const uint64_t *b, const uint64_t *m, uint64_t *result);
 /* result = a^{-1} mod m; returns 1 and writes `result` if the inverse exists,
- * 0 otherwise. Requires m != 0. */
+ * 0 otherwise. m == 0 has no inverse (returns 0) and m == 1 has the inverse 0. */
 uint64_t zkvm_zisklib_inv_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
 /* result = base^exp mod m. Requires m >= 2 (with m == 1 and exp == 0 it returns
  * 1, not 0). */

@@ -7034,7 +7034,6 @@ dependencies = [
  "zisk-common",
  "zisk-core",
  "zisk-pil",
- "zisk-riscv",
  "zisk-sm-rom",
  "zisk-transpiler-common",
 ]

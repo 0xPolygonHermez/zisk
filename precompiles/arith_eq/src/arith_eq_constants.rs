@@ -9,6 +9,17 @@ pub const ARITH_EQ_CHUNK_SIZE: usize = 1 << ARITH_EQ_CHUNK_BITS;
 pub const ARITH_EQ_CHUNK_BASE_MAX: usize = ARITH_EQ_CHUNK_SIZE - 1;
 pub const ARITH_EQ_OP_NUM: usize = 11;
 
+/// Maximum value of the last chunk of a quotient (the "high safe chunk"), `Q_HSC_MAX` in the PIL
+/// of the arith-eq machines.
+pub const ARITH_EQ_Q_HSC_MAX: i64 = (1 << 22) - 1;
+
+/// Carry range shared by the arith-eq machines (ArithEq, ArithEq384 and TwistedEdwards). It must
+/// match `ARITH_EQ_CARRY_MIN`/`ARITH_EQ_CARRY_MAX` in `pil/arith_eq_carry_range.pil`, where the
+/// range is explained. `carry_range.rs` computes it from the equations and its tests check these
+/// constants against the result.
+pub const ARITH_EQ_CARRY_MIN: i64 = -4_521_912;
+pub const ARITH_EQ_CARRY_MAX: i64 = 3_941_962;
+
 pub const SEL_OP_ARITH256: usize = 0;
 pub const SEL_OP_ARITH256_MOD: usize = 1;
 pub const SEL_OP_SECP256K1_ADD: usize = 2;

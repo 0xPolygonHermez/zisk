@@ -72,6 +72,28 @@ pub fn mem_rows_on_device() -> bool {
     MEM_ROWS_ON_DEVICE.load(std::sync::atomic::Ordering::Acquire)
 }
 
+/// Whether the CPU planned the memory of the last block although the GPU planner was asked for:
+/// the device planner could not be set up, or it had no plan for the block. The execution then
+/// took longer than it does when the device plans. Written by the memory-ops runner of the
+/// assembly emulator in a GPU build, when it gets to plan a block: a block that fails before,
+/// the Rust emulator and a cpu-only build leave it as it was.
+pub static MEM_PLAN_CPU_FALLBACK: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// When both assembly emulators of the last execution were done (the minimal trace and the
+/// memory operations), microseconds after the executor started on the block; 0 with the Rust
+/// emulator. What follows in the execution is planning. Written by the executor when an
+/// execution succeeds: one that fails leaves the value of the execution before.
+pub static EMULATORS_DONE_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Whether the memory witness of the last block was built on the CPU although the device memory
+/// witness is in use ([`device_mem_witness_active`]): the planner had no rows for the block, or a
+/// memory instance could not be prepared or filled on the device. Written as
+/// [`MEM_PLAN_CPU_FALLBACK`] is, when the memory-ops runner closes the plan of a block, and set
+/// by a device witness that fails later in the block.
+pub static MEM_WITNESS_CPU_FALLBACK: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Whether the memory witness is built on the GPU planner when the assembly emulator runs with
 /// it: every owned memory instance takes its rows from the planner's staged image (or is built on
 /// demand) into its host trace buffer. `ZISK_MEM_GPU_FILL=0` keeps the CPU witness; unset or `1`

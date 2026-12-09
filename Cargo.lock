@@ -7857,6 +7857,48 @@ name = "zisk-definitions"
 version = "1.5.0-alpha"
 
 [[package]]
+name = "zisk-estimator"
+version = "1.5.0-alpha"
+dependencies = [
+ "anyhow",
+ "clap",
+ "colored",
+ "libc",
+ "libm",
+ "proofman-common",
+ "proofman-fields",
+ "serde",
+ "serde_json",
+ "sysinfo 0.38.4",
+ "tracing",
+ "zisk-asm-runner",
+ "zisk-cluster-common",
+ "zisk-common",
+ "zisk-core",
+ "zisk-executor",
+ "zisk-rom-setup",
+ "zisk-transpiler-common",
+ "ziskemu",
+]
+
+[[package]]
+name = "zisk-estimator-measure"
+version = "1.5.0-alpha"
+dependencies = [
+ "anyhow",
+ "clap",
+ "proofman",
+ "proofman-common",
+ "tokio",
+ "tracing",
+ "zisk-common",
+ "zisk-coordinator-api",
+ "zisk-coordinator-client",
+ "zisk-estimator",
+ "zisk-prover-backend",
+]
+
+[[package]]
 name = "zisk-executor"
 version = "1.5.0-alpha"
 dependencies = [
@@ -7887,6 +7929,7 @@ dependencies = [
  "zisk-precomp-common",
  "zisk-precomp-dma",
  "zisk-precomp-evm",
+ "zisk-precomp-helpers",
  "zisk-precomp-hints",
  "zisk-precomp-keccakf",
  "zisk-precomp-poseidon",

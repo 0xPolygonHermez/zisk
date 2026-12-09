@@ -114,6 +114,52 @@ const XMM_MAPPED_REGS: [u64; 16] = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 
 const F_MOPS_CLEAR_WRITE_BYTE: u64 = 0x20 << F_MOPS_MODE_SHIFT;
 
+/// Op counts: holds the Mem rows the generated memory thunks count. No generated code uses rbp,
+/// and the routines the emulator calls keep it.
+const OP_COUNTS_REG_ROWS: &str = "rbp";
+/// Op counts: holds the chunk of the step where the generated code needs it (rcx is dead there),
+/// with its 32-bit and 16-bit names.
+const OP_COUNTS_REG_CHUNK: &str = "rcx";
+const OP_COUNTS_REG_CHUNK_W: &str = "ecx";
+const OP_COUNTS_REG_CHUNK_H: &str = "cx";
+/// Op counts: address of the stamps of the RAM words (2 bytes each). Must match OC_STAMPS_ADDR
+/// in emulator-asm/src/op_counts.c. Those of 512 MB of RAM fit in the gap between the control
+/// pages and the input, where the thunks reach them with a 32-bit displacement; those of 2 GB
+/// (`ram_2gb`) go between the RAM window and the trace window, and the thunks load the address.
+const OP_COUNTS_STAMPS_ADDR: u64 =
+    if OP_COUNTS_STAMPS_LOW_ADDR + OP_COUNTS_STAMPS_SIZE <= INPUT_ADDR {
+        OP_COUNTS_STAMPS_LOW_ADDR
+    } else {
+        0x1_8000_0000
+    };
+const OP_COUNTS_STAMPS_LOW_ADDR: u64 = 0x1000_0000;
+const OP_COUNTS_STAMPS_SIZE: u64 = crate::RAM_SIZE >> 2;
+/// Op counts: names of the kinds of memory access, by `asm_op_counts::OC_MEM_*`.
+const OP_COUNTS_MEM_NAMES: [&str; crate::asm_op_counts::OC_MEM_KINDS] =
+    ["r1", "r2", "r4", "r8", "w1", "w2", "w4", "w8", "ar", "aw", "r8v"];
+
+/// Symbols of the emulator runtime the op-counts assembly uses: the tables and the counting
+/// thunks of the memory accesses that are not generated (emulator-asm/src/op_counts.c) and the
+/// DMA operations that count (emulator-asm/src/dma/direct_dma_op_counts.asm).
+const OP_COUNTS_EXTERN: [&str; 16] = [
+    "op_counts_align",
+    "op_counts_chunk_limit",
+    "op_counts_mem_r2",
+    "op_counts_mem_r4",
+    "op_counts_mem_r8",
+    "op_counts_mem_w2",
+    "op_counts_mem_w4",
+    "op_counts_mem_w8",
+    "op_counts_mem_block",
+    "direct_dma_memcpy_op_counts",
+    "direct_dma_xmemcpy_op_counts",
+    "direct_dma_memcmp_op_counts",
+    "direct_dma_xmemcmp_op_counts",
+    "direct_dma_inputcpy_op_counts",
+    "direct_dma_xmemset_op_counts",
+    "direct_jump_dest_op_counts",
+];
+
 // Memory-ops records are tagged 8-byte words: bit 63 set on the header word, clear on payload
 // words, so a consumer finds record boundaries in parallel. A read is one header word; a write
 // adds the value with its bit 63 moved to header bit 62; a block read adds the step field. The
@@ -202,6 +248,9 @@ pub enum AsmGenerationMethod {
     AsmMemOp,
     /// The memory operations trace in its light form: one word per record, no values, no steps
     AsmMemOpLight,
+    /// Generate assembly code that keeps no trace and counts what the plan of an execution
+    /// needs: executions per instruction, frequent operations, add shapes and memory accesses
+    AsmOpCounts,
 }
 
 #[derive(Default, Debug, Clone)]
@@ -278,6 +327,18 @@ pub struct ZiskAsmContext {
     // Counting thunks that have at least one call site, i.e. the ones to emit, grouped by opcode so
     // that the number of specialisations of an opcode can be capped
     frops_used: BTreeMap<u8, BTreeSet<FropsSpec>>,
+
+    // Op counts: the kind (`asm_op_counts::OC_MEM_*`) of the memory access whose header is being
+    // built, `None` for a block record, which carries its kind in the header
+    op_counts_mem_kind: Option<usize>,
+    // Op counts: index of the instruction being generated, and the memory accesses of each
+    // instruction by kind: their number does not depend on the execution
+    op_counts_index: usize,
+    op_counts_mem_kinds: Vec<[u8; crate::asm_op_counts::OC_MEM_KINDS]>,
+    // Op counts: the memory thunks in use, by kind and address register
+    op_counts_mem_used: BTreeSet<(usize, String)>,
+    // Op counts: the value-counting thunks that have at least one call site, by opcode
+    op_counts_used: BTreeMap<u8, BTreeSet<FropsSpec>>,
 }
 
 impl ZiskAsmContext {
@@ -290,12 +351,23 @@ impl ZiskAsmContext {
     pub fn rom_histogram(&self) -> bool {
         self.mode == AsmGenerationMethod::AsmRomHistogram
     }
+    /// True if every memory access gives a memory-ops record: written to the trace, or counted
+    /// where the trace would get it (op counts)
     pub fn mem_op(&self) -> bool {
         self.mode == AsmGenerationMethod::AsmMemOp
             || self.mode == AsmGenerationMethod::AsmMemOpLight
+            || self.mode == AsmGenerationMethod::AsmOpCounts
     }
     pub fn light_mops(&self) -> bool {
         self.mode == AsmGenerationMethod::AsmMemOpLight
+            || self.mode == AsmGenerationMethod::AsmOpCounts
+    }
+    pub fn op_counts(&self) -> bool {
+        self.mode == AsmGenerationMethod::AsmOpCounts
+    }
+    /// True if the emulation stops at every chunk to hand over a trace
+    pub fn chunks(&self) -> bool {
+        self.minimal_trace() || (self.mem_op() && !self.op_counts())
     }
 
     // Creates a comment with the specified prefix and sufix, i.e. with the requested syntax
@@ -773,8 +845,23 @@ impl ZiskRom2Asm {
         if ctx.precompile_results() {
             *code += ".extern wait_for_prec_avail\n\n";
         }
+        if ctx.op_counts() {
+            // Checked here, not when zisk-core is built: only this method places the stamps
+            let stamps_fit = CONTROL_OUTPUT_ADDR + 0x1000 <= OP_COUNTS_STAMPS_LOW_ADDR
+                && (OP_COUNTS_STAMPS_ADDR == OP_COUNTS_STAMPS_LOW_ADDR
+                    || (OP_COUNTS_STAMPS_ADDR >= crate::RAM_ADDR + crate::RAM_WINDOW_SIZE
+                        && OP_COUNTS_STAMPS_ADDR + OP_COUNTS_STAMPS_SIZE <= TRACE_ADDR_NUMBER));
+            assert!(stamps_fit, "the op-counts stamps overlap the memory of the emulator");
+            *code += ".extern op_counts\n";
+            for thunk in OP_COUNTS_EXTERN {
+                *code += &format!(".extern {thunk}\n");
+            }
+            // One counter per ROM instruction, in the order of their index
+            *code += &format!(".comm op_counts_rom, 8*{}, 64\n", rom.insts.len());
+            *code += ".global op_counts_rom\n\n";
+        }
 
-        if ctx.minimal_trace() || ctx.mem_op() {
+        if ctx.chunks() {
             *code += ".extern max_steps\n";
             *code += ".extern chunk_size\n";
             *code += ".extern trace_address\n\n";
@@ -786,7 +873,7 @@ impl ZiskRom2Asm {
             }
         }
 
-        if ctx.minimal_trace() || ctx.mem_op() {
+        if ctx.chunks() {
             // Chunk start
             *code += "chunk_start:\n";
             Self::chunk_start(&mut ctx, code, "start");
@@ -808,6 +895,10 @@ impl ZiskRom2Asm {
         // The FROPS multiplicity table follows the instruction histogram, which has one counter
         // per ROM instruction, so its address is known at generation time
         ctx.frops_table_address = Self::get_frops_trace_address(rom.insts.len() as u64);
+        if ctx.op_counts() {
+            ctx.op_counts_mem_kinds =
+                vec![[0; crate::asm_op_counts::OC_MEM_KINDS]; rom.insts.len()];
+        }
 
         // Functions to let C know about ASM generation
 
@@ -839,6 +930,8 @@ impl ZiskRom2Asm {
             *code += "\tmov rax, 1\n";
         } else if ctx.rom_histogram() {
             *code += "\tmov rax, 2\n";
+        } else if ctx.op_counts() {
+            *code += "\tmov rax, 3\n";
         } else if ctx.mem_op() {
             *code += "\tmov rax, 7\n";
         } else {
@@ -890,7 +983,13 @@ impl ZiskRom2Asm {
         *code += &format!("\tmov {}, 0 {}\n", ctx.mem_sp, ctx.comment_str("sp = 0"));
         *code +=
             &format!("\tmov {}, 0 {}\n", ctx.mem_free_input, ctx.comment_str("free_input = 0"));
-        if ctx.minimal_trace() || ctx.mem_op() {
+        if ctx.op_counts() {
+            // No chained Blake2b state yet (the chunked methods reset it at every chunk start)
+            *code += "\tmov qword ptr [MEM_BLAKE2B_CHAIN], 0\n";
+            // The Mem rows the generated thunks count; rbp is free and callee-saved
+            *code += &format!("\txor {OP_COUNTS_REG_ROWS}, {OP_COUNTS_REG_ROWS}\n");
+        }
+        if ctx.chunks() {
             *code += &format!(
                 "\tmov {}, qword {}[trace_address] {}\n",
                 REG_VALUE,
@@ -1093,12 +1192,18 @@ impl ZiskRom2Asm {
 
         // Update step memory variable with the content of the step register, to make it accessible
         // to the caller
-        if ctx.fast() || ctx.rom_histogram() {
+        if ctx.fast() || ctx.rom_histogram() || ctx.op_counts() {
             *code += &format!(
                 "\tmov {}, {} {}\n",
                 ctx.mem_step,
                 REG_STEP,
                 ctx.comment_str("update step variable")
+            );
+        }
+        if ctx.op_counts() {
+            *code += &format!(
+                "\tadd {}, {OP_COUNTS_REG_ROWS}\n",
+                Self::op_counts_counter(crate::asm_op_counts::OC_MEM_RAM_ROWS)
             );
         }
 
@@ -1132,6 +1237,29 @@ impl ZiskRom2Asm {
             for (op, specs) in std::mem::take(&mut ctx.frops_used) {
                 for spec in &specs {
                     frops_asm::emit_thunk(op, spec, ctx.frops_table_address, ctx.comments, code);
+                }
+            }
+        }
+
+        if ctx.op_counts() {
+            *code += &format!("\n{}\n", ctx.comment_str("Op counts memory thunks"));
+            for (kind, reg) in std::mem::take(&mut ctx.op_counts_mem_used) {
+                Self::op_counts_mem_thunk(kind, &reg, code);
+            }
+            // Memory accesses of each instruction by kind, in the order of the instruction index
+            *code += ".section .rodata\n.global op_counts_mem_kinds\nop_counts_mem_kinds:\n";
+            for kinds in std::mem::take(&mut ctx.op_counts_mem_kinds) {
+                let row: Vec<String> = kinds.iter().map(|k| k.to_string()).collect();
+                *code += &format!("\t.byte {}\n", row.join(","));
+            }
+            *code += ".section .text\n";
+            // The counting thunks, one per (opcode, known operands) in use
+            if !ctx.op_counts_used.is_empty() {
+                *code += &format!("\n{}\n", ctx.comment_str("Op counts thunks"));
+                for (op, specs) in std::mem::take(&mut ctx.op_counts_used) {
+                    for spec in &specs {
+                        Self::op_counts_thunk(op, spec, ctx.comments, code);
+                    }
                 }
             }
         }
@@ -1356,7 +1484,7 @@ impl ZiskRom2Asm {
         unusual_code: &mut String,
     ) {
         // Call chunk_start the first time, for the first chunk
-        if (ctx.minimal_trace() || ctx.mem_op()) && (k == 0) {
+        if ctx.chunks() && (k == 0) {
             // Update pc
             *code +=
                 &format!("\tmov {}, 0x{:08x} {}\n", REG_PC, ctx.pc, ctx.comment_str("value = pc"));
@@ -1449,6 +1577,17 @@ impl ZiskRom2Asm {
                 ctx.ptr,
                 REG_ADDRESS,
                 ctx.comment_str("increment rom histogram counter")
+            );
+        }
+
+        // Count the execution of this instruction
+        if ctx.op_counts() {
+            ctx.op_counts_index = instruction.index as usize;
+            *code += &format!(
+                "\tinc qword {}[op_counts_rom + {}] {}\n",
+                ctx.ptr,
+                instruction.index * 8,
+                ctx.comment_str("increment the counter of the instruction")
             );
         }
 
@@ -1769,6 +1908,11 @@ impl ZiskRom2Asm {
                 *code +=
                     &ctx.full_line_comment(format!("b=SRC_IND width={}", instruction.ind_width));
 
+                // The address of b is only known at runtime. A constant-address a source
+                // (SRC_MEM) leaves address_is_constant set, and the mem-ops record of b
+                // (b_src_ind_mops) would then carry a's address instead.
+                ctx.address_is_constant = false;
+
                 // Make sure register a is stored in REG_A
                 // However, since b's source is an indirection, a's source is normally a register
                 if ctx.a.is_constant && !ctx.a.is_saved {
@@ -1790,6 +1934,7 @@ impl ZiskRom2Asm {
                 // its slot-to-slot copies (`copy_slot`: `mem[FP+dst] = mem[FP+src]`).
                 let mut reg_address: &str = REG_A;
                 if !ctx.rom_histogram()
+                    && !ctx.op_counts()
                     && instruction.store != STORE_IND
                     && (instruction.op == ZiskOp::COPYB
                         || instruction.op == ZiskOp::SIGNEXTEND_B
@@ -2140,6 +2285,10 @@ impl ZiskRom2Asm {
         // operation, which consumes a and b destructively.
         if ctx.rom_histogram() {
             Self::frops_to_asm(ctx, instruction, code);
+        }
+        // The op counts that depend on the operands, for the same reason
+        if ctx.op_counts() {
+            Self::op_counts_values_to_asm(ctx, instruction, code);
         }
 
         /*************/
@@ -2722,10 +2871,10 @@ impl ZiskRom2Asm {
 
         // Decrement step counter
         *code += &ctx.full_line_comment("STEP".to_string());
-        if ctx.fast() || ctx.rom_histogram() {
+        if ctx.fast() || ctx.rom_histogram() || ctx.op_counts() {
             *code += &format!("\tinc {} {}\n", REG_STEP, ctx.comment_str("increment step"));
         }
-        if ctx.minimal_trace() || ctx.mem_op() {
+        if ctx.chunks() {
             *code +=
                 &format!("\tdec {} {}\n", REG_STEP, ctx.comment_str("decrement step count down"));
             if instruction.end {
@@ -2768,7 +2917,7 @@ impl ZiskRom2Asm {
                 }
             }
         }
-        if ctx.fast() || ctx.rom_histogram() {
+        if ctx.fast() || ctx.rom_histogram() || ctx.op_counts() {
             if instruction.end {
                 *code += &format!("\tmov {}, 1 {}\n", ctx.mem_end, ctx.comment_str("end = 1"));
             }
@@ -5297,6 +5446,11 @@ impl ZiskRom2Asm {
                         ctx.comment_str("mem_reads_size++")
                     );
                     Self::pop_internal_registers(ctx, code, false);
+                } else if ctx.op_counts() {
+                    // The function that keeps the unique permutations, whose number is a count
+                    Self::push_internal_registers(ctx, code, false);
+                    *code += "\tcall _opcode_keccak_mt\n";
+                    Self::pop_internal_registers(ctx, code, false);
                 } else {
                     // Call the keccak function
                     Self::push_internal_registers(ctx, code, false);
@@ -5362,6 +5516,8 @@ impl ZiskRom2Asm {
                         REG_MEM_READS_SIZE,
                         ctx.comment_str("mem_reads_size++")
                     );
+                } else if ctx.op_counts() {
+                    *code += "\tcall _opcode_keccak_xor_mt\n";
                 } else {
                     *code += "\tcall _opcode_keccak_xor\n";
                 }
@@ -5475,6 +5631,29 @@ impl ZiskRom2Asm {
                     }
                     if wr_chain {
                         *code += "\tmov qword ptr [MEM_BLAKE2B_CHAIN], 1\n";
+                    }
+                }
+
+                // Count the chained rounds whose input the minimal trace logs: those that find no
+                // chained state of their own chunk, kept as chunk + 1
+                if ctx.op_counts() {
+                    const CHUNK: &str = OP_COUNTS_REG_CHUNK;
+                    let [load, shift] = Self::op_counts_chunk();
+                    let chunk = format!("\t{load}\n\t{shift}\n\tinc {CHUNK}\n");
+                    if rd_chain {
+                        let cached = format!("pc_{:x}_blake2b_chain_cached", ctx.pc);
+                        *code += &chunk;
+                        *code += &format!("\tcmp qword ptr [MEM_BLAKE2B_CHAIN], {CHUNK}\n");
+                        *code += &format!("\tje {cached}\n");
+                        *code += &format!(
+                            "\tinc {}\n",
+                            Self::op_counts_counter(crate::asm_op_counts::OC_BLAKE2B_LOGGED)
+                        );
+                        *code += &format!("{cached}:\n");
+                    }
+                    if wr_chain {
+                        *code += &chunk;
+                        *code += &format!("\tmov qword ptr [MEM_BLAKE2B_CHAIN], {CHUNK}\n");
                     }
                 }
 
@@ -5622,7 +5801,9 @@ impl ZiskRom2Asm {
                     AsmGenerationMethod::AsmRomHistogram | AsmGenerationMethod::AsmFast => {
                         *code += "\tcall dot_f8_fast\n";
                     }
-                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
+                    AsmGenerationMethod::AsmMemOp
+                    | AsmGenerationMethod::AsmMemOpLight
+                    | AsmGenerationMethod::AsmOpCounts => {
                         panic!(
                             "dot_f8 is experimental: the assembly emulator supports it only in the \
                              fast, minimal trace and ROM histogram modes"
@@ -5655,7 +5836,9 @@ impl ZiskRom2Asm {
                     AsmGenerationMethod::AsmRomHistogram | AsmGenerationMethod::AsmFast => {
                         *code += "\tcall dot_bf16_fast\n";
                     }
-                    AsmGenerationMethod::AsmMemOp | AsmGenerationMethod::AsmMemOpLight => {
+                    AsmGenerationMethod::AsmMemOp
+                    | AsmGenerationMethod::AsmMemOpLight
+                    | AsmGenerationMethod::AsmOpCounts => {
                         panic!(
                             "dot_bf16 is experimental: the assembly emulator supports it only in \
                              the fast, minimal trace and ROM histogram modes"
@@ -7106,6 +7289,13 @@ impl ZiskRom2Asm {
                             *code += "\tcall direct_dma_xmemcpy_mops\n";
                         }
                     }
+                    AsmGenerationMethod::AsmOpCounts => {
+                        if inst.op == ZiskOp::DMA_MEMCPY {
+                            *code += "\tcall direct_dma_memcpy_op_counts\n";
+                        } else {
+                            *code += "\tcall direct_dma_xmemcpy_op_counts\n";
+                        }
+                    }
                 }
 
                 // Set result
@@ -7174,6 +7364,13 @@ impl ZiskRom2Asm {
                             *code += "\tcall direct_dma_xmemcmp_mops\n";
                         }
                     }
+                    AsmGenerationMethod::AsmOpCounts => {
+                        if inst.op == ZiskOp::DMA_MEMCMP {
+                            *code += "\tcall direct_dma_memcmp_op_counts\n";
+                        } else {
+                            *code += "\tcall direct_dma_xmemcmp_op_counts\n";
+                        }
+                    }
                 }
 
                 // Set result
@@ -7220,6 +7417,9 @@ impl ZiskRom2Asm {
                         // generated by memcpy is 6, means that no need check size.
                         //   2 pre-reads + 2 src-reads + 1 src-loop + 1 write block = 6 mops
                         *code += "\tcall direct_dma_inputcpy_mops\n";
+                    }
+                    AsmGenerationMethod::AsmOpCounts => {
+                        *code += "\tcall direct_dma_inputcpy_op_counts\n";
                     }
                 }
 
@@ -7273,6 +7473,9 @@ impl ZiskRom2Asm {
                         //   2 pre-reads + 2 src-reads + 1 src-loop + 1 write block = 6 mops
                         *code += "\tcall direct_dma_xmemset_mops\n";
                     }
+                    AsmGenerationMethod::AsmOpCounts => {
+                        *code += "\tcall direct_dma_xmemset_op_counts\n";
+                    }
                 }
 
                 // Set result
@@ -7324,6 +7527,9 @@ impl ZiskRom2Asm {
                         // reads cost up to ceil(count/16) entries on top of the
                         // EXTRA_PARAM read and the bitmap write block.
                         *code += "\tcall direct_jump_dest_mops_with_count_check\n";
+                    }
+                    AsmGenerationMethod::AsmOpCounts => {
+                        *code += "\tcall direct_jump_dest_op_counts\n";
                     }
                 }
 
@@ -8152,6 +8358,10 @@ impl ZiskRom2Asm {
         reg_header: &str,
         payload: Option<&str>,
     ) {
+        if ctx.op_counts() {
+            Self::op_counts_mem(ctx, code, reg_header);
+            return;
+        }
         let payload = if ctx.light_mops() && payload.is_some() {
             *code += &format!(
                 "\tbts {reg_header}, {F_MOPS_NO_PAYLOAD_BIT} {}\n",
@@ -8190,6 +8400,10 @@ impl ZiskRom2Asm {
         reg_value: &str,
         scratch: &str,
     ) {
+        if ctx.op_counts() {
+            Self::op_counts_mem(ctx, code, reg_header);
+            return;
+        }
         if ctx.light_mops() {
             *code += &format!(
                 "\tbts {reg_header}, {F_MOPS_NO_VALUE_BIT} {}\n",
@@ -8228,6 +8442,35 @@ impl ZiskRom2Asm {
         mops_mask: u64,
         slot: u64,
     ) {
+        if ctx.op_counts() {
+            // The kind of the access selects its counting thunk, which takes the address alone
+            // (the free-input word needs none)
+            if ctx.address_is_constant && mops_mask != F_MOPS_READ_8_VALUE {
+                *code += &format!(
+                    "\tmov {reg_address}, 0x{:x} {}\n",
+                    ctx.address_constant_value,
+                    ctx.comment_str("address = constant")
+                );
+            }
+            use crate::asm_op_counts::*;
+            let kind = match mops_mask {
+                F_MOPS_READ_1 => OC_MEM_R1,
+                F_MOPS_READ_2 => OC_MEM_R2,
+                F_MOPS_READ_4 => OC_MEM_R4,
+                F_MOPS_READ_8 => OC_MEM_R8,
+                F_MOPS_WRITE_1 => OC_MEM_W1,
+                F_MOPS_WRITE_2 => OC_MEM_W2,
+                F_MOPS_WRITE_4 => OC_MEM_W4,
+                F_MOPS_WRITE_8 => OC_MEM_W8,
+                F_MOPS_ALIGNED_READ => OC_MEM_AR,
+                F_MOPS_ALIGNED_WRITE => OC_MEM_AW,
+                F_MOPS_READ_8_VALUE => OC_MEM_R8V,
+                _ => panic!("no op counts for the memory op mask 0x{mops_mask:x}"),
+            };
+            ctx.op_counts_mem_kind = Some(kind);
+            ctx.op_counts_mem_kinds[ctx.op_counts_index][kind] += 1;
+            return;
+        }
         if ctx.address_is_constant {
             *code += &format!(
                 "\tmov {reg_address}, 0x{:x} {}\n",
@@ -8314,6 +8557,14 @@ impl ZiskRom2Asm {
         width: u64,
         reg_address: &str,
     ) {
+        // Op counts: no flag, the counting thunk of a byte store reads c itself
+        if ctx.op_counts() {
+            let mask = Self::write_mops_mask(ctx, width);
+            Self::mops_header(ctx, code, reg_address, mask, 2);
+            Self::mops_store_write(ctx, code, reg_address, REG_C, REG_AUX);
+            return;
+        }
+
         // Dynamic trace value: if rest of bytes were zero, set flag on bit F_MEM_CLEAR_WRITE_BYTE
         // With this information, the mem_planner can use a specific state machine for
         // this kind of byte writes
@@ -9753,6 +10004,338 @@ impl ZiskRom2Asm {
         TRACE_ADDR_NUMBER + (2 + rom_length) * 8
     }
 
+    /// Op counts: the counter `index` of `op_counts` (`asm_op_counts::OC_*`), as an operand.
+    fn op_counts_counter(index: usize) -> String {
+        format!("qword ptr [op_counts + {}]", index * 8)
+    }
+
+    /// Op counts: the two instructions that leave the chunk of the step in
+    /// [`OP_COUNTS_REG_CHUNK`].
+    fn op_counts_chunk() -> [String; 2] {
+        [
+            format!("mov {OP_COUNTS_REG_CHUNK}, {REG_STEP}"),
+            format!("shr {OP_COUNTS_REG_CHUNK}, {}", crate::CHUNK_SIZE_BITS),
+        ]
+    }
+
+    /// Counts the memory access whose address is in `reg`, or the block record whose header is
+    /// in `reg`. The thunks written in C keep every register: `rdi` carries their argument and
+    /// gets its value back, since a precompile holds a parameter there. The generated ones take
+    /// the address where it is and use the scratch registers of [`Self::op_counts_mem_thunk`].
+    fn op_counts_mem(ctx: &mut ZiskAsmContext, code: &mut String, reg: &str) {
+        use crate::asm_op_counts::*;
+        let c_thunk = match ctx.op_counts_mem_kind.take() {
+            None => "op_counts_mem_block",
+            Some(OC_MEM_R2) => "op_counts_mem_r2",
+            Some(OC_MEM_R4) => "op_counts_mem_r4",
+            Some(OC_MEM_W2) => "op_counts_mem_w2",
+            Some(OC_MEM_W4) => "op_counts_mem_w4",
+            Some(OC_MEM_R8V) => {
+                // The free-input word: one InputData row
+                *code += &format!(
+                    "\tinc {} {}\n",
+                    Self::op_counts_counter(OC_MEM_INPUT_ROWS),
+                    ctx.comment_str("op counts: free input read")
+                );
+                return;
+            }
+            Some(kind) => {
+                *code += &format!(
+                    "\tcall op_counts_mem_{}_{reg} {}\n",
+                    OP_COUNTS_MEM_NAMES[kind],
+                    ctx.comment_str("op counts: memory")
+                );
+                ctx.op_counts_mem_used.insert((kind, reg.to_string()));
+                return;
+            }
+        };
+        if reg != "rdi" {
+            *code += &format!("\txchg rdi, {reg} {}\n", ctx.comment_str("rdi = address or header"));
+        }
+        *code += &format!("\tcall {c_thunk} {}\n", ctx.comment_str("op counts: memory"));
+        if reg != "rdi" {
+            *code += &format!("\txchg rdi, {reg}\n");
+        }
+    }
+
+    /// Emits the op-counts thunk of the accesses of `kind` (whole words and bytes) whose address
+    /// is in `reg`. It keeps `reg` and clobbers the value and aux registers (r9, r11), the chunk
+    /// register (rcx) and the flags, dead where a memory access is recorded.
+    ///
+    /// A Mem row holds an access of a RAM word and, if one follows in the same chunk, a read of
+    /// it. The stamp of a word is chunk + 1 while its last row waits for that read: a read
+    /// that finds the stamp of its chunk joins the row and clears it; any other access opens a
+    /// row. No branch depends on the stamp. Words of the ROM data and of the input are a row each.
+    fn op_counts_mem_thunk(kind: usize, reg: &str, code: &mut String) {
+        use crate::asm_op_counts::*;
+        const CHUNK: &str = OP_COUNTS_REG_CHUNK;
+        const CHUNK_W: &str = OP_COUNTS_REG_CHUNK_W;
+        const CHUNK_H: &str = OP_COUNTS_REG_CHUNK_H;
+        // The 16-bit name of REG_VALUE
+        const REG_VALUE_H: &str = "r9w";
+        let rows = OP_COUNTS_REG_ROWS;
+        // Counter of a MemAlign operation of the chunk, whose index times 5 is in REG_VALUE
+        let align =
+            |kind: usize| format!("dword ptr [op_counts_align + {REG_VALUE}*4 + {}]", kind * 4);
+        let mut lines: Vec<String> = Vec::new();
+        let mut push = |line: &str| lines.push(line.to_string());
+
+        let read = matches!(kind, OC_MEM_AR | OC_MEM_R8 | OC_MEM_R1);
+        let byte = matches!(kind, OC_MEM_R1 | OC_MEM_W1);
+        if byte {
+            for line in Self::op_counts_chunk() {
+                push(&line);
+            }
+            // op_counts_align holds the operations of OC_MAX_CHUNKS chunks
+            push(&format!("cmp {CHUNK}, {OC_MAX_CHUNKS}"));
+            push("jae 4f");
+            push(&format!("lea {REG_VALUE}, [{CHUNK} + {CHUNK}*4]"));
+            if kind == OC_MEM_R1 {
+                push(&format!("inc {}", align(OC_ALIGN_READ_BYTE)));
+            } else {
+                // A byte store whose value has its upper bytes zero is the write-byte operation
+                push(&format!("mov {REG_AUX}, {REG_C}"));
+                push(&format!("shr {REG_AUX}, 8"));
+                push("jnz 6f");
+                push(&format!("inc {}", align(OC_ALIGN_WRITE_BYTE)));
+                push("jmp 5f");
+                push(&format!("6: inc {}", align(OC_ALIGN_FULL_3)));
+                push("5:");
+            }
+        }
+        // REG_AUX = index of the word in the RAM. The rotation sends the low bits of an address
+        // that is not aligned to the top, so one compare tells an aligned word of the RAM from
+        // the rest.
+        push(&format!("mov {REG_AUX}, {reg}"));
+        push(&format!("{} {REG_AUX}, 3", if byte { "shr" } else { "ror" }));
+        push(&format!("sub {REG_AUX}, 0x{:x}", crate::RAM_ADDR >> 3));
+        push(&format!("cmp {REG_AUX}, 0x{:x}", crate::RAM_SIZE >> 3));
+        push("jae 9f");
+        let stamp = if OP_COUNTS_STAMPS_ADDR < 1 << 31 {
+            format!("word ptr [{REG_AUX}*2 + 0x{OP_COUNTS_STAMPS_ADDR:x}]")
+        } else {
+            // Out of the reach of a displacement: REG_AUX = address of the stamp (REG_VALUE is
+            // free again)
+            push(&format!("mov {REG_VALUE}, 0x{OP_COUNTS_STAMPS_ADDR:x}"));
+            push(&format!("lea {REG_AUX}, [{REG_VALUE} + {REG_AUX}*2]"));
+            format!("word ptr [{REG_AUX}]")
+        };
+        for line in Self::op_counts_chunk() {
+            push(&line);
+        }
+        push(&format!("inc {CHUNK_W}"));
+        // A stamp is 0 or the chunk + 1 of an earlier access, never above this one: the
+        // compare borrows exactly when the access opens a row
+        if kind == OC_MEM_W1 {
+            // The read of the word, which may join an open row, then its write
+            push(&format!("cmp {stamp}, {CHUNK_H}"));
+            push(&format!("adc {rows}, 1"));
+            push(&format!("mov {stamp}, {CHUNK_H}"));
+        } else if read {
+            push(&format!("cmp {stamp}, {CHUNK_H}"));
+            push(&format!("sbb {REG_VALUE_W}, {REG_VALUE_W}"));
+            push(&format!("adc {rows}, 0"));
+            push(&format!("and {REG_VALUE_W}, {CHUNK_W}"));
+            push(&format!("mov {stamp}, {REG_VALUE_H}"));
+        } else {
+            push(&format!("mov {stamp}, {CHUNK_H}"));
+            push(&format!("inc {rows}"));
+        }
+        push("ret");
+        // Not an aligned word of the RAM
+        let words = if kind == OC_MEM_W1 { 2 } else { 1 };
+        push("9:");
+        if matches!(kind, OC_MEM_R8 | OC_MEM_W8) {
+            push(&format!("test {reg}, 7"));
+            push("jnz 7f");
+        }
+        // The ROM data, or the input below it
+        push(&format!("mov {REG_AUX}, {reg}"));
+        push(&format!("shr {REG_AUX}, 27"));
+        push(&format!("cmp {REG_AUX}, 0x{:x}", ROM_ADDR >> 27));
+        push("jb 8f");
+        push(&format!("add {}, {words}", Self::op_counts_counter(OC_MEM_ROM_ROWS)));
+        push("ret");
+        push(&format!("8: add {}, {words}", Self::op_counts_counter(OC_MEM_INPUT_ROWS)));
+        push("ret");
+        if matches!(kind, OC_MEM_R8 | OC_MEM_W8) {
+            // Not aligned: two words and a MemAlign operation, counted in C
+            let name = OP_COUNTS_MEM_NAMES[kind];
+            if reg != "rdi" {
+                push(&format!("7: xchg rdi, {reg}"));
+                push(&format!("call op_counts_mem_{name}"));
+                push(&format!("xchg rdi, {reg}"));
+            } else {
+                push(&format!("7: call op_counts_mem_{name}"));
+            }
+            push("ret");
+        }
+        if byte {
+            // Past the last chunk: the emulation ends in an error
+            push("4: jmp op_counts_chunk_limit");
+        }
+
+        *code += &format!("op_counts_mem_{}_{reg}:\n", OP_COUNTS_MEM_NAMES[kind]);
+        for line in lines {
+            *code += &format!("\t{line}\n");
+        }
+        *code += "\n";
+    }
+
+    /// True for the divisions: one that is not frequent and has a divisor adds a Binary operation
+    /// (`ArithFullSM::generate_inputs`).
+    fn op_counts_division(op: u8) -> bool {
+        matches!(
+            ZiskOp::try_from_code(op),
+            Ok(ZiskOp::Divu
+                | ZiskOp::Remu
+                | ZiskOp::Div
+                | ZiskOp::Rem
+                | ZiskOp::DivuW
+                | ZiskOp::RemuW
+                | ZiskOp::DivW
+                | ZiskOp::RemW)
+        )
+    }
+
+    /// Emits the code that counts what depends on the operands of an operation: whether it is a
+    /// frequent one, the shape of an add or a sh3add, the divisor of a division.
+    fn op_counts_values_to_asm(
+        ctx: &mut ZiskAsmContext,
+        instruction: &ZiskInst,
+        code: &mut String,
+    ) {
+        let op = instruction.op;
+        // Counted whether frequent or not
+        let always =
+            op == ZiskOp::Add.code() || op == ZiskOp::Sh3add.code() || Self::op_counts_division(op);
+        if !always && !frops_asm::op_has_frops(op) {
+            return;
+        }
+        let a = Self::frops_operand(&ctx.a, ctx.store_a_in_c, REG_A);
+        let b = Self::frops_operand(&ctx.b, ctx.store_b_in_c, REG_B);
+        let specialised = ctx.op_counts_used.get(&op).map_or(0, |s| s.len());
+        let site =
+            frops_asm::emit_frequent_call(op, a, b, instruction.m32, specialised, always, code);
+        if let Some(spec) = site {
+            ctx.op_counts_used.entry(op).or_default().insert(spec);
+        }
+    }
+
+    /// Emits the op-counts thunk of `op` for `spec`. Shapes as `add_shape` and `sh3add_shape` of
+    /// zisk-sm-binary: with `a` below 2^32 and `carry` the carry of the low limbs, the result
+    /// fits the low limb iff `(b >> 32 as i32) + carry == 0`.
+    fn op_counts_thunk(op: u8, spec: &FropsSpec, comments: bool, code: &mut String) {
+        use crate::asm_op_counts::{OC_ADD, OC_DIV_BINARY, OC_FROPS, OC_SH3ADD};
+        const A: &str = frops_asm::FROPS_REG_A;
+        const B: &str = frops_asm::FROPS_REG_B;
+        const TMP: &str = frops_asm::FROPS_REG_TMP;
+        // The 32-bit names of A, B and TMP
+        const A_W: &str = "r12d";
+        const B_W: &str = "r13d";
+        const TMP_W: &str = "ecx";
+        let counter = Self::op_counts_counter;
+        // The operands the thunk was specialised on, for the code that looks at their value
+        let operands = || {
+            let mut lines = Vec::new();
+            if let Some(a) = spec.a {
+                lines.push(format!("mov {A}, 0x{a:x}"));
+            }
+            if let Some(b) = spec.b {
+                lines.push(format!("mov {B}, 0x{b:x}"));
+            }
+            lines
+        };
+        // `count_hi`: whether the shape that fits the low limb has a counter. The one of the
+        // operations that are not frequent has none: it is what the others leave of the
+        // executions of the instructions.
+        let add = |base: usize, count_hi: bool| {
+            let hi = if count_hi { format!("inc {}", counter(base + 1)) } else { String::new() };
+            let mut lines = Vec::new();
+            match spec.b {
+                // b is known: its high limb decides alone, or leaves a < 2^32 and a + b < 2^32
+                Some(b) if (b >> 32) != 0 && (b >> 32) != 0xFFFF_FFFF => {
+                    lines.push(format!("inc {}", counter(base)));
+                    return lines;
+                }
+                Some(_) => {
+                    lines = operands();
+                    lines.extend([
+                        format!("lea {TMP}, [{A} + {B}]"),
+                        format!("or {TMP}, {A}"),
+                        format!("shr {TMP}, 32"),
+                        "jnz 1f".to_string(),
+                    ]);
+                }
+                None => {
+                    lines = operands();
+                    lines.extend([
+                        format!("mov {TMP}, {A}"),
+                        format!("shr {TMP}, 32"),
+                        "jnz 1f".to_string(),
+                        format!("mov {TMP_W}, {B_W}"),
+                        format!("add {TMP}, {A}"),
+                        format!("shr {TMP}, 32"),
+                        format!("sar {B}, 32"),
+                        format!("add {TMP}, {B}"),
+                        "jnz 1f".to_string(),
+                    ]);
+                }
+            }
+            lines.extend([hi, "ret".to_string(), format!("1: inc {}", counter(base))]);
+            lines
+        };
+        let sh3add = |base: usize, count_hi: bool| {
+            let hi = if count_hi { format!("inc {}", counter(base + 1)) } else { String::new() };
+            let mut lines = operands();
+            lines.extend([
+                format!("mov {TMP}, {A}"),
+                format!("shr {TMP}, 32"),
+                "jnz 2f".to_string(),
+                format!("lea {TMP}, [{A}*8]"),
+                format!("mov {A_W}, {B_W}"),
+                format!("add {TMP}, {A}"),
+                format!("shr {TMP}, 32"),
+                format!("cmp {TMP}, 1"),
+                "ja 2f".to_string(),
+                format!("sar {B}, 32"),
+                format!("add {TMP}, {B}"),
+                "jnz 1f".to_string(),
+                hi,
+                "ret".to_string(),
+                format!("1: inc {}", counter(base + 2)),
+                "ret".to_string(),
+                format!("2: inc {}", counter(base)),
+            ]);
+            lines
+        };
+        let (hit, miss) = if op == ZiskOp::Add.code() {
+            (add(OC_ADD + 2, true), add(OC_ADD, false))
+        } else if op == ZiskOp::Sh3add.code() {
+            (sh3add(OC_SH3ADD + 3, true), sh3add(OC_SH3ADD, false))
+        } else {
+            let miss = if !Self::op_counts_division(op) {
+                vec![]
+            } else {
+                match spec.b {
+                    Some(0) => vec![],
+                    Some(_) => vec![format!("inc {}", counter(OC_DIV_BINARY))],
+                    None => vec![
+                        format!("test {B}, {B}"),
+                        "jz 1f".to_string(),
+                        format!("inc {}", counter(OC_DIV_BINARY)),
+                        "1:".to_string(),
+                    ],
+                }
+            };
+            (vec![format!("inc {}", counter(OC_FROPS + op as usize))], miss)
+        };
+        if comments {
+            *code += &format!("# op counts of opcode 0x{op:02x}, known operands {spec:?}\n");
+        }
+        frops_asm::emit_frequent_thunk(op, spec, &hit, &miss, code);
+    }
+
     /// Where an operand actually is at the point the FROPS check is emitted, i.e. after the a and b
     /// source code has run and before the operation consumes them.
     ///
@@ -9987,5 +10570,44 @@ mod tests {
             "the store address must be a + store_offset:\n{}",
             block.join("\n")
         );
+    }
+
+    /// An indirect b read after a constant-address a read (a = mem[A], b = mem[a + 16]) must
+    /// record the runtime address of b, not A: the a source leaves `address_is_constant` set,
+    /// and the b record used to trust it.
+    #[test]
+    fn indirect_b_after_constant_mem_a_records_the_runtime_address() {
+        use crate::ZiskInstBuilder;
+
+        const A_ADDR: u64 = crate::RAM_ADDR + 0x10000;
+        let mut builder = ZiskInstBuilder::new(ROM_ADDR);
+        builder.src_a("mem", A_ADDR, false);
+        builder.src_b("ind", 16, false);
+        builder.ind_width(8);
+        builder.op("copyb").unwrap();
+        builder.store("none", 0, false, false);
+        builder.j(4, 4);
+        builder.i.end = true;
+        let rom = ZiskRom {
+            sorted_pc_list: vec![ROM_ADDR],
+            insts: BTreeMap::from([(ROM_ADDR, builder)]),
+            ..Default::default()
+        };
+
+        let asm = |method| {
+            let mut code = String::new();
+            ZiskRom2Asm::save_to_asm(&rom, &mut code, method, false, false, false);
+            code
+        };
+
+        // Mem-ops trace: only a's record is a constant aligned read at A
+        let header = format!("0x{:x}", F_MOPS_ALIGNED_READ + A_ADDR);
+        let code = asm(AsmGenerationMethod::AsmMemOp);
+        assert_eq!(code.matches(&header).count(), 1, "one constant record, a's:\n{code}");
+
+        // Op counts: a is an aligned read, b a plain 8-byte read at its runtime address
+        let code = asm(AsmGenerationMethod::AsmOpCounts);
+        assert_eq!(code.matches("call op_counts_mem_ar_").count(), 1, "a only:\n{code}");
+        assert_eq!(code.matches("call op_counts_mem_r8_").count(), 1, "b only:\n{code}");
     }
 }

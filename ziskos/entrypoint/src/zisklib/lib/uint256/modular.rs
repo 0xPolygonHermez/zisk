@@ -190,11 +190,20 @@ pub fn pow_mod256(
     result
 }
 
+/// Given 256-bit integers `a` and `modulus`, it computes `a^(-1) (mod modulus)`, or `None` if
+/// `a` is not invertible modulo `modulus`.
 pub fn inv_mod256(
     a: &[u64; 4],
     modulus: &[u64; 4],
     #[cfg(feature = "hints")] hints: &mut Vec<u64>,
 ) -> Option<[u64; 4]> {
+    if is_zero(modulus) {
+        return None;
+    }
+    if is_one(modulus) {
+        return Some(ZERO);
+    }
+
     // Hint the inverse
     match fcall_uint256_inv_mod(
         a,
@@ -608,5 +617,38 @@ pub unsafe extern "C" fn inv_mod256_c(
             1
         }
         None => 0,
+    }
+}
+
+#[cfg(all(test, not(feature = "hints")))]
+mod tests {
+    use super::*;
+
+    const A_VALUES: [[u64; 4]; 4] = [[0, 0, 0, 0], [1, 0, 0, 0], [5, 0, 0, 0], [u64::MAX; 4]];
+
+    #[test]
+    fn inv_mod256_modulus_zero_has_no_inverse() {
+        for a in A_VALUES {
+            assert_eq!(inv_mod256(&a, &ZERO), None, "a = {a:x?}");
+        }
+    }
+
+    #[test]
+    fn inv_mod256_modulus_one_gives_inverse_zero() {
+        for a in A_VALUES {
+            assert_eq!(inv_mod256(&a, &ONE), Some(ZERO), "a = {a:x?}");
+        }
+    }
+
+    #[test]
+    fn inv_mod256_larger_moduli() {
+        // 3 * 5 = 15 = 2*7 + 1
+        assert_eq!(inv_mod256(&[3, 0, 0, 0], &[7, 0, 0, 0]), Some([5, 0, 0, 0]));
+        // gcd(6, 12) = 6
+        assert_eq!(inv_mod256(&[6, 0, 0, 0], &[12, 0, 0, 0]), None);
+        // m = 2: the smallest modulus past the shortcut
+        assert_eq!(inv_mod256(&[1, 0, 0, 0], &[2, 0, 0, 0]), Some([1, 0, 0, 0]));
+        // m = 2^64 + 1 has a low word of 1 but is not 1: 2 * (2^63 + 1) = m + 1
+        assert_eq!(inv_mod256(&[2, 0, 0, 0], &[1, 1, 0, 0]), Some([(1 << 63) + 1, 0, 0, 0]));
     }
 }

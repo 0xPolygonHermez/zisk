@@ -124,11 +124,13 @@ fn main() {
     // x3 - complex addition
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and x3, y3 are checked
+    // to be canonical. The quotient q = (operands - result)/p is then never negative: it is a
+    // multiple of p greater than -p, so no offset is needed. Its maximum is (2*(2^384-1))/p = 19.
     eq.parse(
-        "x1+x2-x3-p*q1+p*offset",
+        "x1+x2-x3-p*q1",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x1"),
         ],
     );
 
@@ -145,11 +147,13 @@ fn main() {
     // y3 - complex addition
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and x3, y3 are checked
+    // to be canonical. The quotient q = (operands - result)/p is then never negative: it is a
+    // multiple of p greater than -p, so no offset is needed. Its maximum is ⌊(2*(2^384-1))/p⌋ = 19.
     eq.parse(
-        "y1+y2-y3-p*q2+p*offset",
+        "y1+y2-y3-p*q2",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x1"),
         ],
     );
 
@@ -166,11 +170,14 @@ fn main() {
     // x3 - complex subtraction
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and x3, y3 are checked
+    // to be canonical, so (x1-x2-x3)/p is in [-10, 9], because (2^384-1)/p = 9.84. The offset 9
+    // keeps q = offset - (x1-x2-x3)/p in [0, 19].
     eq.parse(
         "x1-x2-x3+p*q1-p*offset",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x1"),
+            ("offset", "0x9"),
         ],
     );
 
@@ -187,11 +194,14 @@ fn main() {
     // y3 - complex subtraction
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and x3, y3 are checked
+    // to be canonical, so (y1-y2-y3)/p is in [-10, 9], because (2^384-1)/p = 9.79. The offset 9
+    // keeps q = offset - (y1-y2-y3)/p in [0, 19].
     eq.parse(
         "y1-y2-y3+p*q2-p*offset",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x1"),
+            ("offset", "0x9"),
         ],
     );
 
@@ -208,11 +218,15 @@ fn main() {
     // x3 - complex multiplication
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and x3 is checked to be
+    // canonical, so (x1*x2-y1*y2-x3)/p is in (-2^387.3 - 1, 2^387.3], because (2^384-1)^2/p is
+    // 2^387.3. The offset 2^388 keeps q = offset - (x1*x2-y1*y2-x3)/p in [0, 2^388.7), below the
+    // 2^390 bound of the q range check.
     eq.parse(
         "x1*x2-y1*y2-x3+p*q1-p*offset",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"),
+            ("offset", "0x10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"),
         ],
     );
 
@@ -229,11 +243,14 @@ fn main() {
     // y3 - complex multiplication
 
     let mut eq = Equation::new(&config);
+    // The operands are any 384-bit values, not only canonical ones (< p), and y3 is checked to be
+    // canonical. The quotient q = (y1*x2+x1*y2-y3)/p is then never negative: it is a multiple of p
+    // greater than -p, so no offset is needed. Its maximum is 2*(2^384-1)^2/p = 2^388.3, below the
+    // 2^390 bound of the q range check.
     eq.parse(
-        "y1*x2+x1*y2-y3-p*q2+p*offset",
+        "y1*x2+x1*y2-y3-p*q2",
         &[
             ("p", "0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab"),
-            ("offset", "0x1"),
         ],
     );
 

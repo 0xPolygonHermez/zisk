@@ -121,7 +121,7 @@ pub fn square_fp_secp256k1(
 ///
 /// Returns `(sqrt, is_qr)` where `is_qr` indicates whether `x` is a quadratic residue.
 /// When `is_qr` is true, `sqrt` satisfies `sqrt² ≡ x (mod P)` with the given parity.
-/// When `is_qr` is false, `sqrt` satisfies `sqrt² ≡ x·NQR (mod P)`.
+/// When `is_qr` is false, `x ≢ 0` and `sqrt` satisfies `sqrt² ≡ x·NQR (mod P)`.
 pub fn sqrt_fp_secp256k1(
     x: &[u64; 4],
     parity: u64,
@@ -166,6 +166,8 @@ pub fn sqrt_fp_secp256k1(
             #[cfg(feature = "hints")]
             hints,
         );
+        // x·NQR = 0 iff x ≡ 0, which is a square: never accept "no root" for it.
+        assert!(!is_zero(&nqr), "0 is a square");
         assert!(eq(params.d, &nqr), "Square root verification failed");
         (sqrt, false)
     }

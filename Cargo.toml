@@ -21,6 +21,8 @@ members = [
   "core",
   "integration-tests",
   "emulator",
+  "estimator",
+  "estimator/measure",
   "executor",
   "pil",
   "prover-backend",
@@ -107,6 +109,7 @@ ziskemu = { path = "emulator", version = "1.5.0-alpha" }
 ziskasm = { path = "ziskasm", version = "1.5.0-alpha", package = "zisk-asm" }
 zisk-asm-runner = { path = "emulator-asm/asm-runner", version = "1.5.0-alpha" }
 zisk-executor = { path = "executor", version = "1.5.0-alpha" }
+zisk-estimator = { path = "estimator", version = "1.5.0-alpha" }
 zisk-lib-c = { path = "lib-c", version = "1.5.0-alpha" }
 zisk-lib-float = { path = "lib-float", version = "1.5.0-alpha" }
 zisk-pil = { path = "pil", version = "1.5.0-alpha" }

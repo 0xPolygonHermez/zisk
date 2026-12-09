@@ -61,6 +61,11 @@ pub fn device_mem_witness_end() {}
 
 pub fn device_mem_witness_failed(_reason: &str) {}
 
+/// No memory-ops emulator on this platform.
+pub fn mo_emulation_end() -> Option<std::time::Instant> {
+    None
+}
+
 /// No device witness on this platform.
 pub fn device_mem_witness_requested() -> bool {
     zisk_common::device_mem_witness_active()

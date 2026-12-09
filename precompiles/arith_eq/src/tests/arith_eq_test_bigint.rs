@@ -4,6 +4,10 @@ use test_data::{
     get_secp256k1_dbl_test_data, get_secp256r1_add_test_data, get_secp256r1_dbl_test_data,
 };
 
+#[path = "../arith_eq_constants.rs"]
+mod arith_eq_constants;
+#[allow(unused_imports)]
+use arith_eq_constants::*;
 #[path = "../equations/mod.rs"]
 mod equations;
 #[path = "../executors/mod.rs"]

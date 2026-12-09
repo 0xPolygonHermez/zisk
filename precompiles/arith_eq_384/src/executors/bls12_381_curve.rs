@@ -8,7 +8,7 @@ use zisk_precomp_helpers::{bigint2_to_12_u64, bigint_from_field, bigint_to_24_ch
 use super::ArithEq384Data;
 use crate::{equations, ARITH_EQ_384_CHUNKS_DOUBLE, ARITH_EQ_384_U64S_DOUBLE};
 
-#[cfg(feature = "test_data")]
+#[cfg(any(test, feature = "test_data"))]
 use crate::ARITH_EQ_384_U64S;
 
 const COLS: u8 = ARITH_EQ_384_CHUNKS_DOUBLE as u8;
@@ -170,7 +170,7 @@ impl Bls12_381Curve {
         data
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add_dbl(
         is_dbl: bool,
@@ -203,7 +203,7 @@ impl Bls12_381Curve {
         }
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add(
         p1: &[u64; ARITH_EQ_384_U64S_DOUBLE],
@@ -213,7 +213,7 @@ impl Bls12_381Curve {
         Self::verify_add_dbl(false, p1, p2, p);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_dbl(p1: &[u64; ARITH_EQ_384_U64S_DOUBLE], p: &[u64; ARITH_EQ_384_U64S_DOUBLE]) {
         Self::verify_add_dbl(true, p1, p1, p);
