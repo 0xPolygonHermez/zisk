@@ -2,7 +2,7 @@
 
 use crate::syscalls::{syscall_keccak_f, syscall_keccak_xor, KECCAK_XOR_LANES};
 
-use super::utils::slice_from_ffi;
+use super::utils::{is_aligned_8, slice_from_ffi};
 
 #[cfg(zisk_hints_debug)]
 use core::ffi::c_char;
@@ -38,6 +38,8 @@ pub fn hint_log<S: AsRef<str>>(msg: S) {
 
 /// Keccak-256 rate in bytes (1600 - 2*256) / 8 = 136 bytes
 const KECCAK256_RATE: usize = 136;
+// The rate is read as the 17 lanes `syscall_keccak_xor` XORs in.
+const _: () = assert!(KECCAK256_RATE == KECCAK_XOR_LANES * 8);
 
 /// Keccak-256 hash function. For reference: https://keccak.team/keccak_specs_summary.html
 ///
@@ -45,12 +47,11 @@ const KECCAK256_RATE: usize = 136;
 /// XORing it into zeros would cost 17 XORs and 17 extra reads to obtain the block itself, so a
 /// hash of up to 135 bytes is one permutation and no XOR. Every later block is absorbed with one
 /// `syscall_keccak_xor` (XOR + Keccak-f), which reads the block as 17 aligned 64-bit words: in
-/// place when a full block is 8-byte aligned, otherwise through an aligned copy, as the padded
-/// final block always does.
+/// place when a full block is 8-byte aligned, otherwise through an aligned copy. The padded final
+/// block is absorbed by [`absorb_last`].
 pub fn keccak256(input: &[u8], #[cfg(feature = "hints")] hints: &mut Vec<u64>) -> [u8; 32] {
     let mut state = [0u64; 25];
     let input_len = input.len();
-    let aligned = (input.as_ptr() as usize) % core::mem::align_of::<u64>() == 0;
 
     // First block: the state is all zeros, so the block (padded here when it is also the last
     // one) is the XORed state. The state is aligned, whatever the alignment of the input.
@@ -78,52 +79,200 @@ pub fn keccak256(input: &[u8], #[cfg(feature = "hints")] hints: &mut Vec<u64>) -
     }
 
     // Absorb phase: process the remaining complete rate-sized blocks
-    let mut offset = KECCAK256_RATE;
-    while offset + KECCAK256_RATE <= input_len {
-        let block = &input[offset..offset + KECCAK256_RATE];
-        if aligned {
-            // SAFETY: the block is 136 readable bytes at an 8-byte aligned address (the input is
-            // aligned and the rate is a multiple of 8). Lanes are little-endian, as the target.
+    let rest = absorb_blocks(
+        &mut state,
+        &input[KECCAK256_RATE..],
+        #[cfg(feature = "hints")]
+        hints,
+    );
+
+    // The rest, shorter than a block, padded in an aligned block
+    let mut last = EMPTY_BLOCK;
+    last.0[..rest.len()].copy_from_slice(rest);
+    absorb_last(
+        &mut state,
+        &mut last,
+        rest.len(),
+        #[cfg(feature = "hints")]
+        hints,
+    );
+    squeeze(&state)
+}
+
+/// Bytes of [`Keccak256::to_bytes`]: the 25 lanes of the state, the pending block and its length.
+pub const KECCAK256_STATE_BYTES: usize = LANES_BYTES + KECCAK256_RATE + 1;
+
+/// Bytes of the 25 lanes of the state.
+const LANES_BYTES: usize = 25 * 8;
+
+/// Input waiting for a full block, aligned so `syscall_keccak_xor` can read it in place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(C, align(8))]
+struct Block([u8; KECCAK256_RATE]);
+
+const EMPTY_BLOCK: Block = Block([0; KECCAK256_RATE]);
+
+/// Incremental Keccak-256 whose state can be taken out and resumed later, for example by the next
+/// proof of a computation split into several.
+///
+/// Feeding an input in pieces of any size, with any number of [`Self::to_bytes`] /
+/// [`Self::from_bytes`] round trips in between, gives the same digest as [`keccak256`]. Full blocks
+/// are absorbed with `syscall_keccak_xor` as they arrive; fewer than 136 bytes wait in a pending
+/// block, so the state is [`KECCAK256_STATE_BYTES`] bytes whatever the length of the input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Keccak256 {
+    state: [u64; 25],
+    /// Input not yet absorbed: the first `pending_len` bytes; the rest are zero.
+    pending: Block,
+    /// Always less than [`KECCAK256_RATE`].
+    pending_len: usize,
+}
+
+impl Default for Keccak256 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Keccak256 {
+    pub const fn new() -> Self {
+        Self { state: [0; 25], pending: EMPTY_BLOCK, pending_len: 0 }
+    }
+
+    /// Absorbs `data`.
+    pub fn update(&mut self, mut data: &[u8], #[cfg(feature = "hints")] hints: &mut Vec<u64>) {
+        let pending_len = self.pending_len();
+        if pending_len > 0 {
+            let take = (KECCAK256_RATE - pending_len).min(data.len());
+            self.pending.0[pending_len..pending_len + take].copy_from_slice(&data[..take]);
+            self.pending_len += take;
+            data = &data[take..];
+            if self.pending_len < KECCAK256_RATE {
+                return;
+            }
+            // SAFETY: a `Block` is 136 bytes aligned to 8.
             unsafe {
-                syscall_keccak_xor(
-                    &mut state,
-                    block.as_ptr() as *const [u64; KECCAK_XOR_LANES],
+                xor_block(
+                    &mut self.state,
+                    self.pending.0.as_ptr(),
+                    #[cfg(feature = "hints")]
+                    hints,
+                );
+            }
+            self.pending = EMPTY_BLOCK;
+        }
+        let rest = absorb_blocks(
+            &mut self.state,
+            data,
+            #[cfg(feature = "hints")]
+            hints,
+        );
+        self.pending.0[..rest.len()].copy_from_slice(rest);
+        self.pending_len = rest.len();
+    }
+
+    /// The digest of everything absorbed.
+    pub fn finalize(mut self, #[cfg(feature = "hints")] hints: &mut Vec<u64>) -> [u8; 32] {
+        let pending_len = self.pending_len();
+        absorb_last(
+            &mut self.state,
+            &mut self.pending,
+            pending_len,
+            #[cfg(feature = "hints")]
+            hints,
+        );
+        squeeze(&self.state)
+    }
+
+    /// The state, to resume with [`Self::from_bytes`]: the lanes as little-endian `u64`s, the
+    /// pending block, and the number of pending bytes. Each state has exactly one encoding.
+    pub fn to_bytes(&self) -> [u8; KECCAK256_STATE_BYTES] {
+        let mut bytes = [0u8; KECCAK256_STATE_BYTES];
+        let (lanes, rest) = bytes.split_at_mut(LANES_BYTES);
+        for (chunk, lane) in lanes.chunks_exact_mut(8).zip(&self.state) {
+            chunk.copy_from_slice(&lane.to_le_bytes());
+        }
+        rest[..KECCAK256_RATE].copy_from_slice(&self.pending.0);
+        rest[KECCAK256_RATE] = self.pending_len() as u8;
+        bytes
+    }
+
+    /// Inverse of [`Self::to_bytes`]; `None` for an encoding it never produces (pending length of
+    /// a whole block or more, or a nonzero byte after the pending ones).
+    pub fn from_bytes(bytes: &[u8; KECCAK256_STATE_BYTES]) -> Option<Self> {
+        let (lanes, rest) = bytes.split_at(LANES_BYTES);
+        let pending_len = usize::from(rest[KECCAK256_RATE]);
+        let pending: [u8; KECCAK256_RATE] = rest[..KECCAK256_RATE].try_into().unwrap();
+        if pending_len >= KECCAK256_RATE || pending[pending_len..].iter().any(|&byte| byte != 0) {
+            return None;
+        }
+        let mut state = [0u64; 25];
+        for (lane, chunk) in state.iter_mut().zip(lanes.chunks_exact(8)) {
+            *lane = u64::from_le_bytes(chunk.try_into().unwrap());
+        }
+        Some(Self { state, pending: Block(pending), pending_len })
+    }
+
+    /// `pending_len`, with its invariant made known to the compiler so indexing by it needs no
+    /// bounds checks.
+    #[inline(always)]
+    fn pending_len(&self) -> usize {
+        // SAFETY: `new` and `from_bytes` make it less than a block, and `update` keeps it so.
+        unsafe { core::hint::assert_unchecked(self.pending_len < KECCAK256_RATE) };
+        self.pending_len
+    }
+}
+
+/// Absorbs every full block at the start of `data` and returns the rest, shorter than a block.
+/// Each block goes to `syscall_keccak_xor` in place when `data` is 8-byte aligned (blocks are 136
+/// bytes, so then all of them are), otherwise through an aligned copy.
+///
+/// The loop advances a pointer and a byte count rather than using `chunks_exact`, which divides
+/// the length by 136 up front (a multiply-high by a magic constant, twice on the unaligned path),
+/// costing more than the loop itself for inputs of up to a dozen blocks; or `split_at`, which
+/// leaves a register copy in the aligned loop. The loop condition alone tells the compiler that
+/// the rest is shorter than a block, so the caller's final-block copy needs no bounds checks.
+#[inline]
+fn absorb_blocks<'a>(
+    state: &mut [u64; 25],
+    data: &'a [u8],
+    #[cfg(feature = "hints")] hints: &mut Vec<u64>,
+) -> &'a [u8] {
+    let aligned = is_aligned_8(data.as_ptr());
+    let mut ptr = data.as_ptr();
+    let mut len = data.len();
+    while len >= KECCAK256_RATE {
+        if aligned {
+            // SAFETY: `ptr` starts 136 or more readable bytes of `data`, at an 8-byte aligned
+            // address.
+            unsafe {
+                xor_block(
+                    state,
+                    ptr,
                     #[cfg(feature = "hints")]
                     hints,
                 );
             }
         } else {
-            absorb_block(
-                &mut state,
-                block,
-                #[cfg(feature = "hints")]
-                hints,
-            );
+            let mut block = EMPTY_BLOCK;
+            // SAFETY: `ptr` starts 136 or more readable bytes of `data`, and `block` is a
+            // separate 136-byte buffer, aligned to 8 so `xor_block` can read it.
+            unsafe {
+                core::ptr::copy_nonoverlapping(ptr, block.0.as_mut_ptr(), KECCAK256_RATE);
+                xor_block(
+                    state,
+                    block.0.as_ptr(),
+                    #[cfg(feature = "hints")]
+                    hints,
+                );
+            }
         }
-        offset += KECCAK256_RATE;
+        // SAFETY: at most one past the end of `data`.
+        ptr = unsafe { ptr.add(KECCAK256_RATE) };
+        len -= KECCAK256_RATE;
     }
-
-    // Handle final block with padding
-    let remaining = input_len - offset;
-    let mut final_block = [0u8; KECCAK256_RATE];
-
-    // Copy remaining bytes
-    final_block[..remaining].copy_from_slice(&input[offset..]);
-
-    // Keccak padding: append 0x01, then zeros, then 0x80 at the end of the rate
-    // For Keccak-256: domain separator is 0x01
-    final_block[remaining] = 0x01;
-    final_block[KECCAK256_RATE - 1] |= 0x80;
-
-    // Absorb the final padded block
-    absorb_block(
-        &mut state,
-        &final_block,
-        #[cfg(feature = "hints")]
-        hints,
-    );
-
-    squeeze(&state)
+    // SAFETY: the last `len` bytes of `data`.
+    unsafe { core::slice::from_raw_parts(ptr, len) }
 }
 
 /// Squeeze phase: the digest is the first 32 bytes (256 bits) of the state.
@@ -139,27 +288,47 @@ fn squeeze(state: &[u64; 25]) -> [u8; 32] {
     result
 }
 
-/// Absorbs a rate-sized block of bytes at any alignment: copies it into aligned lanes and hands
-/// those to `syscall_keccak_xor`.
-#[inline]
-fn absorb_block(
+/// Pads and absorbs the last block: its first `len` bytes, less than a whole block, are input and
+/// the rest are zeros. Keccak padding: 0x01 after the input, 0x80 in the last byte of the rate
+/// (0x81 when they are the same byte).
+#[inline(always)]
+fn absorb_last(
     state: &mut [u64; 25],
-    block: &[u8],
+    block: &mut Block,
+    len: usize,
     #[cfg(feature = "hints")] hints: &mut Vec<u64>,
 ) {
-    debug_assert_eq!(block.len(), KECCAK256_RATE);
-    let mut lanes = [0u64; KECCAK_XOR_LANES];
-    // SAFETY: both regions are 136 bytes and do not overlap; a byte copy into the lanes is their
-    // little-endian reading on the (little-endian) target.
+    block.0[len] ^= 0x01;
+    block.0[KECCAK256_RATE - 1] ^= 0x80;
+    // SAFETY: a `Block` is 136 bytes aligned to 8.
     unsafe {
-        core::ptr::copy_nonoverlapping(
-            block.as_ptr(),
-            lanes.as_mut_ptr() as *mut u8,
-            KECCAK256_RATE,
+        xor_block(
+            state,
+            block.0.as_ptr(),
+            #[cfg(feature = "hints")]
+            hints,
         );
+    }
+}
+
+/// XORs the 136-byte block at `block` into the rate of `state` and permutes it, with one
+/// `syscall_keccak_xor`, which reads the block in place as 17 64-bit lanes: little-endian, as the
+/// target.
+///
+/// # Safety
+/// `block` must point to 136 readable bytes at an 8-byte aligned address.
+#[inline(always)]
+unsafe fn xor_block(
+    state: &mut [u64; 25],
+    block: *const u8,
+    #[cfg(feature = "hints")] hints: &mut Vec<u64>,
+) {
+    // SAFETY: the caller's guarantee makes `block` 17 readable, aligned lanes; the state is a
+    // valid, aligned 25-lane buffer.
+    unsafe {
         syscall_keccak_xor(
             state,
-            &lanes,
+            block as *const [u64; KECCAK_XOR_LANES],
             #[cfg(feature = "hints")]
             hints,
         );
@@ -238,22 +407,111 @@ mod tests {
     use super::*;
     use tiny_keccak::{Hasher, Keccak};
 
+    /// 512 bytes at an 8-byte aligned address: slices starting at 0 are aligned, at 1 or 3 not.
+    fn test_data() -> Vec<u64> {
+        (0..64u64).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect()
+    }
+
+    fn as_bytes(data: &[u64]) -> &[u8] {
+        // SAFETY: a u64 buffer read as bytes
+        unsafe { core::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 8) }
+    }
+
+    fn reference(input: &[u8]) -> [u8; 32] {
+        let mut expected = [0u8; 32];
+        let mut hasher = Keccak::v256();
+        hasher.update(input);
+        hasher.finalize(&mut expected);
+        expected
+    }
+
+    /// Lengths around one, two and three blocks.
+    const HASHER_LENGTHS: [usize; 12] = [0, 1, 7, 8, 9, 135, 136, 137, 271, 272, 273, 409];
+
     /// Every length around the block boundaries, aligned and not: the first block goes straight
     /// into the state, the rest through `syscall_keccak_xor`.
     #[test]
     fn matches_the_reference_at_every_block_boundary() {
-        let data: Vec<u64> = (0..64u64).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect();
-        // SAFETY: a u64 buffer read as bytes
-        let bytes: &[u8] = unsafe { core::slice::from_raw_parts(data.as_ptr() as *const u8, 512) };
+        let data = test_data();
+        let bytes = as_bytes(&data);
         for start in [0usize, 1, 3] {
             for len in (0..=9).chain(126..=145).chain(262..=281).chain(400..=409) {
                 let input = &bytes[start..start + len];
-                let mut expected = [0u8; 32];
-                let mut hasher = Keccak::v256();
-                hasher.update(input);
-                hasher.finalize(&mut expected);
-                assert_eq!(keccak256(input), expected, "start {start}, len {len}");
+                assert_eq!(keccak256(input), reference(input), "start {start}, len {len}");
             }
         }
+    }
+
+    #[test]
+    fn hasher_matches_the_reference_however_the_input_is_split() {
+        let data = test_data();
+        let bytes = as_bytes(&data);
+        for start in [0usize, 1, 3] {
+            for len in HASHER_LENGTHS {
+                let input = &bytes[start..start + len];
+                let expected = reference(input);
+                for cut in 0..=len {
+                    let mut hasher = Keccak256::new();
+                    hasher.update(&input[..cut]);
+                    hasher.update(&input[cut..]);
+                    assert_eq!(hasher.finalize(), expected, "start {start}, len {len}, cut {cut}");
+                }
+                for size in [1, 7, 8, 135, 136, 137] {
+                    let mut hasher = Keccak256::new();
+                    input.chunks(size).for_each(|chunk| hasher.update(chunk));
+                    assert_eq!(
+                        hasher.finalize(),
+                        expected,
+                        "start {start}, len {len}, size {size}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hasher_known_answer() {
+        assert_eq!(Keccak256::new().finalize()[..4], [0xc5, 0xd2, 0x46, 0x01]);
+    }
+
+    /// The state taken out at any point and resumed from its bytes gives the same digest.
+    #[test]
+    fn state_resumes_from_its_bytes_at_any_cut() {
+        let data = test_data();
+        let bytes = as_bytes(&data);
+        for start in [0usize, 1] {
+            let input = &bytes[start..start + 409];
+            let expected = reference(input);
+            for cut in 0..=input.len() {
+                let mut hasher = Keccak256::new();
+                hasher.update(&input[..cut]);
+                let state = hasher.to_bytes();
+                let mut resumed = Keccak256::from_bytes(&state).expect("a state it produced");
+                assert_eq!(resumed, hasher, "cut {cut}");
+                resumed.update(&input[cut..]);
+                assert_eq!(resumed.finalize(), expected, "start {start}, cut {cut}");
+            }
+        }
+    }
+
+    #[test]
+    fn from_bytes_rejects_encodings_to_bytes_never_produces() {
+        let mut hasher = Keccak256::new();
+        hasher.update(&[0xaa; 140]); // one block absorbed, 4 bytes pending
+        let state = hasher.to_bytes();
+        let length = KECCAK256_STATE_BYTES - 1;
+        assert_eq!(state[length], 4);
+
+        let mut whole_block = state;
+        whole_block[length] = 136;
+        assert_eq!(Keccak256::from_bytes(&whole_block), None);
+
+        let mut byte_after_pending = state;
+        byte_after_pending[LANES_BYTES + 4] = 1;
+        assert_eq!(Keccak256::from_bytes(&byte_after_pending), None);
+
+        let mut shorter = state;
+        shorter[length] = 3; // the fourth pending byte, 0xaa, is now after the pending ones
+        assert_eq!(Keccak256::from_bytes(&shorter), None);
     }
 }
