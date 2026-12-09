@@ -807,6 +807,7 @@ impl ZiskRom2Asm {
         *code += ".extern zisk_opcode_sha256\n";
         *code += ".extern zisk_opcode_poseidon2\n";
         *code += ".extern zisk_opcode_poseidon1\n";
+        *code += ".extern zisk_opcode_poseidon2_koalabear\n";
         *code += ".extern zisk_opcode_arith256\n";
         *code += ".extern zisk_opcode_arith256_mod\n";
         *code += ".extern zisk_opcode_secp256k1_add\n";
@@ -834,6 +835,7 @@ impl ZiskRom2Asm {
         *code += ".extern zisk_chunk_done\n";
         *code += ".extern zisk_print_pc\n";
         *code += ".extern zisk_realloc_trace\n";
+        *code += ".extern zisk_wait_for_input_avail\n";
         if ctx.precompile_results() {
             *code += ".extern zisk_wait_for_prec_avail\n\n";
         }
@@ -5840,7 +5842,7 @@ impl ZiskRom2Asm {
                 ctx.flag_is_always_zero = true;
             }
             ZiskOp::Poseidon2 | ZiskOp::Poseidon1 | ZiskOp::Poseidon2KoalaBear => {
-                // In-place state of input_size bytes, handled by _opcode_<name>
+                // In-place state of input_size bytes, handled by zisk_opcode_<name>
                 let pname = zisk_op.name();
                 let words = zisk_op.input_size() / 8;
                 *code += &ctx.full_line_comment(format!("{pname}: rdi = A0"));

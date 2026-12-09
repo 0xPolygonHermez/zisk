@@ -912,7 +912,7 @@ extern int zisk_opcode_arith256(uint64_t * address)
         int result = Arith256 (a, b, c, dl, dh);
         if (result != 0)
         {
-            asm_printf("zisk_opcode_arith256_add() failed calling Arith256() result=%d;", result);
+            asm_printf("zisk_opcode_arith256() failed calling Arith256() result=%d;", result);
             exit(-1);
         }
 
