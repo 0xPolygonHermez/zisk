@@ -1300,11 +1300,11 @@ void server_run (void)
     // Notify client
     if (gen_method == RomHistogram)
     {
-        _chunk_done();
+        zisk_chunk_done();
     }
     else if (emulation_aborted && call_chunk_done)
     {
-        // Do NOT post `_chunk_done()` on the abort path. The chunk_done semaphore
+        // Do NOT post `zisk_chunk_done()` on the abort path. The zisk_chunk_done semaphore
         // is persistent and epoch-less: if the consumer already exited (its own
         // timeout) before this post lands, the post survives in the semaphore and
         // the NEXT job's consumer wakes on it, reading a shifted/stale chunk
