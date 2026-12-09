@@ -200,15 +200,80 @@ mod tests {
     const BITMAP_ADDR: u64 = SYS_ADDR + 0x1000;
     const BYTECODE_ADDR: u64 = SYS_ADDR + 0x1100;
 
-    /// A jump_dest call over 16 bytes of zeroed bytecode (no PUSH, so every word is loaded).
-    fn run(mode: EmulationMode, bitmap_addr: u64, bytecode_addr: u64) {
+    /// The context of a jump_dest call over 16 bytes of zeroed bytecode (no PUSH, so every word
+    /// is loaded).
+    fn context(mode: EmulationMode, bitmap_addr: u64, bytecode_addr: u64) -> InstContext {
         let mut ctx = InstContext::new();
         ctx.mem.add_write_section(SYS_ADDR, 0x2000);
         ctx.mem.write(EXTRA_PARAMS_ADDR, 16, 8);
         ctx.emulation_mode = mode;
         ctx.a = bitmap_addr;
         ctx.b = bytecode_addr;
-        opc_jump_dest(&mut ctx);
+        ctx
+    }
+
+    fn run(mode: EmulationMode, bitmap_addr: u64, bytecode_addr: u64) {
+        opc_jump_dest(&mut context(mode, bitmap_addr, bytecode_addr));
+    }
+
+    /// Collects what `ops_jump_dest` reports to the statistics.
+    #[derive(Default)]
+    struct Recorder {
+        reads: Vec<u64>,
+        writes: Vec<u64>,
+        variable_cost: Option<u64>,
+    }
+
+    impl OpStats for Recorder {
+        fn mem_align_read(&mut self, addr: u64, count: usize) {
+            self.reads.extend((0..count as u64).map(|i| addr + 8 * i));
+        }
+        fn mem_align_write(&mut self, addr: u64, count: usize) {
+            self.writes.extend((0..count as u64).map(|i| addr + 8 * i));
+        }
+        fn mem_cost_read(&mut self, _addr: u64, _count: usize) {
+            unreachable!("jump_dest reports its reads through mem_align_read");
+        }
+        fn mem_proof_read(&mut self, _addr: u64, _count: usize) {
+            unreachable!("jump_dest reports its reads through mem_align_read");
+        }
+        fn set_variable_cost(&mut self, cost: u64) {
+            self.variable_cost = Some(cost);
+        }
+        fn dma_loop(&mut self, _kind: u8, _loop_count: usize, _aligned: bool) {
+            unreachable!("jump_dest is not a DMA operation");
+        }
+    }
+
+    /// Runs the statistics path, the one `ziskemu -X` takes instead of `opc_jump_dest`.
+    fn stats(bitmap_addr: u64, bytecode_addr: u64) -> Recorder {
+        let ctx = context(EmulationMode::Mem, bitmap_addr, bytecode_addr);
+        let mut recorder = Recorder::default();
+        ops_jump_dest(&ctx, &mut recorder);
+        recorder
+    }
+
+    #[test]
+    fn aligned_operands_are_reported_to_the_stats() {
+        let recorder = stats(BITMAP_ADDR, BYTECODE_ADDR);
+        // The count, then the 2 bytecode words.
+        assert_eq!(recorder.reads, [EXTRA_PARAMS_ADDR, BYTECODE_ADDR, BYTECODE_ADDR + 8]);
+        // 16 bytes of bytecode fit in 1 bitmap word.
+        assert_eq!(recorder.writes, [BITMAP_ADDR]);
+        // One row per source word, the first one paid by the fixed cost.
+        assert_eq!(recorder.variable_cost, Some(JUMP_DEST_COST));
+    }
+
+    #[test]
+    #[should_panic(expected = "bitmap address 0x")]
+    fn unaligned_bitmap_fails_in_the_stats() {
+        stats(BITMAP_ADDR + 4, BYTECODE_ADDR);
+    }
+
+    #[test]
+    #[should_panic(expected = "bytecode address 0x")]
+    fn unaligned_bytecode_fails_in_the_stats() {
+        stats(BITMAP_ADDR, BYTECODE_ADDR + 1);
     }
 
     #[test]
