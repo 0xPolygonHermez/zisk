@@ -4,7 +4,6 @@ use proofman_common::ProofmanError;
 use proofman_common::{PublicDefinition, PublicsInfo};
 use proofman_verifier::VadcopFinalProof;
 use serde::{Deserialize, Serialize};
-use std::fs::File;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -15,25 +14,13 @@ pub use zisk_verifier::{
 
 use crate::{HashMode, RandomSeed};
 
-/// Leads a saved PLONK proof. A Vadcop proof is saved flat, whose first word is the 0/1
+/// Leads a saved SNARK proof. A Vadcop proof is saved flat, whose first word is the 0/1
 /// minimal marker, so no Vadcop file starts with this.
-pub const PLONK_FILE_MAGIC: &[u8; 8] = b"ZISKPLNK";
+pub const SNARK_FILE_MAGIC: &[u8; 8] = b"ZISKPLNK";
 
-/// Ceiling on a SNARK file after its magic, checked on save and on load. A PLONK one (proof,
-/// vkey, publics) is a few KB; a pilfflonk one carries its vkey JSON, about 0.5 MB.
-const PLONK_FILE_MAX_BYTES: usize = 16 << 20;
-
-/// A BN254 PLONK proof: 9 G1 points (64 bytes each) and 6 field evaluations (32 each).
-/// The native verifier aborts the process on any other length rather than failing.
-pub const PLONK_PROOF_BYTES: usize = 9 * 64 + 6 * 32;
-
-/// The BN254 scalar order `r`, big-endian. snarkjs's Solidity PLONK verifier (`checkField`)
-/// requires all 24 proof words to be below it, and proofman's parser reads every word mod `r`, so a word
-/// at or above it is another encoding of the same proof.
-const BN254_R_BE: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
-];
+/// Ceiling on a SNARK file after its magic, checked on save and on load. A pilfflonk one
+/// carries its vkey JSON, about 0.5 MB.
+const SNARK_FILE_MAX_BYTES: usize = 16 << 20;
 
 /// The pilfflonk key a proof of family `hash` verifies under when the caller passes none: the one
 /// it carries, if its digest is the release's (`release`, `zisk_verifier::pilfflonk_vkey_digest`).
@@ -74,29 +61,14 @@ fn canonical(word: u64) -> u64 {
     }
 }
 
-/// Canonicality plus the exact shape a *stored* body must have, including a PLONK proof's
-/// length, which must be checked before it reaches the native verifier.
+/// Canonicality plus the exact shape a *stored* body must have.
 ///
 /// Length: a short vector would panic the fixed-offset slicing in `snark_publics_hash` /
 /// `snark_inputs_bytes`, turning an untrusted proof into a crash rather than an `Err`.
 /// Storage is flag-free by construction — `stark_publics` re-adds the flag at verify
 /// time, so a 69-word body would reach the STARK verifier with 70 publics.
 fn ensure_stored_body(body: &ProofBody) -> Result<()> {
-    if let ProofBody::Plonk { proof_bytes, .. } = body {
-        if proof_bytes.len() != PLONK_PROOF_BYTES {
-            return Err(CommonError::InvalidProof(format!(
-                "PLONK proof is {} bytes, expected {PLONK_PROOF_BYTES}",
-                proof_bytes.len()
-            )));
-        }
-        // Big-endian words of equal length compare as numbers.
-        if let Some(i) = proof_bytes.chunks_exact(32).position(|w| w >= &BN254_R_BE[..]) {
-            return Err(CommonError::InvalidProof(format!(
-                "PLONK proof word {i} is not below the BN254 scalar order"
-            )));
-        }
-    }
-    if let ProofBody::Plonk { rootc, .. } | ProofBody::Pilfflonk { rootc, .. } = body {
+    if let ProofBody::Pilfflonk { rootc, .. } = body {
         if rootc.len() != PROGRAM_VK_LEN {
             return Err(CommonError::InvalidProof(format!(
                 "rootc has {} limbs, expected {PROGRAM_VK_LEN}",
@@ -105,9 +77,7 @@ fn ensure_stored_body(body: &ProofBody) -> Result<()> {
         }
     }
     let flag_free = PROGRAM_VK_LEN + ZISK_PUBLICS;
-    let (ProofBody::Vadcop { publics_full, .. }
-    | ProofBody::Plonk { publics_full, .. }
-    | ProofBody::Pilfflonk { publics_full, .. }) = body;
+    let (ProofBody::Vadcop { publics_full, .. } | ProofBody::Pilfflonk { publics_full, .. }) = body;
     if publics_full.len() != flag_free {
         return Err(CommonError::InvalidProof(format!(
             "stored publics have {} field elements, expected {flag_free}",
@@ -305,17 +275,8 @@ pub enum ProofKind {
     VadcopFinal,
     /// A minimal STARKs proof variant optimized for size.
     VadcopFinalMinimal,
-    /// A final SNARK proof, of the protocol the SNARK proving key is set up for (PLONK or
-    /// pilfflonk; see `SnarkProtocol`).
-    #[serde(alias = "Plonk")]
+    /// A final SNARK proof (pilfflonk).
     Snark,
-}
-
-#[allow(non_upper_case_globals)]
-impl ProofKind {
-    /// A final SNARK proof.
-    #[deprecated(note = "the proof may be of any final SNARK: use `ProofKind::Snark`")]
-    pub const Plonk: ProofKind = ProofKind::Snark;
 }
 
 impl From<i32> for ProofKind {
@@ -336,121 +297,6 @@ impl From<ProofKind> for i32 {
             ProofKind::Snark => 2,
         }
     }
-}
-
-/// The `PlonkVkey` struct represents the verification key for a Plonk proof.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlonkVkey {
-    /// Proof system identifier.
-    pub protocol: String,
-    /// Elliptic curve identifier.
-    pub curve: String,
-    /// Number of public inputs expected by the proof, which must match the number of public values provided during verification.
-    #[serde(rename = "nPublic")]
-    pub n_public: u32,
-    /// Log₂ of the evaluation domain size: the circuit is padded to `n = 2^power` constraints.
-    pub power: u32,
-    /// First coset shift for the permutation argument. The three wire columns are mapped onto the
-    /// cosets `H`, `k1·H`, `k2·H`, so `k1` (with `k2`) must yield cosets disjoint from `H` and from each other.
-    pub k1: String,
-    /// Second coset shift for the permutation argument (see `k1`).
-    pub k2: String,
-    /// KZG commitment to the multiplication selector polynomial `q_M` (G1 point).
-    #[serde(rename = "Qm")]
-    pub qm: [String; 3],
-    /// KZG commitment to the left-wire selector polynomial `q_L` (G1 point).
-    #[serde(rename = "Ql")]
-    pub ql: [String; 3],
-    /// KZG commitment to the right-wire selector polynomial `q_R` (G1 point).
-    #[serde(rename = "Qr")]
-    pub qr: [String; 3],
-    /// KZG commitment to the output-wire selector polynomial `q_O` (G1 point).
-    #[serde(rename = "Qo")]
-    pub qo: [String; 3],
-    /// KZG commitment to the constant selector polynomial `q_C` (G1 point).
-    #[serde(rename = "Qc")]
-    pub qc: [String; 3],
-    /// KZG commitment to the first permutation polynomial `S_σ1`, encoding the copy constraints
-    /// over the first wire column (G1 point).
-    #[serde(rename = "S1")]
-    pub s1: [String; 3],
-    /// KZG commitment to the second permutation polynomial `S_σ2` (G1 point).
-    #[serde(rename = "S2")]
-    pub s2: [String; 3],
-    /// KZG commitment to the third permutation polynomial `S_σ3` (G1 point).
-    #[serde(rename = "S3")]
-    pub s3: [String; 3],
-    /// The SRS element `[x]₂` from the trusted setup, used as the G2 input to the final KZG pairing check.
-    /// G2 point in projective coordinates over `Fp2`: 3 coordinates, each an `[c0, c1]` pair.
-    #[serde(rename = "X_2")]
-    pub x_2: [[String; 2]; 3],
-    /// Generator of the evaluation domain `H`: a primitive `n`-th root of unity, with `n = 2^power`.
-    pub w: String,
-}
-
-impl PlonkVkey {
-    /// Load PlonkVkey from a JSON file
-    ///
-    /// # Errors
-    ///
-    /// - [`CommonError::Io`] if the file cannot be opened or read.
-    /// - [`CommonError::Deserialization`] if the JSON cannot be parsed into a [`PlonkVkey`].
-    pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        let file = File::open(path.as_ref()).map_err(|e| {
-            CommonError::Io(format!(
-                "failed to open file for loading PlonkVkey: {}: {e}",
-                path.as_ref().display()
-            ))
-        })?;
-        let vkey: PlonkVkey = serde_json::from_reader(file).map_err(|e| {
-            CommonError::Deserialization(format!(
-                "failed to parse PlonkVkey JSON from {}: {e}",
-                path.as_ref().display()
-            ))
-        })?;
-        Ok(vkey)
-    }
-
-    /// Save PlonkVkey to a JSON file
-    ///
-    /// # Errors
-    ///
-    /// - [`CommonError::Io`] if the parent directory or the file cannot be created.
-    /// - [`CommonError::Serialization`] if the vkey cannot be serialized to JSON.
-    pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
-        let path = path.as_ref();
-
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| {
-                CommonError::Io(format!(
-                    "failed to create parent directory {}: {e}",
-                    parent.display()
-                ))
-            })?;
-        }
-
-        let file = File::create(path).map_err(|e| {
-            CommonError::Io(format!(
-                "failed to create file for saving PlonkVkey: {}: {e}",
-                path.display()
-            ))
-        })?;
-
-        serde_json::to_writer_pretty(file, self).map_err(|e| {
-            CommonError::Serialization(format!("PlonkVkey JSON to {}: {e}", path.display()))
-        })?;
-
-        Ok(())
-    }
-}
-
-/// Verification key for a Plonk proof: the underlying Vadcop vkey plus the structured Plonk vkey.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PlonkVkBlob {
-    /// Vadcop verification key values.
-    pub vadcop_vk: Vec<u64>,
-    /// Structured Plonk verification key.
-    pub plonk_vkey: PlonkVkey,
 }
 
 /// Public values for proof generation and verification.
@@ -762,37 +608,21 @@ pub enum ProofBody {
         /// `is_vadcop_final_proof` flag lives in `kind`, not here.
         publics_full: Vec<u64>,
     },
-    /// A Plonk proof for on-chain verification.
-    Plonk {
-        /// Serialized proof bytes.
-        proof_bytes: Vec<u8>,
-        /// The keys the producer wrapped under. Untrusted metadata: verification uses the
-        /// caller's or the release keys. Boxed so the Vadcop variant stays small.
-        plonk_vk: Box<PlonkVkBlob>,
-        /// u32 view of the publics, for the Solidity calldata layout.
-        publics: PublicValues,
-        /// Full-width publics; the snark's `publicsHash` is computed over these
-        /// (the u32 `publics` view loses a recurser proof's high bits).
-        publics_full: Vec<u64>,
-        /// The stamped `rootCVadcopFinal` committed into `publicsHash`:
-        /// vadcop_final verkey for a plain proof, recurser verkey for an
-        /// aggregated one. Not derivable from `publics_full` (see `Proof::verify`).
-        rootc: Vec<u64>,
-    },
-    /// A pilfflonk SNARK proof. It is the final SNARK of a blake3 key, and is also set up for the
-    /// poseidon families with `--final-snark pilfflonk`. Appended after `Plonk`: bincode records
-    /// the variant by position, so files of the other variants decode as before.
+    /// A pilfflonk SNARK proof, the final SNARK wrap.
     Pilfflonk {
         /// Serialized proof bytes.
         proof_bytes: Vec<u8>,
-        /// The `pilfflonk.vkey.json` the proof verifies under, as its JSON. Unlike a PLONK vkey it
-        /// has no fixed fields to deserialize into, and the verifier reads it as a file.
+        /// The `pilfflonk.vkey.json` the proof verifies under, as its JSON. It has no fixed
+        /// fields to deserialize into, and the verifier reads it as a file.
         vkey_json: String,
-        /// u32 view of the publics.
+        /// u32 view of the publics, for the Solidity calldata layout.
         publics: PublicValues,
-        /// Full-width publics; the snark's public digest is computed over these.
+        /// Full-width publics; the snark's public digest is computed over these
+        /// (the u32 `publics` view loses a recurser proof's high bits).
         publics_full: Vec<u64>,
-        /// The stamped `rootCVadcopFinal` committed into the digest, as in `Plonk`.
+        /// The stamped `rootCVadcopFinal` committed into the digest: vadcop_final verkey for a
+        /// plain proof, recurser verkey for an aggregated one. Not derivable from
+        /// `publics_full` (see `Proof::verify`).
         rootc: Vec<u64>,
     },
 }
@@ -853,7 +683,6 @@ pub struct ZiskVerifyBuilder<'a> {
     proof_with_values: &'a Proof,
     override_publics: Option<&'a PublicValues>,
     override_program_vk: Option<&'a ProgramVK>,
-    trusted_plonk_vk: Option<&'a PlonkVkey>,
     trusted_pilfflonk_vkey: Option<&'a str>,
     trusted_setup_vk: Option<&'a [u64]>,
     /// The caller vouches `trusted_setup_vk` is a setup's leaf key, not a recurser's.
@@ -866,7 +695,6 @@ impl<'a> ZiskVerifyBuilder<'a> {
             proof_with_values,
             override_publics: None,
             override_program_vk: None,
-            trusted_plonk_vk: None,
             trusted_pilfflonk_vkey: None,
             trusted_setup_vk: None,
             leaf_setup_vk: false,
@@ -885,13 +713,6 @@ impl<'a> ZiskVerifyBuilder<'a> {
         self
     }
 
-    /// Trusted PLONK circuit key (`final.verkey.json`). The release's final SNARK is pilfflonk
-    /// and publishes no PLONK key, so a PLONK proof needs it; the copy it carries is never used.
-    pub fn with_plonk_vk(mut self, plonk_vkey: &'a PlonkVkey) -> Self {
-        self.trusted_plonk_vk = Some(plonk_vkey);
-        self
-    }
-
     /// Trusted pilfflonk key, the JSON of its `pilfflonk.vkey.json`. If unset, the key the proof
     /// carries is used only if its digest is the release's for the proof's family.
     pub fn with_pilfflonk_vkey(mut self, vkey_json: &'a str) -> Self {
@@ -904,7 +725,7 @@ impl<'a> ZiskVerifyBuilder<'a> {
     /// family and stage (`zisk_verifier::vadcop_vk`); an aggregated one requires it. The copy
     /// the proof carries is never used.
     ///
-    /// A PLONK proof does not say whether it wraps a leaf or a fold, so under a key that is
+    /// A SNARK proof does not say whether it wraps a leaf or a fold, so under a key that is
     /// not a release leaf key it must declare that key as its recursion domain. Pass a
     /// custom setup's leaf key with [`with_leaf_setup_vk`](Self::with_leaf_setup_vk).
     pub fn with_setup_vk(mut self, setup_vk: &'a [u64]) -> Self {
@@ -975,7 +796,7 @@ impl<'a> ZiskVerifyBuilder<'a> {
             )));
         }
 
-        // snarkjs uses only these bytes; `public_bytes` is unused.
+        // The verifier uses only these bytes; `public_bytes` is unused.
         Ok(snark_publics_hash(&statement, rootc))
     }
 
@@ -1024,7 +845,6 @@ impl<'a> ZiskVerifyBuilder<'a> {
     /// - [`CommonError::NotVerified`] if the proof is well-formed but does not verify.
     /// - [`CommonError::InvalidProof`] if the proof is malformed or its hash family
     ///   does not match the verification key.
-    /// - [`CommonError::Serialization`] if the PLONK key cannot be serialized (Plonk).
     pub fn verify(self) -> Result<()> {
         // A successful verify() is the signal callers trust before reading
         // `publics()`, and `Proof::new` builds bodies the ingest checks never see.
@@ -1077,46 +897,6 @@ impl<'a> ZiskVerifyBuilder<'a> {
         }
 
         match &self.proof_with_values.body {
-            ProofBody::Plonk { proof_bytes, publics_full, rootc: stored_rootc, .. } => {
-                if self.trusted_pilfflonk_vkey.is_some() {
-                    return Err(CommonError::InvalidProof(
-                        "a pilfflonk verification key was pinned (with_pilfflonk_vkey) for a PLONK proof"
-                            .to_string(),
-                    ));
-                }
-                let public_snark_bytes =
-                    self.snark_public_digest(publics_full, stored_rootc, "PLONK")?;
-                let plonk_vkey = self.trusted_plonk_vk.ok_or_else(|| {
-                    CommonError::InvalidProof(
-                        "no published PLONK key; pass one with with_plonk_vk (`--plonk-vk`)"
-                            .to_string(),
-                    )
-                })?;
-
-                let snark_proof = SnarkProof {
-                    proof_bytes: proof_bytes.clone(),
-                    public_bytes: Vec::new(),
-                    public_snark_bytes: public_snark_bytes.clone(),
-                    protocol_id: SnarkProtocol::Plonk.protocol_id(),
-                };
-                let plonk_vkey_json = serde_json::to_string(plonk_vkey)
-                    .map_err(|e| CommonError::Serialization(format!("PlonkVkey to JSON: {e}")))?;
-                // The digest is the statement recomputed above, so pin it.
-                verify_snark_proof_with_vkey(
-                    &snark_proof,
-                    &plonk_vkey_json,
-                    Some(&public_snark_bytes),
-                )
-                .map_err(|e| match e {
-                    // The proof was checked and rejected.
-                    ProofmanError::InvalidProof(reason) => {
-                        tracing::warn!("PLONK proof not verified: {reason}");
-                        CommonError::NotVerified
-                    }
-                    // snarkjs could not run (missing, no temp dir, ...): nothing was checked.
-                    e => CommonError::Invalid(format!("PLONK verification could not run: {e}")),
-                })
-            }
             ProofBody::Pilfflonk {
                 proof_bytes,
                 vkey_json,
@@ -1124,12 +904,6 @@ impl<'a> ZiskVerifyBuilder<'a> {
                 rootc: stored_rootc,
                 ..
             } => {
-                if self.trusted_plonk_vk.is_some() {
-                    return Err(CommonError::InvalidProof(
-                        "a PLONK verification key was pinned (with_plonk_vk) for a pilfflonk proof"
-                            .to_string(),
-                    ));
-                }
                 let public_snark_bytes =
                     self.snark_public_digest(publics_full, stored_rootc, "pilfflonk")?;
                 // The caller's key, else the one the proof carries if it is the release's.
@@ -1165,14 +939,8 @@ impl<'a> ZiskVerifyBuilder<'a> {
             ProofBody::Vadcop { proof, kind, hash, publics_full, zisk_vk } => {
                 let kind = *kind;
 
-                // A pinned PLONK key can't gate a non-PLONK proof; the Vadcop path would
+                // A pinned pilfflonk key can't gate a Vadcop proof; the Vadcop path would
                 // ignore it, so reject rather than silently verify as if it were pinned.
-                if self.trusted_plonk_vk.is_some() {
-                    return Err(CommonError::InvalidProof(
-                        "a PLONK verification key was pinned (with_plonk_vk) for a non-PLONK proof"
-                            .to_string(),
-                    ));
-                }
                 if self.trusted_pilfflonk_vkey.is_some() {
                     return Err(CommonError::InvalidProof(
                         "a pilfflonk verification key was pinned (with_pilfflonk_vkey) for a \
@@ -1250,7 +1018,7 @@ impl Proof {
     ///
     /// Truncates each full-width public to its low 32 bits (the guest/Solidity ABI).
     ///
-    /// Derived from `publics_full` for both flavors. The stored `Plonk.publics` copy is
+    /// Derived from `publics_full` for both flavors. The stored `Pilfflonk.publics` copy is
     /// deserialized independently of the statement `verify()` actually hashes, so
     /// returning it would let a modified proof verify while reporting other outputs.
     ///
@@ -1295,11 +1063,11 @@ impl Proof {
 
     /// The full-width (u64) publics `[program_vk(4)][user(ZISK_PUBLICS)]` for a
     /// Vadcop proof — the untruncated field elements the proof committed to.
-    /// Used by the recursion round-trip; `None` for Plonk (no u64 form exists).
+    /// Used by the recursion round-trip; `None` for a SNARK proof.
     pub fn publics_full(&self) -> Option<&[u64]> {
         match &self.body {
             ProofBody::Vadcop { publics_full, .. } => Some(publics_full),
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => None,
+            ProofBody::Pilfflonk { .. } => None,
         }
     }
 
@@ -1308,7 +1076,7 @@ impl Proof {
         match &self.body {
             ProofBody::Vadcop { kind: VadcopKind::Minimal, .. } => ProofKind::VadcopFinalMinimal,
             ProofBody::Vadcop { .. } => ProofKind::VadcopFinal,
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => ProofKind::Snark,
+            ProofBody::Pilfflonk { .. } => ProofKind::Snark,
         }
     }
 
@@ -1316,9 +1084,7 @@ impl Proof {
     pub fn is_empty(&self) -> bool {
         match &self.body {
             ProofBody::Vadcop { proof, .. } => proof.is_empty(),
-            ProofBody::Plonk { proof_bytes, .. } | ProofBody::Pilfflonk { proof_bytes, .. } => {
-                proof_bytes.is_empty()
-            }
+            ProofBody::Pilfflonk { proof_bytes, .. } => proof_bytes.is_empty(),
         }
     }
 
@@ -1327,8 +1093,8 @@ impl Proof {
     /// A Vadcop proof is ZisK's flat layout, [`get_proof_bytes`](Self::get_proof_bytes). A
     /// proof with a [`random_seed`](Self::random_seed) ends with it as the verifier's seed
     /// trailer ([`SEED_TRAILER_TAG`]), which hosts read and ignore and guests refuse: give a
-    /// guest [`to_bytes_without_seed_trailer`](Self::to_bytes_without_seed_trailer). A PLONK
-    /// proof is [`PLONK_FILE_MAGIC`] followed by the bincode `Proof`, seed included.
+    /// guest [`to_bytes_without_seed_trailer`](Self::to_bytes_without_seed_trailer). A SNARK
+    /// proof is [`SNARK_FILE_MAGIC`] followed by the bincode `Proof`, seed included.
     ///
     /// # Errors
     ///
@@ -1386,17 +1152,17 @@ impl Proof {
                 }
                 Ok(bytes)
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+            ProofBody::Pilfflonk { .. } => {
                 let body = self.to_bincode()?;
                 // `load` refuses a larger file, so it must not be written.
-                if body.len() > PLONK_FILE_MAX_BYTES {
+                if body.len() > SNARK_FILE_MAX_BYTES {
                     return Err(CommonError::InvalidProof(format!(
-                        "the SNARK proof encodes to {} bytes, over the {PLONK_FILE_MAX_BYTES} a \
+                        "the SNARK proof encodes to {} bytes, over the {SNARK_FILE_MAX_BYTES} a \
                          saved proof may have",
                         body.len()
                     )));
                 }
-                let mut bytes = PLONK_FILE_MAGIC.to_vec();
+                let mut bytes = SNARK_FILE_MAGIC.to_vec();
                 bytes.extend(body);
                 Ok(bytes)
             }
@@ -1421,23 +1187,23 @@ impl Proof {
     /// # Errors
     ///
     /// Returns [`CommonError::InvalidProof`] if the bytes are neither a well-formed flat
-    /// Vadcop proof nor a PLONK file.
+    /// Vadcop proof nor a SNARK file.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        if let Some(rest) = bytes.strip_prefix(PLONK_FILE_MAGIC) {
+        if let Some(rest) = bytes.strip_prefix(SNARK_FILE_MAGIC) {
             let (proof, read): (Proof, usize) = bincode::serde::decode_from_slice(
                 rest,
-                bincode::config::standard().with_limit::<PLONK_FILE_MAX_BYTES>(),
+                bincode::config::standard().with_limit::<SNARK_FILE_MAX_BYTES>(),
             )
-            .map_err(|e| CommonError::InvalidProof(format!("Malformed PLONK proof: {e}")))?;
+            .map_err(|e| CommonError::InvalidProof(format!("Malformed SNARK proof: {e}")))?;
             if read != rest.len() {
                 return Err(CommonError::InvalidProof(format!(
-                    "{} trailing bytes after the PLONK proof",
+                    "{} trailing bytes after the SNARK proof",
                     rest.len() - read
                 )));
             }
-            if !matches!(proof.body, ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. }) {
+            if !matches!(proof.body, ProofBody::Pilfflonk { .. }) {
                 return Err(CommonError::InvalidProof(
-                    "a PLONK file must hold a SNARK proof; Vadcop proofs are saved flat"
+                    "a SNARK file must hold a SNARK proof; Vadcop proofs are saved flat"
                         .to_string(),
                 ));
             }
@@ -1554,9 +1320,9 @@ impl Proof {
     /// the single source of truth the getters and verification derive from.
     fn committed_publics(&self) -> &[u64] {
         match &self.body {
-            ProofBody::Vadcop { publics_full, .. }
-            | ProofBody::Plonk { publics_full, .. }
-            | ProofBody::Pilfflonk { publics_full, .. } => publics_full,
+            ProofBody::Vadcop { publics_full, .. } | ProofBody::Pilfflonk { publics_full, .. } => {
+                publics_full
+            }
         }
     }
 
@@ -1585,7 +1351,7 @@ impl Proof {
                     hash.clone(),
                 ))
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+            ProofBody::Pilfflonk { .. } => {
                 Err(CommonError::InvalidProof("Proof is not a Vadcop final proof".to_string()))
             }
         }
@@ -1669,7 +1435,7 @@ impl Proof {
 
                 Ok(words)
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => Err(CommonError::InvalidProof(
+            ProofBody::Pilfflonk { .. } => Err(CommonError::InvalidProof(
                 "Proof not suitable for get_proof_u64. Only VadcopFinal and VadcopFinalMinimal proofs are supported.".to_string()
             )),
         }
@@ -1724,7 +1490,7 @@ impl Proof {
     /// * `proof` - The proof as a slice of u64 values
     /// * `minimal` - Whether the proof is minimal
     /// * `zisk_vk` - The Vadcop verification key (4 u64s)
-    /// * `hash` - Hash family the proof was generated with (e.g. "Poseidon1" / "Poseidon2")
+    /// * `hash` - Hash family the proof was generated with (e.g. "blake3")
     ///
     /// # Returns
     ///
@@ -1883,12 +1649,6 @@ impl Proof {
         ZiskVerifyBuilder::new(self).with_program_vk(program_vk)
     }
 
-    /// Start a custom verification with the trusted PLONK circuit key. See
-    /// [`ZiskVerifyBuilder::with_plonk_vk`].
-    pub fn with_plonk_vk<'a>(&'a self, plonk_vkey: &'a PlonkVkey) -> ZiskVerifyBuilder<'a> {
-        ZiskVerifyBuilder::new(self).with_plonk_vk(plonk_vkey)
-    }
-
     /// Start a custom verification with the trusted pilfflonk key (the JSON of its
     /// `pilfflonk.vkey.json`). See [`ZiskVerifyBuilder::with_pilfflonk_vkey`].
     pub fn with_pilfflonk_vkey<'a>(&'a self, vkey_json: &'a str) -> ZiskVerifyBuilder<'a> {
@@ -1919,7 +1679,7 @@ mod tests {
                 proof: vec![],
                 zisk_vk: vec![0u64; PROGRAM_VK_LEN],
                 kind: VadcopKind::Minimal,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full: vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS],
             },
             ProgramVK::new_empty(),
@@ -1936,7 +1696,7 @@ mod tests {
                 proof: vec![],
                 zisk_vk: vec![0u64; PROGRAM_VK_LEN],
                 kind: VadcopKind::Final,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full: vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS],
             },
             ProgramVK::new_empty(),
@@ -1962,7 +1722,7 @@ mod tests {
             &serialized_vadcop(&[1, 2]),
             false,
             vec![1, 2, 3, 4],
-            "Poseidon2".to_string(),
+            "blake3".to_string(),
         )
         .unwrap_err();
         assert!(err.to_string().contains("declares 2 publics"), "got: {err}");
@@ -1978,7 +1738,7 @@ mod tests {
             &serialized_vadcop(&publics),
             false,
             vec![1, 2, 3, 4],
-            "Poseidon2".to_string(),
+            "blake3".to_string(),
         )
         .unwrap_err();
         assert!(err.to_string().contains("is_vadcop_final_proof"), "got: {err}");
@@ -1993,16 +1753,16 @@ mod tests {
             &serialized_vadcop(&publics),
             false,
             vec![1, 2, 3, 4],
-            "Poseidon2".to_string(),
+            "blake3".to_string(),
         )
         .unwrap_err();
         assert!(err.to_string().contains("canonical"), "got: {err}");
     }
 
     /// `verify()` hashes `publics_full`, so the reported view must come from there and
-    /// not from the independently deserialized `Plonk.publics` copy.
+    /// not from the independently deserialized `Pilfflonk.publics` copy.
     #[test]
-    fn plonk_publics_come_from_the_committed_vector() {
+    fn snark_publics_come_from_the_committed_vector() {
         let mut publics_full = vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS];
         publics_full[PROGRAM_VK_LEN] = 0xAABB;
 
@@ -2011,12 +1771,9 @@ mod tests {
         lying.data[0..4].copy_from_slice(&0xDEADu32.to_le_bytes());
 
         let proof = Proof::new(
-            ProofBody::Plonk {
+            ProofBody::Pilfflonk {
                 proof_bytes: vec![],
-                plonk_vk: Box::new(PlonkVkBlob {
-                    vadcop_vk: vec![0u64; PROGRAM_VK_LEN],
-                    plonk_vkey: dummy_plonk_vkey(),
-                }),
+                vkey_json: String::new(),
                 publics: lying,
                 publics_full,
                 rootc: vec![0u64; PROGRAM_VK_LEN],
@@ -2032,7 +1789,7 @@ mod tests {
     #[test]
     fn recurser_domain_check_follows_the_program_vk_override() {
         let proof = vadcop_proof(VadcopKind::Recurser, flag_free_publics([1, 2, 3, 4]));
-        let foreign = ProgramVK { vk: vec![9, 9, 9, 9], hash_mode: HashMode::Poseidon2 };
+        let foreign = ProgramVK { vk: vec![9, 9, 9, 9], hash_mode: HashMode::Blake3 };
         let err =
             proof.with_program_vk(&foreign).with_setup_vk(&[1, 2, 3, 4]).verify().unwrap_err();
         assert!(err.to_string().contains("recursion domain"), "got: {err}");
@@ -2062,12 +1819,9 @@ mod tests {
     #[test]
     fn try_publics_rejects_what_publics_can_only_guess() {
         let misshapen = Proof::new(
-            ProofBody::Plonk {
+            ProofBody::Pilfflonk {
                 proof_bytes: vec![],
-                plonk_vk: Box::new(PlonkVkBlob {
-                    vadcop_vk: vec![0u64; PROGRAM_VK_LEN],
-                    plonk_vkey: dummy_plonk_vkey(),
-                }),
+                vkey_json: String::new(),
                 publics: PublicValues::new_empty(),
                 publics_full: vec![1, 2],
                 rootc: vec![0u64; PROGRAM_VK_LEN],
@@ -2122,36 +1876,6 @@ mod tests {
         assert_eq!(vfp.public_values[0], IS_VADCOP_FINAL_PROOF);
     }
 
-    /// A structurally valid (not cryptographically meaningful) PLONK vkey.
-    fn dummy_plonk_vkey() -> PlonkVkey {
-        let g1 = || ["0".to_string(), "0".to_string(), "1".to_string()];
-        let g2 = || {
-            [
-                ["0".to_string(), "0".to_string()],
-                ["0".to_string(), "0".to_string()],
-                ["1".to_string(), "0".to_string()],
-            ]
-        };
-        PlonkVkey {
-            protocol: "plonk".to_string(),
-            curve: "bn128".to_string(),
-            n_public: 1,
-            power: 1,
-            k1: "2".to_string(),
-            k2: "3".to_string(),
-            qm: g1(),
-            ql: g1(),
-            qr: g1(),
-            qo: g1(),
-            qc: g1(),
-            s1: g1(),
-            s2: g1(),
-            s3: g1(),
-            x_2: g2(),
-            w: "1".to_string(),
-        }
-    }
-
     /// A flag-free Vadcop proof whose publics are well-shaped, for the guard tests.
     fn vadcop_proof(kind: VadcopKind, publics_full: Vec<u64>) -> Proof {
         let mut proof = Proof::new(
@@ -2159,10 +1883,10 @@ mod tests {
                 proof: vec![0u64; 8],
                 zisk_vk: vec![1, 2, 3, 4],
                 kind,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full,
             },
-            ProgramVK { vk: vec![], hash_mode: HashMode::Poseidon2 },
+            ProgramVK { vk: vec![], hash_mode: HashMode::Blake3 },
         );
         proof.program_vk = proof.get_program_vk(); // the committed key, as producers build it
         proof
@@ -2174,23 +1898,13 @@ mod tests {
         p
     }
 
-    /// The Vadcop path ignores a PLONK key, so pinning one must be refused rather than
-    /// silently verified as if the pin had applied.
-    #[test]
-    fn verify_rejects_a_plonk_key_pinned_on_a_vadcop_proof() {
-        let proof = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
-        let vkey = dummy_plonk_vkey();
-        let err = proof.with_plonk_vk(&vkey).verify().unwrap_err();
-        assert!(err.to_string().contains("PLONK verification key was pinned"), "got: {err}");
-    }
-
     /// The field verifier reads x and x+p as one element, so a non-canonical override
     /// would pin a key by value it does not equal byte-for-byte.
     #[test]
     fn verify_rejects_non_canonical_program_vk_override() {
         let proof = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
         let shifted =
-            ProgramVK { vk: vec![1 + GOLDILOCKS_ORDER, 2, 3, 4], hash_mode: HashMode::Poseidon2 };
+            ProgramVK { vk: vec![1 + GOLDILOCKS_ORDER, 2, 3, 4], hash_mode: HashMode::Blake3 };
         let err = proof.with_program_vk(&shifted).verify().unwrap_err();
         assert!(err.to_string().contains("non-canonical"), "got: {err}");
     }
@@ -2237,7 +1951,7 @@ mod tests {
     fn serialized_proof_carries_the_hash_tag_last() {
         let proof = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
         let words = proof.get_proof_u64().unwrap();
-        assert_eq!(words.last().copied(), zisk_verifier::hash_tag("Poseidon2"));
+        assert_eq!(words.last().copied(), zisk_verifier::hash_tag("blake3"));
     }
 
     /// A VK override keeps every other slot at full u64 width; rebuilding from the u32
@@ -2247,7 +1961,7 @@ mod tests {
         let mut publics = flag_free_publics([1, 2, 3, 4]);
         publics[PROGRAM_VK_LEN] = 1 << 40;
         let proof = vadcop_proof(VadcopKind::Final, publics);
-        let vk = ProgramVK { vk: vec![9, 9, 9, 9], hash_mode: HashMode::Poseidon2 };
+        let vk = ProgramVK { vk: vec![9, 9, 9, 9], hash_mode: HashMode::Blake3 };
 
         let statement = proof.with_program_vk(&vk).statement(proof.publics_full().unwrap());
         assert_eq!(&statement[..PROGRAM_VK_LEN], &[9, 9, 9, 9]);
@@ -2257,8 +1971,8 @@ mod tests {
     /// A wrong-length `setup_vk` must return an error, not panic in
     /// `snark_publics_hash` (which slices on `PROGRAM_VK_LEN`).
     #[test]
-    fn plonk_verify_rejects_wrong_len_setup_vk() {
-        let proof = plonk_proof(flag_free_publics([0; 4]), vec![0; 4], HashMode::Poseidon1);
+    fn snark_verify_rejects_wrong_len_setup_vk() {
+        let proof = snark_proof(flag_free_publics([0; 4]), vec![0; 4]);
         // 3 limbs instead of PROGRAM_VK_LEN (4).
         let err = proof.with_setup_vk(&[1u64, 2, 3]).verify().unwrap_err();
         assert!(
@@ -2298,16 +2012,16 @@ mod tests {
 
             let loaded = loaded.unwrap();
             assert_eq!(loaded.program_vk.vk, vec![1, 2, 3, 4], "{kind:?}");
-            assert_eq!(loaded.program_vk.hash_mode, HashMode::Poseidon2, "{kind:?}");
+            assert_eq!(loaded.program_vk.hash_mode, HashMode::Blake3, "{kind:?}");
             match loaded.body {
                 ProofBody::Vadcop { proof, zisk_vk, kind: k, hash, publics_full } => {
                     assert_eq!(proof, vec![0u64; 8], "{kind:?}");
                     assert_eq!(zisk_vk, vec![1, 2, 3, 4], "{kind:?}");
                     assert_eq!(k, kind);
-                    assert_eq!(hash, "Poseidon2", "{kind:?}");
+                    assert_eq!(hash, "blake3", "{kind:?}");
                     assert_eq!(publics_full, publics, "{kind:?}");
                 }
-                ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+                ProofBody::Pilfflonk { .. } => {
                     panic!("expected a Vadcop body")
                 }
             }
@@ -2329,18 +2043,6 @@ mod tests {
 
     /// A pilfflonk body is a SNARK proof: it takes the `Snark` kind, and its bytes and key
     /// survive a save and a load.
-    /// `Plonk`, the old name of `Snark`, still reads and still matches.
-    #[test]
-    #[allow(deprecated)]
-    fn the_old_plonk_name_is_snark() {
-        assert_eq!(ProofKind::Plonk, ProofKind::Snark);
-        assert!(matches!(ProofKind::Snark, ProofKind::Plonk));
-        let kind: ProofKind = serde_json::from_str("\"Plonk\"").unwrap();
-        assert_eq!(kind, ProofKind::Snark);
-        assert_eq!(serde_json::to_string(&ProofKind::Snark).unwrap(), "\"Snark\"");
-        assert_eq!(i32::from(ProofKind::Snark), 2);
-    }
-
     #[test]
     fn pilfflonk_proof_is_a_snark_kind_and_roundtrips() {
         let original = pilfflonk_proof();
@@ -2348,7 +2050,7 @@ mod tests {
         assert!(!original.is_empty());
 
         let (bytes, loaded) = save_and_load(&original);
-        assert!(bytes.starts_with(PLONK_FILE_MAGIC));
+        assert!(bytes.starts_with(SNARK_FILE_MAGIC));
         match loaded.unwrap().body {
             ProofBody::Pilfflonk { proof_bytes, vkey_json, .. } => {
                 assert_eq!(proof_bytes, vec![5, 6, 7]);
@@ -2358,32 +2060,12 @@ mod tests {
         }
     }
 
-    /// The pins are per protocol: a key of one is refused on a proof of another, rather than
-    /// ignored as if the pin had applied.
+    /// The Vadcop path ignores a pilfflonk key, so pinning one must be refused rather than
+    /// silently verified as if the pin had applied.
     #[test]
-    fn verify_rejects_a_pin_of_the_wrong_protocol() {
-        let vkey = dummy_plonk_vkey();
-        let err = pilfflonk_proof().with_plonk_vk(&vkey).verify().unwrap_err();
-        assert!(err.to_string().contains("PLONK verification key was pinned"), "got: {err}");
-
+    fn verify_rejects_a_pilfflonk_key_pinned_on_a_vadcop_proof() {
         let vadcop = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
         let err = vadcop.with_pilfflonk_vkey("{}").verify().unwrap_err();
-        assert!(err.to_string().contains("pilfflonk verification key was pinned"), "got: {err}");
-
-        let plonk = Proof::new(
-            ProofBody::Plonk {
-                proof_bytes: vec![0; PLONK_PROOF_BYTES],
-                plonk_vk: Box::new(PlonkVkBlob {
-                    vadcop_vk: vec![0u64; PROGRAM_VK_LEN],
-                    plonk_vkey: dummy_plonk_vkey(),
-                }),
-                publics: PublicValues::new_empty(),
-                publics_full: vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS],
-                rootc: vec![0u64; PROGRAM_VK_LEN],
-            },
-            ProgramVK::new_empty(),
-        );
-        let err = plonk.with_pilfflonk_vkey("{}").verify().unwrap_err();
         assert!(err.to_string().contains("pilfflonk verification key was pinned"), "got: {err}");
     }
 
@@ -2393,26 +2075,19 @@ mod tests {
     fn the_release_pilfflonk_key_is_pinned_by_its_digest() {
         let digest = Some("0xab");
         let release = r#"{"protocol":"pilfflonk","digest":"0xab"}"#;
-        assert_eq!(release_pilfflonk_vkey("Poseidon2", release, digest).unwrap(), release);
+        assert_eq!(release_pilfflonk_vkey("blake3", release, digest).unwrap(), release);
 
         let other = r#"{"protocol":"pilfflonk","digest":"0xcd"}"#;
         assert!(matches!(
-            release_pilfflonk_vkey("Poseidon2", other, digest),
+            release_pilfflonk_vkey("blake3", other, digest),
             Err(CommonError::NotVerified)
         ));
         assert!(matches!(
-            release_pilfflonk_vkey("Poseidon2", "not json", digest),
+            release_pilfflonk_vkey("blake3", "not json", digest),
             Err(CommonError::NotVerified)
         ));
         let err = release_pilfflonk_vkey("blake3", release, None).unwrap_err();
         assert!(err.to_string().contains("no published pilfflonk key"), "got: {err}");
-    }
-
-    /// As for PLONK, a wrong-length root is an error and not a slicing panic.
-    #[test]
-    fn pilfflonk_verify_rejects_wrong_len_setup_vk() {
-        let err = pilfflonk_proof().with_setup_vk(&[1u64, 2, 3]).verify().unwrap_err();
-        assert!(matches!(err, CommonError::InvalidProof(_)), "got {err:?}");
     }
 
     /// The flat layout derives `program_vk` from the publics, so a proof whose
@@ -2434,7 +2109,9 @@ mod tests {
         assert!(vadcop_proof(VadcopKind::Final, flagged).to_bytes().is_err());
 
         let mut proof = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
-        proof.program_vk.hash_mode = HashMode::Poseidon1;
+        if let ProofBody::Vadcop { hash, .. } = &mut proof.body {
+            *hash = "Poseidon2".to_string();
+        }
         let err = proof.to_bytes().unwrap_err();
         assert!(err.to_string().contains("program_vk"), "got: {err}");
     }
@@ -2447,100 +2124,57 @@ mod tests {
         assert!(err.to_string().contains("recurser's key"), "got: {err}");
     }
 
-    fn plonk_proof(publics_full: Vec<u64>, rootc: Vec<u64>, hash_mode: HashMode) -> Proof {
+    fn snark_proof(publics_full: Vec<u64>, rootc: Vec<u64>) -> Proof {
         let mut proof = Proof::new(
-            ProofBody::Plonk {
-                proof_bytes: vec![5; PLONK_PROOF_BYTES],
-                plonk_vk: Box::new(PlonkVkBlob {
-                    vadcop_vk: vec![0u64; PROGRAM_VK_LEN],
-                    plonk_vkey: dummy_plonk_vkey(),
-                }),
+            ProofBody::Pilfflonk {
+                proof_bytes: vec![5; 8],
+                vkey_json: "{}".to_string(),
                 publics: PublicValues::new_empty(),
                 publics_full,
                 rootc,
             },
-            ProgramVK { vk: vec![], hash_mode },
+            ProgramVK { vk: vec![], hash_mode: HashMode::Blake3 },
         );
         proof.program_vk = proof.get_program_vk(); // the committed key, as producers build it
         proof
     }
 
-    /// The release publishes no PLONK key, so a PLONK proof needs the caller's.
     #[test]
-    fn a_plonk_proof_needs_a_plonk_key() {
-        let proof = plonk_proof(flag_free_publics([3; 4]), vec![7; 4], HashMode::Poseidon1);
-        let err = proof.with_setup_vk(&[7; 4]).with_leaf_setup_vk(&[7; 4]).verify().unwrap_err();
-        assert!(err.to_string().contains("no published PLONK key"), "got: {err}");
-    }
-
-    /// Every proof word must be below the BN254 scalar order, as a Solidity verifier requires:
-    /// adding `r` gives another encoding the native parser reads back as the same proof.
-    #[test]
-    fn a_plonk_proof_word_at_or_above_r_is_refused() {
-        let mut proof = plonk_proof(flag_free_publics([0; 4]), vec![9; 4], HashMode::Poseidon1);
-        if let ProofBody::Plonk { proof_bytes, .. } = &mut proof.body {
-            proof_bytes[..32].copy_from_slice(&BN254_R_BE);
-        }
-        let err = proof.verify().unwrap_err();
-        assert!(err.to_string().contains("word 0"), "got: {err}");
-        assert!(proof.to_bytes().is_err());
-    }
-
-    #[test]
-    fn verify_rejects_a_plonk_stored_rootc_that_differs_from_the_setup_vk() {
-        let proof = plonk_proof(flag_free_publics([0; 4]), vec![9; 4], HashMode::Blake3);
+    fn verify_rejects_a_snark_stored_rootc_that_differs_from_the_setup_vk() {
+        let proof = snark_proof(flag_free_publics([0; 4]), vec![9; 4]);
         let err = proof.with_setup_vk(&[1, 2, 3, 4]).verify().unwrap_err();
         assert!(err.to_string().contains("stored `rootc`"), "got: {err}");
     }
 
     #[test]
-    fn plonk_verify_asks_for_the_recurser_key_on_an_aggregate() {
-        let proof = plonk_proof(flag_free_publics([7, 7, 7, 7]), vec![7; 4], HashMode::Blake3);
+    fn snark_verify_asks_for_the_recurser_key_on_an_aggregate() {
+        let proof = snark_proof(flag_free_publics([7, 7, 7, 7]), vec![7; 4]);
         let err = proof.verify().unwrap_err();
         assert!(err.to_string().contains("recurser's key"), "got: {err}");
     }
 
-    /// The native verifier aborts on any other length, so it must never reach it.
-    #[test]
-    fn a_plonk_proof_of_the_wrong_length_is_refused_before_the_native_verifier() {
-        for len in [0, 3, PLONK_PROOF_BYTES - 1, PLONK_PROOF_BYTES + 1] {
-            let mut proof = plonk_proof(flag_free_publics([0; 4]), vec![9; 4], HashMode::Poseidon1);
-            if let ProofBody::Plonk { proof_bytes, .. } = &mut proof.body {
-                *proof_bytes = vec![0; len];
-            }
-            let err = proof.with_setup_vk(&[9; 4]).verify().unwrap_err();
-            assert!(err.to_string().contains("PLONK proof is"), "{len}: {err}");
-            let mut bytes = PLONK_FILE_MAGIC.to_vec();
-            bytes.extend(
-                bincode::serde::encode_to_vec(&proof, bincode::config::standard()).unwrap(),
-            );
-            assert!(Proof::from_bytes(&bytes).is_err(), "{len}");
-        }
-    }
-
-    /// Under a key that is not a release leaf key, a PLONK proof cannot tell a leaf from a
+    /// Under a key that is not a release leaf key, a SNARK proof cannot tell a leaf from a
     /// fold carrying another recurser's subtree, so its domain must be that key.
     #[test]
-    fn plonk_under_a_recurser_key_must_declare_it_as_its_domain() {
+    fn snark_under_a_recurser_key_must_declare_it_as_its_domain() {
         let recurser = [7u64; 4];
-        let foreign =
-            plonk_proof(flag_free_publics([3; 4]), recurser.to_vec(), HashMode::Poseidon1);
+        let foreign = snark_proof(flag_free_publics([3; 4]), recurser.to_vec());
         let err = foreign.with_setup_vk(&recurser).verify().unwrap_err();
         assert!(err.to_string().contains("recursion domain"), "got: {err}");
 
         // Vouched as a custom setup's leaf key, the same statement passes the policy and
-        // fails only at the dummy PLONK proof.
-        let vkey = dummy_plonk_vkey();
+        // fails only at the dummy pilfflonk proof.
         let err = foreign
             .verify_builder()
             .with_leaf_setup_vk(&recurser)
-            .with_plonk_vk(&vkey)
+            .with_pilfflonk_vkey("{}")
             .verify()
             .unwrap_err();
-        assert!(matches!(err, CommonError::NotVerified), "got: {err:?}");
+        assert!(!err.to_string().contains("recursion domain"), "got: {err:?}");
+        assert!(!err.to_string().contains("leaf setup key"), "got: {err:?}");
 
         // A leaf key never verifies an aggregate.
-        let own = plonk_proof(flag_free_publics(recurser), recurser.to_vec(), HashMode::Poseidon1);
+        let own = snark_proof(flag_free_publics(recurser), recurser.to_vec());
         let err = own.verify_builder().with_leaf_setup_vk(&recurser).verify().unwrap_err();
         assert!(err.to_string().contains("leaf setup key"), "got: {err}");
     }
@@ -2551,7 +2185,7 @@ mod tests {
         let mut publics_full = flag_free_publics([1, 2, 3, 4]);
         publics_full[PROGRAM_VK_LEN] = 0xAABB_CCDD;
         let publics = PublicValues::new_from_u64(&publics_full);
-        let vk = ProgramVK { vk: vec![1, 2, 3, 4], hash_mode: HashMode::Poseidon1 };
+        let vk = ProgramVK { vk: vec![1, 2, 3, 4], hash_mode: HashMode::Blake3 };
         let rootc = [5, 6, 7, 8];
         assert_eq!(publics.hash_solidity(&vk, &rootc), snark_publics_hash(&publics_full, &rootc));
         // A raw vadcop_final vector hashes as its flag-free statement.
@@ -2567,47 +2201,46 @@ mod tests {
     /// A program VK override that names the stamped key makes the proof an aggregate, so a
     /// leaf key still refuses it.
     #[test]
-    fn a_leaf_key_refuses_a_plonk_aggregate_declared_through_an_override() {
+    fn a_leaf_key_refuses_a_snark_aggregate_declared_through_an_override() {
         let r = [7u64; 4];
-        let proof = plonk_proof(flag_free_publics([3; 4]), r.to_vec(), HashMode::Poseidon1);
-        let vk = ProgramVK { vk: r.to_vec(), hash_mode: HashMode::Poseidon1 };
+        let proof = snark_proof(flag_free_publics([3; 4]), r.to_vec());
+        let vk = ProgramVK { vk: r.to_vec(), hash_mode: HashMode::Blake3 };
         let err = proof.with_program_vk(&vk).with_leaf_setup_vk(&r).verify().unwrap_err();
         assert!(err.to_string().contains("leaf setup key"), "got: {err}");
     }
 
-    /// `program_vk` is public, so a PLONK file is bound to its publics like a Vadcop one.
+    /// `program_vk` is public, so a SNARK file is bound to its publics like a Vadcop one.
     #[test]
-    fn a_plonk_program_vk_must_match_its_publics() {
-        let mut proof =
-            plonk_proof(flag_free_publics([1, 2, 3, 4]), vec![9; 4], HashMode::Poseidon1);
+    fn a_snark_program_vk_must_match_its_publics() {
+        let mut proof = snark_proof(flag_free_publics([1, 2, 3, 4]), vec![9; 4]);
         proof.program_vk.vk = vec![1, 2, 3, 4];
         let bytes = proof.to_bytes().unwrap();
         assert!(Proof::from_bytes(&bytes).is_ok());
 
         proof.program_vk.vk = vec![7, 7, 7, 7];
         assert!(proof.to_bytes().unwrap_err().to_string().contains("program_vk"));
-        let mut forged = PLONK_FILE_MAGIC.to_vec();
+        let mut forged = SNARK_FILE_MAGIC.to_vec();
         forged.extend(bincode::serde::encode_to_vec(&proof, bincode::config::standard()).unwrap());
         assert!(Proof::from_bytes(&forged).unwrap_err().to_string().contains("program_vk"));
     }
 
     #[test]
-    fn save_refuses_a_plonk_body_load_would_reject() {
-        let proof = plonk_proof(vec![0; 3], vec![9; 4], HashMode::Blake3);
+    fn save_refuses_a_snark_body_load_would_reject() {
+        let proof = snark_proof(vec![0; 3], vec![9; 4]);
         assert!(proof.to_bytes().is_err());
     }
 
     #[test]
-    fn a_saved_plonk_proof_round_trips_behind_its_magic() {
-        let original = plonk_proof(flag_free_publics([0; 4]), vec![9; 4], HashMode::Poseidon1);
+    fn a_saved_snark_proof_round_trips_behind_its_magic() {
+        let original = snark_proof(flag_free_publics([0; 4]), vec![9; 4]);
         let (bytes, loaded) = save_and_load(&original);
-        assert!(bytes.starts_with(PLONK_FILE_MAGIC));
+        assert!(bytes.starts_with(SNARK_FILE_MAGIC));
         match loaded.unwrap().body {
-            ProofBody::Plonk { proof_bytes, rootc, .. } => {
-                assert_eq!(proof_bytes, vec![5; PLONK_PROOF_BYTES]);
+            ProofBody::Pilfflonk { proof_bytes, rootc, .. } => {
+                assert_eq!(proof_bytes, vec![5; 8]);
                 assert_eq!(rootc, vec![9u64; PROGRAM_VK_LEN]);
             }
-            other => panic!("expected a PLONK body, got {other:?}"),
+            other => panic!("expected a Pilfflonk body, got {other:?}"),
         }
 
         let mut trailing = bytes.clone();
@@ -2615,7 +2248,7 @@ mod tests {
         assert!(Proof::from_bytes(&trailing).is_err());
 
         // A Vadcop proof smuggled behind the magic is refused: Vadcop has one format.
-        let mut smuggled = PLONK_FILE_MAGIC.to_vec();
+        let mut smuggled = SNARK_FILE_MAGIC.to_vec();
         let vadcop = vadcop_proof(VadcopKind::Final, flag_free_publics([1, 2, 3, 4]));
         smuggled
             .extend(bincode::serde::encode_to_vec(&vadcop, bincode::config::standard()).unwrap());
@@ -2643,7 +2276,7 @@ mod tests {
     fn save_refuses_a_snark_file_load_would_not_read() {
         let mut proof = pilfflonk_proof();
         if let ProofBody::Pilfflonk { vkey_json, .. } = &mut proof.body {
-            *vkey_json = "x".repeat(PLONK_FILE_MAX_BYTES);
+            *vkey_json = "x".repeat(SNARK_FILE_MAX_BYTES);
         }
         assert!(proof.ensure_saveable().is_ok());
         let err = proof.to_bytes().unwrap_err();
@@ -2670,9 +2303,9 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_plonk_proof_keeps_its_seed() {
-        let original = plonk_proof(flag_free_publics([0; 4]), vec![9; 4], HashMode::Poseidon1)
-            .with_random_seed(test_seed());
+    fn a_saved_snark_proof_keeps_its_seed() {
+        let original =
+            snark_proof(flag_free_publics([0; 4]), vec![9; 4]).with_random_seed(test_seed());
         let (_, loaded) = save_and_load(&original);
         assert_eq!(loaded.unwrap().random_seed, Some(test_seed()));
     }
@@ -2712,7 +2345,7 @@ mod tests {
                 proof: vec![],
                 zisk_vk: vec![],
                 kind: VadcopKind::Final,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full: vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS],
             },
             ProgramVK::new_empty(),
@@ -2725,7 +2358,7 @@ mod tests {
                 proof: vec![1],
                 zisk_vk: vec![],
                 kind: VadcopKind::Minimal,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full: vec![0u64; PROGRAM_VK_LEN + ZISK_PUBLICS],
             },
             ProgramVK::new_empty(),

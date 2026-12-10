@@ -440,13 +440,11 @@ impl EmuCoreProver {
         let mut snark_wrapper = None;
         if use_snark_wrapper {
             check_paths_exist(&proving_key_snark)?;
-            let (aux_trace, d_buffers, reload_fixed_pols_gpu) = proofman.get_preallocated_buffers();
+            let (_, d_buffers, _) = proofman.get_preallocated_buffers();
             snark_wrapper = Some(SnarkWrapper::new_with_preallocated_buffers(
                 &proving_key_snark,
                 options.verbose_mode,
-                Some(aux_trace),
                 Some(d_buffers),
-                Some(reload_fixed_pols_gpu),
                 preload_snark,
                 options.gpu,
             )?);

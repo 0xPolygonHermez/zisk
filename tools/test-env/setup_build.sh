@@ -34,7 +34,7 @@
 # An input-side sha256 over:
 #   - every *.pil under  pil/ state-machines/ precompiles/
 #   - every *.pil under  ${PROOFMAN_DIR}/pil2-components/lib/std/pil
-#   - setup/starkstructs.<mode>.json (picked by $HASH_MODE)
+#   - setup/starkstructs.blake3.json
 #   - the *_fixed.bin files written by the fixed-data generators
 #   - pil2-compiler ref: the branch override if set, else the dep ref from
 #     ${PROOFMAN_DIR}/package.json
@@ -85,9 +85,8 @@ usage: $0 [--build-dir DIR] [--cache-dir DIR] [--remote-cache-dir HOST:PATH]
                          only). On a cache hit the matching provingKey/ is
                          copied into <build-dir> and compile-pil + setup are
                          skipped; on a miss the fresh build is copied back in.
-                         The cache key is PLATFORM/<input-hash>-<hash-mode>,
-                         so changing any hashed input (see below) or --hash-mode
-                         misses the cache. No bucket / network access — this is
+                         The cache key is PLATFORM/<input-hash>, so changing
+                         any hashed input (see below) misses the cache. No bucket / network access — this is
                          a plain filesystem cache.
   --remote-cache-dir [user@]host:/path
                          Cache root of another worker, same layout as
@@ -118,9 +117,6 @@ usage: $0 [--build-dir DIR] [--cache-dir DIR] [--remote-cache-dir HOST:PATH]
                          provingKey/ before it is cached, so a later cache hit
                          reuses them instead of rebuilding — pass --exps-arch
                          major (portable across GPUs) when populating the cache.
-  --hash-mode MODE       Hash mode the setup is generated with (Poseidon1,
-                         Poseidon2, blake3). Default: blake3. Part of the
-                         --cache-dir key. Also settable via HASH_MODE env var.
   --exps-arch SPEC       CUDA arch forwarded to gen-exps (both --gen-exps and
                          --gen-exps-only). Default: auto (detects the host GPU).
                          Also settable via EXPS_ARCH env var.
@@ -165,7 +161,6 @@ GEN_EXPS_ON_HIT=0
 # Env defaults; the --recursive-jobs / --setup-jobs CLI flags override these below.
 RECURSIVE_JOBS_ARG="${RECURSIVE_JOBS:-}"
 SETUP_JOBS_ARG="${SETUP_JOBS:-}"
-HASH_MODE="${HASH_MODE:-blake3}"
 SKIP_COMPILE_PIL=0
 VERBOSE_COUNT=0
 # Opt-in: generate + compile per-AIR Q-expression CUDA kernels (.exps.so) during
@@ -193,7 +188,6 @@ while [ $# -gt 0 ]; do
     --remote-cache-dir)  REMOTE_CACHE_DIRS+=("$2"); shift 2 ;;
     --recursive-jobs)    RECURSIVE_JOBS_ARG="$2"; shift 2 ;;
     --setup-jobs)        SETUP_JOBS_ARG="$2";     shift 2 ;;
-    --hash-mode|--hash)  HASH_MODE="$2";          shift 2 ;;
     --skip-compile-pil)  SKIP_COMPILE_PIL=1;      shift ;;
     --gen-exps)          GEN_EXPS=1;              shift ;;
     --exps-arch)         EXPS_ARCH="$2";          shift 2 ;;
@@ -233,11 +227,6 @@ VERBOSE_FLAGS=()
 for ((i = 0; i < VERBOSE_COUNT; i++)); do
   VERBOSE_FLAGS+=(-v)
 done
-
-# blake3 is the setup binary's own default, so it is not passed: CI then also checks
-# that the command without --hash makes a blake3 setup. Any other mode is passed.
-HASH_FLAG=()
-[ "$HASH_MODE" = "blake3" ] || HASH_FLAG=(--hash "$HASH_MODE")
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Repo root. This script no longer lives inside the repo tree (it ships
@@ -439,8 +428,7 @@ case "$MODE" in
     echo "==> proofman-setup stats"
     cargo run --release --bin cargo-zisk-dev -- proofman-setup stats \
       --airout pil/zisk.pilout \
-      --starkstructs "$(starkstructs_path)" \
-      ${HASH_FLAG[@]+"${HASH_FLAG[@]}"} \
+      --starkstructs "$STARKSTRUCTS" \
       -o tmp/stats.txt \
       ${VERBOSE_FLAGS[@]+"${VERBOSE_FLAGS[@]}"}
     echo "stats written to tmp/stats.txt"
@@ -458,14 +446,6 @@ case "$MODE" in
     PUBLICS_INFO="state-machines/publics.json"
     [ -f "$PUBLICS_INFO" ] || { echo "missing $PUBLICS_INFO — final.circom needs publics layout (nPublics, chunks, hasProgramVK)" >&2; exit 1; }
 
-    # pilfflonk is the final SNARK for every key, as setup-snark's own default; FINAL_SNARK=plonk
-    # (or fflonk) overrides it, for a poseidon key only: a blake3 key wraps with pilfflonk alone,
-    # and setup-snark refuses the others. Passed explicitly so this script does not follow a
-    # change of that default.
-    FINAL_SNARK="${FINAL_SNARK:-pilfflonk}"
-    SNARK_MODE="$(proving_key_hash_mode "$BUILD_DIR/provingKey")" || exit 1
-    echo "wrapping a $SNARK_MODE proving key with $FINAL_SNARK"
-
     PTAU_PATH="${PTAU_PATH:-../powersOfTau28_hez_final_24.ptau}"
     if [ ! -f "$PTAU_PATH" ]; then
       echo "missing powers-of-tau file: $PTAU_PATH" >&2
@@ -479,8 +459,7 @@ case "$MODE" in
     cargo run --release --bin cargo-zisk-dev -- proofman-setup setup-snark \
       --build-dir "$BUILD_DIR" \
       --publics-info "$PUBLICS_INFO" \
-      --powers-of-tau "$PTAU_PATH" \
-      --final-snark "$FINAL_SNARK"
+      --powers-of-tau "$PTAU_PATH"
 
     echo "done. provingKeySnark/ under $BUILD_DIR/ — package with (cd tools/test-env && ./upload_setup.sh)"
     exit 0
@@ -535,8 +514,7 @@ case "$MODE" in
       # hash itself does not encode -r).
       platform="$(printf '%s' "${ZISKUP_PLATFORM:-$(uname -s)}" | tr '[:upper:]' '[:lower:]')"
       short_hash="${LOCAL_HASH:0:4}${LOCAL_HASH: -4}"
-      hash_mode="$(printf '%s' "$HASH_MODE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-')"
-      cache_key="${short_hash}-${hash_mode}"
+      cache_key="$short_hash"
       [ "$MODE" = "no_aggregation" ] && cache_key="${cache_key}-no-aggregation"
       CACHE_ENTRY="$CACHE_DIR/$platform/$cache_key"
 
@@ -602,8 +580,7 @@ if [ "$CACHE_HIT" -eq 0 ]; then
     --airout pil/zisk.pilout \
     --build-dir "$BUILD_DIR" \
     --fixed-dir tmp/fixed \
-    --stark-structs "$(starkstructs_path)" \
-    ${HASH_FLAG[@]+"${HASH_FLAG[@]}"} \
+    --stark-structs "$STARKSTRUCTS" \
     ${setup_recursive_flag[@]+"${setup_recursive_flag[@]}"} \
     ${setup_jobs_flags[@]+"${setup_jobs_flags[@]}"}
 

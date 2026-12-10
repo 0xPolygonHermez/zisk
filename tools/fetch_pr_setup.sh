@@ -231,7 +231,7 @@ main() {
 
     # ----- worker, hash and cache entry from the job log -------------------------------
     phase "Reading the job log..."
-    local log machine hash cache_path entry key hash_mode
+    local log machine hash cache_path entry key
     log="$(gh_api "actions/jobs/${job_id}/logs")" \
         || die "cannot download the log of job ${job_id} (expired, or the token has no access?)"
 
@@ -249,10 +249,9 @@ main() {
     key="${entry##*/}"
     [[ "$entry" =~ ^[a-z0-9]+/[a-z0-9-]+$ ]] || die "unexpected cache entry '${entry}'"
 
-    # Cross-check the entry with the hash and the step's hash mode
-    hash_mode="$(sed -n 's/.*(\(.*\)).*/\1/p' <<< "$setup_step" | tr '[:upper:]' '[:lower:]')"
-    [[ "$key" == "${hash:0:4}${hash: -4}-${hash_mode}" ]] \
-        || die "cache entry '${key}' does not match hash ${hash} (mode '${hash_mode}')"
+    # Cross-check the entry with the hash
+    [[ "${key%%-*}" == "${hash:0:4}${hash: -4}" ]] \
+        || die "cache entry '${key}' does not match hash ${hash}"
 
     host="${host:-$machine}"
     name="${name:-pr${pr}-${key}}"
@@ -261,7 +260,7 @@ main() {
     [[ "$compress" -eq 1 ]] && target="${target}.tar.gz"
 
     info "  Worker:     ${machine}"
-    info "  Hash:       ${hash} (${hash_mode})"
+    info "  Hash:       ${hash}"
     info "  Setup:      ${host}:${remote_dir}"
     info "  Local copy: ${target}"
     phase_done

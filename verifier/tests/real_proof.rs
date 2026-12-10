@@ -36,10 +36,6 @@ macro_rules! fixture {
 }
 
 const FIXTURES: &[Fixture] = &[
-    fixture!("poseidon1 compressed", "poseidon1", "Poseidon1", "compressed", true),
-    fixture!("poseidon1 leaf", "poseidon1", "Poseidon1", "leaf", false),
-    fixture!("poseidon2 compressed", "poseidon2", "Poseidon2", "compressed", true),
-    fixture!("poseidon2 leaf", "poseidon2", "Poseidon2", "leaf", false),
     fixture!("blake3 compressed", "blake3", "blake3", "compressed", true),
     fixture!("blake3 leaf", "blake3", "blake3", "leaf", false),
 ];
@@ -108,14 +104,7 @@ fn a_wrong_key_or_a_flipped_word_is_refused() {
 
 #[test]
 fn no_fixture_verifies_under_another_published_key() {
-    let stages = [
-        ("blake3", false),
-        ("blake3", true),
-        ("Poseidon1", false),
-        ("Poseidon1", true),
-        ("Poseidon2", false),
-        ("Poseidon2", true),
-    ];
+    let stages = [("blake3", false), ("blake3", true)];
     for f in FIXTURES {
         for &(hash, compressed) in &stages {
             let key = vadcop_vk(hash, compressed).unwrap();

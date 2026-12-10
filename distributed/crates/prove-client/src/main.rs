@@ -77,7 +77,7 @@ enum Commands {
         #[arg(long, conflicts_with = "input")]
         hints: Option<PathBuf>,
 
-        /// Proof type to generate: stark, stark-minimal, snark (the workers' SNARK), plonk or
+        /// Proof type to generate: stark, stark-minimal, snark (the workers' SNARK) or
         /// pilfflonk (a SNARK of that protocol only)
         #[arg(long, default_value = "stark", value_parser = parse_proof_kind)]
         proof: (DomainProofKind, Option<SnarkProtocol>),
@@ -139,10 +139,9 @@ fn parse_proof_kind(s: &str) -> Result<(DomainProofKind, Option<SnarkProtocol>),
         "stark" => Ok((DomainProofKind::Stark, None)),
         "stark-minimal" | "stark_minimal" | "minimal" => Ok((DomainProofKind::StarkMinimal, None)),
         "snark" => Ok((DomainProofKind::Snark, None)),
-        "plonk" => Ok((DomainProofKind::Snark, Some(SnarkProtocol::Plonk))),
         "pilfflonk" => Ok((DomainProofKind::Snark, Some(SnarkProtocol::Pilfflonk))),
         other => Err(format!(
-            "unknown proof kind '{other}'; use stark, stark-minimal, snark, plonk or pilfflonk"
+            "unknown proof kind '{other}'; use stark, stark-minimal, snark or pilfflonk"
         )),
     }
 }

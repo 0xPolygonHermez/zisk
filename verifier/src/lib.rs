@@ -18,16 +18,6 @@ pub mod blake3 {
     pub mod vadcop_final_compressed;
 }
 
-pub mod poseidon1 {
-    pub mod vadcop_final;
-    pub mod vadcop_final_compressed;
-}
-
-pub mod poseidon2 {
-    pub mod vadcop_final;
-    pub mod vadcop_final_compressed;
-}
-
 mod decode;
 pub mod keys;
 mod verifier;

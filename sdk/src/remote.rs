@@ -79,12 +79,6 @@ impl<Out> RemoteClientBuilder<Out> {
         self
     }
 
-    /// Ask for PLONK final SNARK proofs: [`snark`](Self::snark) of [`SnarkProtocol::Plonk`].
-    #[must_use]
-    pub fn plonk(self) -> Self {
-        self.snark(SnarkProtocol::Plonk)
-    }
-
     /// Ask for pilfflonk final SNARK proofs: [`snark`](Self::snark) of
     /// [`SnarkProtocol::Pilfflonk`].
     #[must_use]
@@ -620,7 +614,8 @@ mod tests {
         };
         let data = pilfflonk.to_bincode().unwrap();
         ensure_remote_snark_proof(SnarkProtocol::Pilfflonk, &data).unwrap();
-        assert!(ensure_remote_snark_proof(SnarkProtocol::Plonk, &data).is_err());
+        let stark = Proof::default().to_bincode().unwrap();
+        assert!(ensure_remote_snark_proof(SnarkProtocol::Pilfflonk, &stark).is_err());
         assert!(ensure_remote_snark_proof(SnarkProtocol::Pilfflonk, &[1, 2, 3]).is_err());
     }
 

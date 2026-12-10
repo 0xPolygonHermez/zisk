@@ -52,12 +52,12 @@ pub(crate) struct ZiskProofmanSetupSetup {
     #[arg(short = 'o', long)]
     output: Option<String>,
 
-    /// Hash function to use: Poseidon1, Poseidon2 or blake3
+    /// Hash function to use: blake3, the only one since 1.5.0
     #[arg(long, default_value = proofman_common::hash_family::DEFAULT_HASH_ID, value_parser = clap::builder::PossibleValuesParser::new(proofman_common::hash_family::FAMILIES))]
     pub hash: String,
 
-    /// Proofs each recursive2 circuit aggregates. Must be 2 or 3. Defaults per hash family --
-    /// 2 for blake3, 3 for poseidon.
+    /// Proofs each recursive2 circuit aggregates. Must be 2 or 3. Defaults per hash family
+    /// (2 for blake3).
     #[arg(long)]
     agg_arity: Option<usize>,
 
