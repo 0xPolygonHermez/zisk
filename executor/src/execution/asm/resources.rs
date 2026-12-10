@@ -280,7 +280,7 @@ impl AsmResources {
     /// in flow control only when `is_first_process` — the rank that actually
     /// spawns `AsmRunnerRH` (gated by the same flag, passed as `has_rom_sm`
     /// to `EmulatorAsm::execute`). On other ranks the C RH child is alive but
-    /// idle: it never enters `_wait_for_prec_avail`, so its
+    /// idle: it never enters `zisk_wait_for_prec_avail`, so its
     /// `precompile_read_address` stays at 0 forever. Including it in
     /// `HintsShmem::submit`'s slowest-consumer wait would wedge the producer
     /// once a job's cumulative hint output exceeds the ~128 MB buffer.
@@ -345,10 +345,10 @@ impl AsmResources {
     }
 
     /// Soft-reset the C children: set `ResetFlag=1` and post `sem_input_avail`
-    /// so children stuck in `_wait_for_input_avail` wake immediately, see the
-    /// flag, and abort. Children stuck in `_wait_for_prec_avail` are NOT woken
+    /// so children stuck in `zisk_wait_for_input_avail` wake immediately, see the
+    /// flag, and abort. Children stuck in `zisk_wait_for_prec_avail` are NOT woken
     /// explicitly — they exit on the next `sem_timedwait` expiry (≤ 5 s, see
-    /// `c_provided.c::_wait_for_prec_avail`) when they re-check the flag.
+    /// `c_provided.c::zisk_wait_for_prec_avail`) when they re-check the flag.
     /// `RECOVERY_TIMEOUT` covers that slip.
     pub fn signal_cancellation(&self) -> ExecutorResult<()> {
         self.shared.shmem_inputs.signal_reset().map_err(ExecutorError::asm_backend)

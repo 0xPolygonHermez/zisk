@@ -314,7 +314,7 @@ pub struct ZiskAsmContext {
 
     //assert_rsp_counter: u64,
     precompile_results: bool, // Set to true is we are consuming precompile results
-    wait_for_prec_counter: u64, // Counter of wait_for_prec_avail calls, reset at every instruction
+    wait_for_prec_counter: u64, // Counter of zisk_wait_for_prec_avail calls, reset at every instruction
 
     // FROPS (frequent operations) counting, only used in ROM histogram mode
     frops_table_address: u64, // Absolute address of frops_mult[0]
@@ -797,46 +797,47 @@ impl ZiskRom2Asm {
         // }
 
         *code += ".section .text\n";
-        *code += ".extern print_abcflag\n";
-        *code += ".extern print_char\n";
-        *code += ".extern print_step\n";
-        *code += ".extern opcode_keccak\n";
-        *code += ".extern opcode_keccak_mt\n";
-        *code += ".extern opcode_keccak_xor\n";
-        *code += ".extern opcode_keccak_xor_mt\n";
-        *code += ".extern opcode_sha256\n";
-        *code += ".extern opcode_poseidon2\n";
-        *code += ".extern opcode_poseidon1\n";
-        *code += ".extern opcode_arith256\n";
-        *code += ".extern opcode_arith256_mod\n";
-        *code += ".extern opcode_secp256k1_add\n";
-        *code += ".extern opcode_secp256k1_dbl\n";
-        *code += ".extern opcode_secp256r1_add\n";
-        *code += ".extern opcode_secp256r1_dbl\n";
-        *code += ".extern opcode_babyjubjub_add\n";
-        *code += ".extern opcode_ed25519_add\n";
-        *code += ".extern opcode_fcall\n";
-        *code += ".extern opcode_bn254_curve_add\n";
-        *code += ".extern opcode_bn254_curve_dbl\n";
-        *code += ".extern opcode_bn254_complex_add\n";
-        *code += ".extern opcode_bn254_complex_sub\n";
-        *code += ".extern opcode_bn254_complex_mul\n";
-        *code += ".extern opcode_arith384_mod\n";
-        *code += ".extern opcode_bls12_381_curve_add\n";
-        *code += ".extern opcode_bls12_381_curve_dbl\n";
-        *code += ".extern opcode_bls12_381_complex_add\n";
-        *code += ".extern opcode_bls12_381_complex_sub\n";
-        *code += ".extern opcode_bls12_381_complex_mul\n";
-        *code += ".extern opcode_add256\n";
-        *code += ".extern opcode_blake2b\n";
-        *code += ".extern opcode_blake3\n";
-        *code += ".extern opcode_blake2s\n";
-        *code += ".extern chunk_done\n";
-        *code += ".extern print_fcall_ctx\n";
-        *code += ".extern print_pc\n";
-        *code += ".extern realloc_trace\n";
+        *code += ".extern zisk_print_abcflag\n";
+        *code += ".extern zisk_print_char\n";
+        *code += ".extern zisk_print_step\n";
+        *code += ".extern zisk_opcode_keccak\n";
+        *code += ".extern zisk_opcode_keccak_mt\n";
+        *code += ".extern zisk_opcode_keccak_xor\n";
+        *code += ".extern zisk_opcode_keccak_xor_mt\n";
+        *code += ".extern zisk_opcode_sha256\n";
+        *code += ".extern zisk_opcode_poseidon2\n";
+        *code += ".extern zisk_opcode_poseidon1\n";
+        *code += ".extern zisk_opcode_poseidon2_koalabear\n";
+        *code += ".extern zisk_opcode_arith256\n";
+        *code += ".extern zisk_opcode_arith256_mod\n";
+        *code += ".extern zisk_opcode_secp256k1_add\n";
+        *code += ".extern zisk_opcode_secp256k1_dbl\n";
+        *code += ".extern zisk_opcode_secp256r1_add\n";
+        *code += ".extern zisk_opcode_secp256r1_dbl\n";
+        *code += ".extern zisk_opcode_babyjubjub_add\n";
+        *code += ".extern zisk_opcode_ed25519_add\n";
+        *code += ".extern zisk_opcode_fcall\n";
+        *code += ".extern zisk_opcode_bn254_curve_add\n";
+        *code += ".extern zisk_opcode_bn254_curve_dbl\n";
+        *code += ".extern zisk_opcode_bn254_complex_add\n";
+        *code += ".extern zisk_opcode_bn254_complex_sub\n";
+        *code += ".extern zisk_opcode_bn254_complex_mul\n";
+        *code += ".extern zisk_opcode_arith384_mod\n";
+        *code += ".extern zisk_opcode_bls12_381_curve_add\n";
+        *code += ".extern zisk_opcode_bls12_381_curve_dbl\n";
+        *code += ".extern zisk_opcode_bls12_381_complex_add\n";
+        *code += ".extern zisk_opcode_bls12_381_complex_sub\n";
+        *code += ".extern zisk_opcode_bls12_381_complex_mul\n";
+        *code += ".extern zisk_opcode_add256\n";
+        *code += ".extern zisk_opcode_blake2b\n";
+        *code += ".extern zisk_opcode_blake3\n";
+        *code += ".extern zisk_opcode_blake2s\n";
+        *code += ".extern zisk_chunk_done\n";
+        *code += ".extern zisk_print_pc\n";
+        *code += ".extern zisk_realloc_trace\n";
+        *code += ".extern zisk_wait_for_input_avail\n";
         if ctx.precompile_results() {
-            *code += ".extern wait_for_prec_avail\n\n";
+            *code += ".extern zisk_wait_for_prec_avail\n\n";
         }
         if ctx.op_counts() {
             // Checked here, not when zisk-core is built: only this method places the stamps
@@ -860,9 +861,7 @@ impl ZiskRom2Asm {
             *code += ".extern trace_address\n\n";
             *code += ".extern trace_address_threshold\n\n";
             if ctx.precompile_results() {
-                *code += ".extern precompile_result_address\n";
-                *code += ".extern precompile_written_address\n";
-                *code += ".extern precompile_read_address\n\n";
+                *code += ".extern precompile_results_address\n\n";
             }
         }
 
@@ -1205,7 +1204,7 @@ impl ZiskRom2Asm {
         // Used only to get the last log of step
         // *s += &format!("\tpush {}\n", REG_VALUE);
         // *s += &format!("\tmov rdi, {}\n", MEM_STEP);
-        // *s += "\tcall _print_step\n";
+        // *s += "\tcall zisk_print_step\n";
         // *s += &format!("\tpop {}\n", REG_VALUE);
 
         // *s += "\tmov rax, 60\n";
@@ -1536,7 +1535,7 @@ impl ZiskRom2Asm {
         // *code += &format!("\tmov rdx, {}\n", REG_MEM_READS_SIZE);
         // *code += &format!("\tshl rdx, 3\n");
         // *code += &format!("\tadd rdx, {}\n", REG_MEM_READS_ADDRESS);
-        // *code += &format!("\tcall _print_pc\n");
+        // *code += &format!("\tcall zisk_print_pc\n");
         // Self::pop_internal_registers(ctx, code, false);
 
         //println!("ZiskRom2Asm::save_to_asm() instruction={}", instruction.to_text());
@@ -2758,7 +2757,7 @@ impl ZiskRom2Asm {
                             }
                             Self::push_internal_registers(ctx, code, false);
                             //Self::assert_rsp_is_aligned(ctx, code);
-                            *code += "\tcall _print_char\n";
+                            *code += "\tcall zisk_print_char\n";
                             Self::pop_internal_registers(ctx, code, false);
                             //Self::assert_rsp_is_aligned(ctx, code);
                             *code += &format!("pc_{:x}_store_c_not_uart:\n", ctx.pc);
@@ -2805,7 +2804,7 @@ impl ZiskRom2Asm {
         // // }
         // *s += &format!("\tmov rcx, {}\n", MEM_STEP);
         // *s += &format!("\tmov rax, 0\n"); // NEW
-        // *s += &format!("\tcall _print_abcflag\n");
+        // *s += &format!("\tcall zisk_print_abcflag\n");
         // *s += &format!("\tpop {}\n", REG_A);
         // *s += &format!("\tpop {}\n", REG_B);
         // *s += &format!("\tpop {}\n", REG_C);
@@ -2816,7 +2815,7 @@ impl ZiskRom2Asm {
         // Self::push_internal_registers(ctx, code, false);
         // *code += &format!("\tmov rdi, {}\n", ctx.pc);
         // *code += &format!("\tmov rsi, {}\n", REG_C);
-        // *code += &format!("\tcall _print_pc\n");
+        // *code += &format!("\tcall zisk_print_pc\n");
         // Self::pop_internal_registers(ctx, code, false);
 
         /******/
@@ -2935,7 +2934,7 @@ impl ZiskRom2Asm {
         // *s += "\tpush r9\n";
         // *s += "\tpush r10\n";
         // //*s += "\tpush r11\n";
-        // *s += &format!("\tcall _print_step\n");
+        // *s += &format!("\tcall zisk_print_step\n");
 
         // //*s += "\tpop r11\n";
         // *s += "\tpop r10\n";
@@ -5413,7 +5412,7 @@ impl ZiskRom2Asm {
                 // Get result from precompile results data
                 if ctx.precompile_results_keccak() {
                     // The minimal trace carries the dedup word of every Keccak-f, which only
-                    // _opcode_keccak_mt() computes
+                    // zisk_opcode_keccak_mt() computes
                     assert!(
                         !ctx.minimal_trace(),
                         "Keccak-f precompile results are not supported by the minimal trace"
@@ -5423,7 +5422,7 @@ impl ZiskRom2Asm {
                     // Call the keccak function, which returns the dedup word of this Keccak-f:
                     // the index of its unique permutation and whether it repeats an earlier one
                     Self::push_internal_registers(ctx, code, false);
-                    *code += "\tcall _opcode_keccak_mt\n";
+                    *code += "\tcall zisk_opcode_keccak_mt\n";
 
                     // Append the dedup word to the 25 input words already in mem_reads. The
                     // mem_reads registers are callee-saved, and rax is restored by the pop below
@@ -5442,13 +5441,13 @@ impl ZiskRom2Asm {
                 } else if ctx.op_counts() {
                     // The function that keeps the unique permutations, whose number is a count
                     Self::push_internal_registers(ctx, code, false);
-                    *code += "\tcall _opcode_keccak_mt\n";
+                    *code += "\tcall zisk_opcode_keccak_mt\n";
                     Self::pop_internal_registers(ctx, code, false);
                 } else {
                     // Call the keccak function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_keccak\n";
+                    *code += "\tcall zisk_opcode_keccak\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5496,8 +5495,8 @@ impl ZiskRom2Asm {
                 // There are no precompile results for a keccak_xor: it is always computed here
                 Self::push_internal_registers(ctx, code, false);
                 if ctx.minimal_trace() {
-                    // Returns the dedup word of the permutation, as _opcode_keccak_mt()
-                    *code += "\tcall _opcode_keccak_xor_mt\n";
+                    // Returns the dedup word of the permutation, as zisk_opcode_keccak_mt()
+                    *code += "\tcall zisk_opcode_keccak_xor_mt\n";
                     *code += &format!(
                         "\tmov [{} + {}*8], rax {}\n",
                         REG_MEM_READS_ADDRESS,
@@ -5510,9 +5509,9 @@ impl ZiskRom2Asm {
                         ctx.comment_str("mem_reads_size++")
                     );
                 } else if ctx.op_counts() {
-                    *code += "\tcall _opcode_keccak_xor_mt\n";
+                    *code += "\tcall zisk_opcode_keccak_xor_mt\n";
                 } else {
-                    *code += "\tcall _opcode_keccak_xor\n";
+                    *code += "\tcall zisk_opcode_keccak_xor\n";
                 }
                 Self::pop_internal_registers(ctx, code, false);
 
@@ -5561,7 +5560,7 @@ impl ZiskRom2Asm {
                     // Call the SHA256 function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_sha256\n";
+                    *code += "\tcall zisk_opcode_sha256\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5666,7 +5665,7 @@ impl ZiskRom2Asm {
                     // Call the Blake2b function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_blake2b\n";
+                    *code += "\tcall zisk_opcode_blake2b\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5712,7 +5711,7 @@ impl ZiskRom2Asm {
                     // Call the Blake3 function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_blake3\n";
+                    *code += "\tcall zisk_opcode_blake3\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5758,7 +5757,7 @@ impl ZiskRom2Asm {
                     // Call the Blake2s function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_blake2s\n";
+                    *code += "\tcall zisk_opcode_blake2s\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5843,7 +5842,7 @@ impl ZiskRom2Asm {
                 ctx.flag_is_always_zero = true;
             }
             ZiskOp::Poseidon2 | ZiskOp::Poseidon1 | ZiskOp::Poseidon2KoalaBear => {
-                // In-place state of input_size bytes, handled by _opcode_<name>
+                // In-place state of input_size bytes, handled by zisk_opcode_<name>
                 let pname = zisk_op.name();
                 let words = zisk_op.input_size() / 8;
                 *code += &ctx.full_line_comment(format!("{pname}: rdi = A0"));
@@ -5897,7 +5896,7 @@ impl ZiskRom2Asm {
                 // Call the poseidon function for the selected family
                 Self::push_internal_registers(ctx, code, false);
                 //Self::assert_rsp_is_aligned(ctx, code);
-                *code += &format!("\tcall _opcode_{pname}\n");
+                *code += &format!("\tcall zisk_opcode_{pname}\n");
                 Self::pop_internal_registers(ctx, code, false);
                 //Self::assert_rsp_is_aligned(ctx, code);
 
@@ -5952,7 +5951,7 @@ impl ZiskRom2Asm {
                     // Call the arith256 function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_arith256\n";
+                    *code += "\tcall zisk_opcode_arith256\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -5993,12 +5992,12 @@ impl ZiskRom2Asm {
                     // Call the arith256_mod function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_arith256_mod\n";
+                    *code += "\tcall zisk_opcode_arith256_mod\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
 
                     // --- Minimal-wrapper variant (disabled; enable after reviewing the hints) ---
-                    // The compute path of _opcode_arith256_mod now uses our assembly arith256_mod,
+                    // The compute path of zisk_opcode_arith256_mod now uses our assembly arith256_mod,
                     // which is a *known* routine: it uses NO vector registers (so the 16 xmm saves
                     // are unnecessary) and preserves rbx/rbp/r12-r15 itself. So the caller only needs
                     // to preserve the volatile GPRs it keeps live across the call. Measured saving is
@@ -6015,7 +6014,7 @@ impl ZiskRom2Asm {
                     // *code += "\tpush rdi\n";
                     // *code += "\tpush r10\n";
                     // *code += "\tsub rsp, 8\n";            // keep rsp 16-aligned for the ABI call
-                    // *code += "\tcall _opcode_arith256_mod\n";
+                    // *code += "\tcall zisk_opcode_arith256_mod\n";
                     // *code += "\tadd rsp, 8\n";
                     // *code += "\tpop r10\n";
                     // *code += "\tpop rdi\n";
@@ -6064,7 +6063,7 @@ impl ZiskRom2Asm {
                     // Call the secp256k1_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_secp256k1_add\n";
+                    *code += "\tcall zisk_opcode_secp256k1_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6129,7 +6128,7 @@ impl ZiskRom2Asm {
                     // Call the secp256k1_dbl function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_secp256k1_dbl\n";
+                    *code += "\tcall zisk_opcode_secp256k1_dbl\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6174,7 +6173,7 @@ impl ZiskRom2Asm {
                     // Call the secp256r1_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_secp256r1_add\n";
+                    *code += "\tcall zisk_opcode_secp256r1_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6239,7 +6238,7 @@ impl ZiskRom2Asm {
                     // Call the secp256r1_dbl function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_secp256r1_dbl\n";
+                    *code += "\tcall zisk_opcode_secp256r1_dbl\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6364,7 +6363,7 @@ impl ZiskRom2Asm {
                         // Call the fcall function
                         Self::push_internal_registers(ctx, code, false);
                         //Self::assert_rsp_is_aligned(ctx, code);
-                        *code += "\tcall _opcode_fcall\n";
+                        *code += "\tcall zisk_opcode_fcall\n";
                         Self::pop_internal_registers(ctx, code, false);
                         //Self::assert_rsp_is_aligned(ctx, code);
                     }
@@ -6498,7 +6497,7 @@ impl ZiskRom2Asm {
                     // Call the bn254_curve_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bn254_curve_add\n";
+                    *code += "\tcall zisk_opcode_bn254_curve_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6563,7 +6562,7 @@ impl ZiskRom2Asm {
                     // Call the bn254_curve_dbl function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bn254_curve_dbl\n";
+                    *code += "\tcall zisk_opcode_bn254_curve_dbl\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6608,7 +6607,7 @@ impl ZiskRom2Asm {
                     // Call the bn254_complex_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bn254_complex_add\n";
+                    *code += "\tcall zisk_opcode_bn254_complex_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6653,7 +6652,7 @@ impl ZiskRom2Asm {
                     // Call the bn254_complex_sub function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bn254_complex_sub\n";
+                    *code += "\tcall zisk_opcode_bn254_complex_sub\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6698,7 +6697,7 @@ impl ZiskRom2Asm {
                     // Call the bn254_complex_mul function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bn254_complex_mul\n";
+                    *code += "\tcall zisk_opcode_bn254_complex_mul\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6748,7 +6747,7 @@ impl ZiskRom2Asm {
                     // Call the arith384_mod function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_arith384_mod\n";
+                    *code += "\tcall zisk_opcode_arith384_mod\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6793,7 +6792,7 @@ impl ZiskRom2Asm {
                     // Call the bls12_381_curve_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bls12_381_curve_add\n";
+                    *code += "\tcall zisk_opcode_bls12_381_curve_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6858,7 +6857,7 @@ impl ZiskRom2Asm {
                     // Call the bls12_381_curve_dbl function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bls12_381_curve_dbl\n";
+                    *code += "\tcall zisk_opcode_bls12_381_curve_dbl\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6903,7 +6902,7 @@ impl ZiskRom2Asm {
                     // Call the bls12_381_complex_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bls12_381_complex_add\n";
+                    *code += "\tcall zisk_opcode_bls12_381_complex_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6948,7 +6947,7 @@ impl ZiskRom2Asm {
                     // Call the bls12_381_complex_sub function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bls12_381_complex_sub\n";
+                    *code += "\tcall zisk_opcode_bls12_381_complex_sub\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -6993,7 +6992,7 @@ impl ZiskRom2Asm {
                     // Call the bls12_381_complex_mul function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_bls12_381_complex_mul\n";
+                    *code += "\tcall zisk_opcode_bls12_381_complex_mul\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -7035,7 +7034,7 @@ impl ZiskRom2Asm {
                     // Call the add256 function
                     Self::push_internal_registers_except_c_and_flag(ctx, code, false);
                     // Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_add256\n";
+                    *code += "\tcall zisk_opcode_add256\n";
                     *code += &format!("\tmov {}, rax {}\n", REG_C, ctx.comment_str("c = rax"));
                     Self::pop_internal_registers_except_c_and_flag(ctx, code, false);
                 }
@@ -7085,7 +7084,7 @@ impl ZiskRom2Asm {
                     // Call the babyjubjub_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_babyjubjub_add\n";
+                    *code += "\tcall zisk_opcode_babyjubjub_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -7130,7 +7129,7 @@ impl ZiskRom2Asm {
                     // Call the ed25519_add function
                     Self::push_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
-                    *code += "\tcall _opcode_ed25519_add\n";
+                    *code += "\tcall zisk_opcode_ed25519_add\n";
                     Self::pop_internal_registers(ctx, code, false);
                     //Self::assert_rsp_is_aligned(ctx, code);
                 }
@@ -9076,7 +9075,7 @@ impl ZiskRom2Asm {
     fn wait_for_prec_avail(ctx: &mut ZiskAsmContext, code: &mut String, unusual_code: &mut String) {
         *code += &ctx.full_line_comment("Wait for precompile results available".to_string());
 
-        // if precompile_written == precompile_read then call wait_for_prec_avail
+        // if precompile_written == precompile_read then call zisk_wait_for_prec_avail
         *code += &format!(
             "\tmov {}, {} {}\n",
             REG_AUX,
@@ -9098,11 +9097,11 @@ impl ZiskRom2Asm {
         *code +=
             &format!("pc_{:x}_{}_wait_for_prec_avail_done:\n", ctx.pc, ctx.wait_for_prec_counter);
 
-        // Call wait_for_prec_avail()
+        // Call zisk_wait_for_prec_avail()
         *unusual_code +=
             &format!("\npc_{:x}_{}_wait_for_prec_avail:\n", ctx.pc, ctx.wait_for_prec_counter);
         Self::push_internal_registers(ctx, unusual_code, false);
-        *unusual_code += "\tcall _wait_for_prec_avail\n";
+        *unusual_code += "\tcall zisk_wait_for_prec_avail\n";
         *unusual_code += "\tcmp rax, 0\n";
         *unusual_code += "\tjne execute_pop_internal_regs_and_end\n";
         Self::pop_internal_registers(ctx, unusual_code, false);
@@ -9155,7 +9154,7 @@ impl ZiskRom2Asm {
         );
         *code += &format!("\tand rdi, ~0x7 {}\n", ctx.comment_str("rdi &= 0x7"));
 
-        // if input_written == input_ready then call wait_for_input_avail
+        // if input_written == input_ready then call zisk_wait_for_input_avail
         *code += &format!(
             "\tcmp rdi, {} {}\n",
             ctx.mem_input_written_address,
@@ -9168,10 +9167,10 @@ impl ZiskRom2Asm {
         );
         *code += &format!("pc_{:x}_wait_for_input_avail_done:\n", ctx.pc);
 
-        // Call wait_for_input_avail()
+        // Call zisk_wait_for_input_avail()
         *unusual_code += &format!("\npc_{:x}_wait_for_input_avail:\n", ctx.pc);
         Self::push_internal_registers(ctx, unusual_code, false);
-        *unusual_code += "\tcall _wait_for_input_avail\n";
+        *unusual_code += "\tcall zisk_wait_for_input_avail\n";
         *unusual_code += "\tcmp rax, 0\n";
         *unusual_code += "\tjne execute_pop_internal_regs_and_end\n";
         Self::pop_internal_registers(ctx, unusual_code, false);
@@ -9539,10 +9538,10 @@ impl ZiskRom2Asm {
             *code += &format!("\tjb chunk_{id}_address_below_threshold\n");
             Self::push_internal_registers(ctx, code, true);
             //Self::assert_rsp_is_aligned(ctx, code);
-            *code += "\tcall _realloc_trace\n";
+            *code += "\tcall zisk_realloc_trace\n";
             if ctx.call_chunk_done {
                 //Self::assert_rsp_is_aligned(ctx, code);
-                *code += "\tcall _chunk_done\n";
+                *code += "\tcall zisk_chunk_done\n";
             }
             //Self::assert_rsp_is_aligned(ctx, code);
             Self::pop_internal_registers(ctx, code, true);
@@ -9551,16 +9550,16 @@ impl ZiskRom2Asm {
             if ctx.call_chunk_done {
                 Self::push_internal_registers(ctx, code, true);
                 //Self::assert_rsp_is_aligned(ctx, code);
-                *code += "\tcall _chunk_done\n";
+                *code += "\tcall zisk_chunk_done\n";
                 //Self::assert_rsp_is_aligned(ctx, code);
                 Self::pop_internal_registers(ctx, code, true);
             }
             *code += &format!("chunk_{id}_address_done:\n");
         } else if ctx.call_chunk_done {
-            // Call the chunk_done function
+            // Call the zisk_chunk_done function
             Self::push_internal_registers(ctx, code, true);
             //Self::assert_rsp_is_aligned(ctx, code);
-            *code += "\tcall _chunk_done\n";
+            *code += "\tcall zisk_chunk_done\n";
             //Self::assert_rsp_is_aligned(ctx, code);
             Self::pop_internal_registers(ctx, code, true);
         }

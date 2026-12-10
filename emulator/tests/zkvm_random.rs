@@ -119,7 +119,7 @@ fn the_seed_never_comes_from_the_precompile_results() {
             false,
             precompile_results,
         );
-        asm.matches("call _opcode_fcall").count()
+        asm.matches("call zisk_opcode_fcall").count()
     };
     // The ROM holds the whole ZisK library, so there are other fcalls besides the seed's
     assert!(fcall_calls(false) > 1);
