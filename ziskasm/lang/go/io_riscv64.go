@@ -1,4 +1,4 @@
-//go:build zisk && !tinygo
+//go:build riscv64 && zisk && !tinygo
 
 package zkvm
 
