@@ -577,7 +577,11 @@ pub fn snark_publics_hash(publics_full: &[u64], rootc: &[u64]) -> Vec<u8> {
     let rootc: &[u64; PROGRAM_VK_LEN] =
         rootc.get(..PROGRAM_VK_LEN).and_then(|r| r.try_into().ok()).expect("rootc too short");
     zisk_publics_info()
-        .snark_public_digest(program_publics(publics_full), rootc)
+        .snark_public_digest(
+            program_publics(publics_full),
+            rootc,
+            proofman_pilfflonk::curve::R_DECIMAL,
+        )
         .expect("publics_full has ZisK's layout")
         .to_vec()
 }

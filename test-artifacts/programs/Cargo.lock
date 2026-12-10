@@ -1207,7 +1207,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fdeprecate-poseidon-1.5#af5934b02399f4fac0c1c4d38f33aa342b4fb197"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
 dependencies = [
  "blake3 1.8.7",
  "cfg-if",
@@ -1219,7 +1219,7 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fdeprecate-poseidon-1.5#af5934b02399f4fac0c1c4d38f33aa342b4fb197"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
 dependencies = [
  "num-traits",
  "proofman-fields",

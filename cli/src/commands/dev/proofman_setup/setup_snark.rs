@@ -11,7 +11,7 @@ pub(crate) struct ZiskProofmanSetupSnark {
     #[arg(short = 'b', long)]
     build_dir: String,
 
-    /// Powers-of-tau (.ptau) file for the pilfflonk setup
+    /// Powers-of-tau (.ptau) file over BLS12-381 for the pilfflonk setup
     #[arg(long)]
     powers_of_tau: Option<String>,
 
