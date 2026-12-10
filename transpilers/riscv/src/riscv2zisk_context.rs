@@ -87,8 +87,6 @@ const CSR_FCALL_PARAM_OFFSET_TO_WORDS: [u64; 16] =
 
 const M64: u64 = 0xFFFFFFFFFFFFFFFF;
 
-/// Mask to apply to the target address of JALR instructions, to ensure the least significant bit is 0
-const JALR_MASK: u64 = 0xfffffffffffffffe;
 
 /// Context to store the list of converted ZisK instructions, including their program address and a
 /// map to store the instructions
@@ -1450,13 +1448,16 @@ impl<'a> Riscv2ZiskContext<'a> {
         // architecture test suite but which seeems to test requirements of other parts of the
         // spec.
 
+        // The target alignment is a bclr0 (c = b & ~1), which ignores a: it is set to the
+        // immediate 0.
+        //
         // For imm even, (rs1 + imm) & ~1 is equivalent to (rs1 & ~1) + imm,
         // so we save 1 zisk instruction
         if (i.imm % 2) == 0 {
             let mut zib = ZiskInstBuilder::new_from_riscv(rom_address, i.inst_name.to_string());
-            zib.src_a("imm", JALR_MASK, false);
+            zib.src_a("imm", 0, false);
             zib.src_b("reg", i.rs1 as u64, false);
-            zib.op("and").unwrap();
+            zib.op("bclr0").unwrap();
             zib.set_pc();
             zib.store_pc("reg", i.rd as i64, false);
             zib.j(i.imm as i64, inst_size as i64);
@@ -1478,9 +1479,9 @@ impl<'a> Riscv2ZiskContext<'a> {
             }
             {
                 let mut zib = ZiskInstBuilder::new_internal(internal_address_1, rom_address);
-                zib.src_a("imm", JALR_MASK, false);
+                zib.src_a("imm", 0, false);
                 zib.src_b("lastc", 0, false);
-                zib.op("and").unwrap();
+                zib.op("bclr0").unwrap();
                 zib.set_pc();
                 zib.store_pc("reg", i.rd as i64, false);
                 let jump_offset = rom_address as i64 + inst_size as i64 - internal_address_1 as i64;

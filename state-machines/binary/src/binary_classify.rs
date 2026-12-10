@@ -165,6 +165,7 @@ pub fn opcode_is_shift(opcode: ZiskOp) -> bool {
         | ZiskOp::SignExtendW
         | ZiskOp::Rev8
         | ZiskOp::OrcB
+        | ZiskOp::Bclr0
         | ZiskOp::Cpop
         | ZiskOp::CpopW
         | ZiskOp::Ctz
@@ -227,7 +228,8 @@ pub fn opcode_is_shift_word(opcode: ZiskOp) -> bool {
         | ZiskOp::Bclr
         | ZiskOp::Bext
         | ZiskOp::Binv
-        | ZiskOp::Bset => false,
+        | ZiskOp::Bset
+        | ZiskOp::Bclr0 => false,
 
         _ => panic!("opcode_is_shift_word() got invalid opcode={opcode:?}"),
     }

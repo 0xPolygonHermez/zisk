@@ -42,12 +42,17 @@ full-doubleword ops, 32 for word/sub-word ops (the *_W variants and the sign-ext
     │  BINV  │   shift   │  64  │ 0x41 │
     │  BSET  │   shift   │  64  │ 0x42 │
     │ SLL_UW │   shift   │  32  │ 0x43 │
+    │ BCLR0  │   plain   │  64  │ 0x44 │
     └────────┴───────────┴──────┴──────┘
 
 SLL_UW (slli.uw) is the only op whose operand is 32 bits but whose result is a full 64-bit value:
 it shifts left the zero extension of a[31:0] by up to 63 positions. Its instruction sets the m32
 flag, so the bus never carries the high half of a (nor of b, the shift amount, which is a 6-bit
 immediate), which is exactly the zero extension the operation needs.
+
+BCLR0 (bclri rd, rs, 0) is a ZisK-only plain op that clears bit 0 of its single operand, the
+generic form of the JALR target alignment. Like the rest of the plain ops it ignores the bus a
+operand, which a full lane leaves free (a reduced lane needs it to be 0).
 
 Examples:
 =======================================
@@ -136,7 +141,7 @@ airtemplate BinaryExtension(const int N = 2**18, const int bits = 64,
     const int BYTE_BASE = (1 << BYTES);
 
     // Primary columns, one set per lane
-    col witness bits(7)  op[lanes_x_row];                  // operation code (up to 0x4f = OP_SLL_UW)
+    col witness bits(7)  op[lanes_x_row];                  // operation code (up to 0x4f; the highest one is OP_BCLR0 = 0x44)
     col witness bits(8)  free_in_a[lanes_x_row][BYTES];    // input A per byte
     col witness bits(6)  free_in_b[lanes_x_row];           // input B (only bits: 0..5 , values: 0..63)
     col witness bits(32) free_in_c[lanes_x_row][BYTES][2]; // output C byte, split in 2 parts

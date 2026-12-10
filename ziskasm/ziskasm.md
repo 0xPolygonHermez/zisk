@@ -349,10 +349,10 @@ The `ret` pseudo-instruction jumps to the address held in register `r1`.
 It assembles to a single ZisK instruction, equivalent to writing:
 
 ```
-and(0xfffffffffffffffe, r1), setpc(0)
+bclr0(0, r1), setpc(0)
 ```
 
-The `and` masks off bit 0 of `r1` (the RISC-V JALR target-alignment rule), producing the target address in the `c` register, and `setpc(0)` sets the next pc to `c`, i.e. to `r1 & ~1`.  No value is stored.  This is the equivalent of the RISC-V `ret` = `jalr r0, r1, 0`.
+The `bclr0` clears bit 0 of `r1` (the RISC-V JALR target-alignment rule; its `a` operand is ignored), producing the target address in the `c` register, and `setpc(0)` sets the next pc to `c`, i.e. to `r1 & ~1`.  No value is stored.  This is the equivalent of the RISC-V `ret` = `jalr r0, r1, 0`.
 
 ### jump
 

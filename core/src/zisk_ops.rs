@@ -506,6 +506,9 @@ define_ops! {
     (Binv, "binv", BinaryE, BINARY_E_COST, 0x41, 0, 0, opc_binv, op_binv, ops_none),
     (Bset, "bset", BinaryE, BINARY_E_COST, 0x42, 0, 0, opc_bset, op_bset, ops_none),
     (SllUW, "sll_u_w", BinaryE, SLL_U_W_COST, 0x43, 0, 0, opc_sll_u_w, op_sll_u_w, ops_none),
+    // ZisK-only single-source op (no m32 variant): c = b & !1, a is ignored. Generic form of the
+    // JALR target alignment (Zbs bclri rd, rs, 0)
+    (Bclr0, "bclr0", BinaryE, BINARY_E_COST, 0x44, 0, 0, opc_bclr0, op_bclr0, ops_none),
 
     // Bit manipulation extensions (Zbb, Zba, Zbs, Zbkb) - proved by Binary
     // Opcode 0x50 is LT_ABS_NP: internal and reserved for binary
@@ -2492,5 +2495,17 @@ mod tests {
         assert!(blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(1)));
         assert!(blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(255)));
         assert!(!blake2b_gap_is_provable(BLAKE2B_RD_CHAIN | gap(256)));
+    }
+    #[test]
+    fn bclr0_clears_bit_0_of_b_and_ignores_a() {
+        let op = ZiskOp::try_from_name("bclr0").unwrap();
+        assert_eq!(op, ZiskOp::Bclr0);
+        assert_eq!(ZiskOp::try_from_code(0x44).unwrap(), ZiskOp::Bclr0);
+        assert_eq!(op.op_type(), OpType::BinaryE);
+        for (b, c) in [(0u64, 0u64), (1, 0), (0x8000_000B, 0x8000_000A), (u64::MAX, u64::MAX - 1)] {
+            for a in [0u64, 1, 0xDEAD_BEEF, u64::MAX] {
+                assert_eq!(op.call_ab(a, b), (c, false), "a=0x{a:X} b=0x{b:X}");
+            }
+        }
     }
 }

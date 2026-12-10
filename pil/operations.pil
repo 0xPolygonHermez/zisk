@@ -102,6 +102,10 @@ const int OP_BSET = 0x42;
 // m32 flag, so the high half of a never reaches the bus (that is the zero extension)
 const int OP_SLL_U_W = 0x43;
 
+// ZisK-only single-source op, proven by Binary Extension: c = b & ~1 (bclri rd, rs, 0 in Zbs), the
+// generic form of the JALR target alignment. Like the sign extensions, a is ignored
+const int OP_BCLR0 = 0x44;
+
 // Absolute value comparisons, assumed by Arith and proven by Binary. They are not ZisK opcodes,
 // but they live in the Binary space
 const int OP_LT_ABS_NP = 0x50;

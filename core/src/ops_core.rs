@@ -726,6 +726,13 @@ pub const fn op_sll_u_w(a: u64, b: u64) -> (u64, bool) {
     ((a & 0xFFFFFFFF) << (b & 0x3F), false)
 }
 
+/// Sets c to b with its least significant bit cleared (b & !1), and flag to false. a is ignored.
+/// It is the generic form of the JALR target alignment: bclri rd, rs, 0 in the Zbs extension
+#[inline(always)]
+pub const fn op_bclr0(_a: u64, b: u64) -> (u64, bool) {
+    (b & !1, false)
+}
+
 /// Sets c to carry-less multiplication of a and b (low part), and flag to false
 #[inline(always)]
 pub const fn op_clmul(a: u64, b: u64) -> (u64, bool) {

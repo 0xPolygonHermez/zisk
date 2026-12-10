@@ -429,6 +429,15 @@ impl<F: PrimeField64> BinaryExtensionSM<F> {
                     t_out[j][1] = ((out >> 32) & 0xffffffff) as u32;
                 }
             }
+            ZiskOp::Bclr0 => {
+                // c = b & !1: byte 0 loses its bit 0, the rest are copied in place. Single input.
+                for j in 0..8 {
+                    let byte = if j == 0 { a_bytes[j] & 0xFE } else { a_bytes[j] };
+                    let out = (byte as u64) << (8 * j as u64);
+                    t_out[j][0] = (out & 0xffffffff) as u32;
+                    t_out[j][1] = ((out >> 32) & 0xffffffff) as u32;
+                }
+            }
             ZiskOp::Rol => {
                 // Rotate left the full 64-bit value by `b_low` (mod 64), per byte.
                 for j in 0..8 {

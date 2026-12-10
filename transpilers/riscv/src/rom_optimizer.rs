@@ -650,7 +650,14 @@ fn pass_simplify(insts: &mut BTreeMap<u64, ZiskInstBuilder>, st: &mut RomOptStat
     }
 }
 
-/// The `and(!1, rX)` with `set_pc` that a `jalr` with an even immediate is lowered to, taking its
+/// Whether `y` computes c = b & !1, the JALR target alignment: a `bclr0` (whatever a is, since it
+/// ignores it), or the `and(!1, b)` older ROMs were lowered to.
+fn clears_bit_0(y: &ZiskInst) -> bool {
+    y.op == ZiskOp::BCLR0
+        || (y.op == ZiskOp::AND && y.a_src == SRC_IMM && imm_a(y) == 0xffff_ffff_ffff_fffe)
+}
+
+/// The `bclr0(rX)` with `set_pc` that a `jalr` with an even immediate is lowered to, taking its
 /// target from rX: the `jr rX` shape (no link), or a `jalr rX, rX` (the link goes to rX).
 /// Returns whether it links.
 fn jalr_through(y: &ZiskInst, rx: u64) -> Option<bool> {
@@ -662,9 +669,7 @@ fn jalr_through(y: &ZiskInst, rx: u64) -> Option<bool> {
         && !y.end
         && !y.is_precompiled
         && !y.write_log
-        && y.op == ZiskOp::AND
-        && y.a_src == SRC_IMM
-        && imm_a(y) == 0xffff_ffff_ffff_fffe
+        && clears_bit_0(y)
         && y.b_src == SRC_REG
         && y.b_offset_imm0 == rx;
     if !is_jalr {
@@ -775,16 +780,14 @@ fn pass_load_jump(insts: &mut BTreeMap<u64, ZiskInstBuilder>, st: &mut RomOptSta
         let ya = (a as i64 + x.jmp_offset2) as u64;
         let Some(y) = insts.get(&ya).map(|b| &b.i) else { continue };
         let t = x.store_offset as u64;
-        // Y must be exactly a `jr t`, as the transpiler lowers it: `and(!1, t)` with set_pc, which
+        // Y must be exactly a `jr t`, as the transpiler lowers it: `bclr0(t)` with set_pc, which
         // stores nothing and is not a call (store_pc), in one step. No sp update, which the fused
         // instruction would drop.
         let is_jr = y.set_pc
             && !y.updates_sp()
             && !y.store_pc
             && y.store == STORE_NONE
-            && y.op == ZiskOp::AND
-            && y.a_src == SRC_IMM
-            && imm_a(y) == 0xffff_ffff_ffff_fffe
+            && clears_bit_0(y)
             && y.b_src == SRC_REG
             && y.b_offset_imm0 == t
             && y.next_internal_inst.is_none();
@@ -977,8 +980,8 @@ mod tests {
         let mut x = inst(100, "copyb");
         x.src_b("imm", v, false);
         x.store("reg", 5, false, false);
-        let mut y = inst(104, "and");
-        y.src_a("imm", 0xffff_ffff_ffff_fffe, false);
+        let mut y = inst(104, "bclr0");
+        y.src_a("imm", 0, false);
         y.src_b("reg", 5, false);
         y.set_pc();
         y.store_pc("reg", rd as i64, false);
@@ -1020,8 +1023,8 @@ mod tests {
         // call: auipc r5 = 200; jalr r5, 0(r5) -> 200, returning to 108
         let mut insts = auipc_jalr(200, 5, 0);
         // the callee, at 200: jr r5
-        let mut ret = inst(200, "and");
-        ret.src_a("imm", 0xffff_ffff_ffff_fffe, false);
+        let mut ret = inst(200, "bclr0");
+        ret.src_a("imm", 0, false);
         ret.src_b("reg", 5, false);
         ret.set_pc();
         ret.j(0, 4);

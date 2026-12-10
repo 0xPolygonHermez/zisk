@@ -2844,7 +2844,8 @@ impl ZiskRom2Asm {
             | ZiskOp::Ctz
             | ZiskOp::CtzW
             | ZiskOp::Cpop
-            | ZiskOp::CpopW => ctx.store_b_in_c = true,
+            | ZiskOp::CpopW
+            | ZiskOp::Bclr0 => ctx.store_b_in_c = true,
             ZiskOp::Xor
             | ZiskOp::And
             | ZiskOp::Or
@@ -3956,6 +3957,14 @@ impl ZiskRom2Asm {
                     REG_C,
                     ctx.comment_str("Rev8: c = byte-reverse(a)")
                 );
+                ctx.c.is_saved = true;
+                ctx.flag_is_always_zero = true;
+            }
+            ZiskOp::Bclr0 => {
+                assert!(ctx.store_b_in_c);
+                // The 8-bit immediate is sign-extended, so -2 is the mask 0xFFFF_FFFF_FFFF_FFFE
+                *code +=
+                    &format!("\tand {}, -2 {}\n", REG_C, ctx.comment_str("Bclr0: c = b & !1"));
                 ctx.c.is_saved = true;
                 ctx.flag_is_always_zero = true;
             }
@@ -9570,6 +9579,17 @@ mod tests {
             code,
             format!("\tmov {REG_C_W}, {REG_C_W}\n\tmov rcx, {REG_B}\n\tshl {REG_C}, cl\n")
         );
+    }
+
+    #[test]
+    fn bclr0_clears_bit_0_of_b_in_place() {
+        // b is loaded straight into REG_C and a is never read
+        let (ctx, code) = operation_asm(ZiskOp::Bclr0, None);
+        assert!(ctx.store_b_in_c, "Bclr0 works in place on REG_C");
+        assert!(!ctx.store_a_in_a && !ctx.store_a_in_c && !ctx.store_b_in_b);
+        assert_eq!(code, format!("\tand {REG_C}, -2\n"));
+        assert!(ctx.c.is_saved);
+        assert!(ctx.flag_is_always_zero);
     }
 
     #[test]

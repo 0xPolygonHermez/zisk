@@ -37,9 +37,6 @@ const INST_SIZE: i64 = 4;
 /// in `transpilers/riscv/src/riscv2zisk_context.rs`.
 const BIOS_FINALIZE_OFFSET: u64 = 0x14;
 
-/// RISC-V JALR target mask: clears bit 0 (2-byte instruction alignment). Used by
-/// `ret` and by any `setpc`-based indirect jump through a register.
-const JALR_MASK: u64 = 0xffff_ffff_ffff_fffe;
 
 /// Reads and assembles the given `.zisk` source files (in order) into a `ZiskRom`.
 /// The first file must contain the `_start` entry label (typically `ziskos.zisk`),
@@ -197,7 +194,7 @@ impl ZiskLibrary {
                     }
                     return Ok(Some(addr));
                 }
-                if i.op_str == "and" && i.b_src == SRC_REG && i.b_offset_imm0 == 1 {
+                if i.op_str == "bclr0" && i.b_src == SRC_REG && i.b_offset_imm0 == 1 {
                     return Ok(None); // ret
                 }
                 if i.op_str == "copyb" && i.a_src == SRC_IMM && i.b_src == SRC_IMM {
@@ -647,10 +644,10 @@ fn encode(
 
     match &inst.kind {
         Kind::Ret => {
-            // ret == jalr r0, r1, 0 : next pc = (r1 & ~1) via setpc; no store.
-            zib.src_a("imm", JALR_MASK, false);
+            // ret == jalr r0, r1, 0 : next pc = (r1 & ~1) via setpc (bclr0 ignores a); no store.
+            zib.src_a("imm", 0, false);
             zib.src_b("reg", 1, false);
-            zib.op("and").unwrap();
+            zib.op("bclr0").unwrap();
             zib.set_pc();
             zib.j(0, INST_SIZE);
             // Call-stack meta, as the RISC-V transpiler sets for `jalr r0, r1, 0`.

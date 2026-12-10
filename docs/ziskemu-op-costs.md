@@ -21,7 +21,7 @@ that version 3 changed are listed in [Version 3](#version-3-33-bit-addresses).
 | `BINARY_COST` | minu, min, maxu, max, ltu, lt, eq, sub, leu, le, and, or, xor, *_w, brev8, andn, orn, xnor, sh1add, sh2add, sh3add (full shape), unal8 | Binary 60/1 → 60, BinaryLarge 114/2 → 57, BinaryHuge 219/4 → 55 | 60 | **55** | 60 |
 | `BINARY_ADD_COST` | add, sh3add (BinaryAdd shape, `sh3add_add`) | BinaryAdd 26/1 → 26, BinaryAddLarge 46/2 → 23, BinaryAddHuge 83/4 → 21, Binary* 55–60 | 25 | **21** | 60 |
 | `BINARY_ADD_HI_COST` | add (hi shape, add_hi breakdown), sh3add (BinaryAddHi shape, `sh3add_hi`) | BinaryAddHi 30/2 → 15, BinaryAddHiLarge 51/4 → 13, BinaryAddHiHuge 93/8 → 12, BinaryAdd* 21–26, Binary* 55–60 | 15 | **12** | 60 |
-| `BINARY_E_COST` | sll, srl, sra, *_w, signextend_*, rev8, pack*, rol*, ror*, clz*, ctz*, cpop*, orc_b, bclr, bext, binv, bset, clmul*, xperm*, czero_* | BinaryExtension 58/1 → 58, BinaryExtensionLarge 110/2 → 55 | 56 | **55** | 58 |
+| `BINARY_E_COST` | sll, srl, sra, *_w, signextend_*, rev8, pack*, rol*, ror*, clz*, ctz*, cpop*, orc_b, bclr, bclr0, bext, binv, bset, clmul*, xperm*, czero_* | BinaryExtension 58/1 → 58, BinaryExtensionLarge 110/2 → 55 | 56 | **55** | 58 |
 | `SLL_U_W_COST` | sll_u_w | = `BINARY_E_COST` | 56 | **55** | 58 |
 | `ADD_U_W_COST` | add_u_w | MAIN + BINARY + BINARY_ADD | 153 | **138** | 182 |
 | `SH_ADD_COST` | decomposed sh*add | MAIN + BINARY_E + BINARY_ADD | 149 | **138** | 180 |

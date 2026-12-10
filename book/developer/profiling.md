@@ -438,7 +438,7 @@ you nothing about where to spend engineering effort.
 - **Non-ALU opcodes.** Only arithmetic and binary opcodes are analyzed. The operand shape of an
   `fcall`, a `pubout` or a precompile says nothing about how it is proven.
 - **Patterns that are true by definition rather than by data.** Single-operand opcodes (`rev8`,
-  `brev8`, `signextend_b/h/w`, `clz`, `ctz`, `cpop`, `orc_b` and their `_w` variants) ignore `a`
+  `brev8`, `signextend_b/h/w`, `clz`, `ctz`, `cpop`, `orc_b`, `bclr0` and their `_w` variants) ignore `a`
   entirely — it is always zero. Any condition on `a` therefore holds 100% of the time and means
   nothing: reporting `rev8 a<64  100.00%` would be pure noise. For these opcodes the conditions on
   `a` are dropped from the label (`a,b,c hi32=0` is reported as `b,c hi32=0`) and the patterns that

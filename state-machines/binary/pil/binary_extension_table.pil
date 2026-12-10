@@ -37,12 +37,15 @@ require "opids.pil"
     BEXT     2^8 (A) * 2^3 (OFFSET) * 2^6 (B)   = 2^17 |     2,117,632
     BINV     2^8 (A) * 2^3 (OFFSET) * 2^6 (B)   = 2^17 |     2,248,704
     BSET     2^8 (A) * 2^3 (OFFSET) * 2^6 (B)   = 2^17 |     2,379,776
-    SLL_UW   2^8 (A) * 2^3 (OFFSET) * 2^6 (B)   = 2^17 |     2,510,848  => BINARY_EXTENSION_TABLE_SIZE
+    SLL_UW   2^8 (A) * 2^3 (OFFSET) * 2^6 (B)   = 2^17 |     2,510,848
+    BCLR0    2^8 (A) * 2^3 (OFFSET)             = 2^11 |     2,512,896  => BINARY_EXTENSION_TABLE_SIZE
 
-    Total N = 2,510,848 rows, with 2^21 (2,097,152) < N < 2^22 (4,194,304)
+    Total N = 2,512,896 rows, with 2^21 (2,097,152) < N < 2^22 (4,194,304)
+
+    BCLR0 is placed last so that it doesn't move the offset of any other block (CTZ_TABLE_OFFSET)
 */
 
-const int BINARY_EXTENSION_TABLE_SIZE = 2_510_848;
+const int BINARY_EXTENSION_TABLE_SIZE = 2_512_896;
 const int BINARY_EXTENSION_TABLE_SIZE_P2 = 2**22;
 
 // Row where the byte-chain blocks (CTZ, CTZ_W, CLZ, CLZ_W) start. Each chain op enumerates its
@@ -86,7 +89,8 @@ airtemplate BinaryExtensionTable(int N = 0) {
                     0:(P2_17*4),          // CTZ, CTZ_W, CLZ, CLZ_W (single input, B unused; acc_in in C1)
                     0:(P2_11*3),          // PACK, PACK_H, PACK_W (two inputs interleaved in free_in_a; B unused)
                    [0:P2_11..63:P2_11]:4,     // BCLR, BEXT, BINV, BSET (shift family: B = bit index)
-                   [0:P2_11..63:P2_11]]...;   // SLL_UW (shift family: B = shift amount)
+                   [0:P2_11..63:P2_11],       // SLL_UW (shift family: B = shift amount)
+                    0:P2_11]...;              // BCLR0 (single input, B unused)
 
     // Operation opcode
     col fixed OP = [ OP_SLL:P2_17,    OP_SRL:P2_17,    OP_SRA:P2_17,      // SLL, SRL, SRA
@@ -101,7 +105,8 @@ airtemplate BinaryExtensionTable(int N = 0) {
                      OP_PACK:P2_11,   OP_PACK_H:P2_11, OP_PACK_W:P2_11,   // PACK, PACK_H, PACK_W
                      OP_BCLR:P2_17,   OP_BEXT:P2_17,                      // BCLR, BEXT
                      OP_BINV:P2_17,   OP_BSET:P2_17,                      // BINV, BSET
-                     OP_SLL_U_W:P2_17]...;                                 // SLL_UW
+                     OP_SLL_U_W:P2_17,                                     // SLL_UW
+                     OP_BCLR0:P2_11]...;                                   // BCLR0
 
 
     col fixed C0; // Output C0  (32 bits)
@@ -467,6 +472,13 @@ airtemplate BinaryExtensionTable(int N = 0) {
                 }
 
                 op_is_shift = 1;
+
+            case OP_BCLR0: // BCLR0: rd = a & ~1  (bclri rd, rs, 0; the JALR target alignment)
+                // Single input, like SEXT: only the first byte changes, the rest are copied in place.
+                // Example: BCLR0(0x0B, offset=0) = 0x0A
+                // Example: BCLR0(0x0B, offset=1) = 0x0B00
+                out = (offset == 0) ? (a & 0xFE) : a_pos;
+                // op_is_shift stays 0 (single input, per-byte, like SEXT)
 
             default:
                 error(`Invalid operation opcode: ${op} at row ${i}`);

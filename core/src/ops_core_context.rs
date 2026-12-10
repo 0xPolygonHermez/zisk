@@ -520,6 +520,12 @@ pub fn opc_sll_u_w(ctx: &mut InstContext) {
     (ctx.c, ctx.flag) = op_sll_u_w(ctx.a, ctx.b);
 }
 
+/// InstContext-based wrapper over op_bclr0()
+#[inline(always)]
+pub fn opc_bclr0(ctx: &mut InstContext) {
+    (ctx.c, ctx.flag) = op_bclr0(ctx.a, ctx.b);
+}
+
 /// InstContext-based wrapper over op_clmul()
 #[inline(always)]
 pub fn opc_clmul(ctx: &mut InstContext) {

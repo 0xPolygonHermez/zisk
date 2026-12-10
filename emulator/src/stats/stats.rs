@@ -90,7 +90,7 @@ const CAT_LABELS: [(&str, Option<&str>); OP_CATEGORIES] = [
 /// Opcodes that take a single operand: their `op_*` implementation ignores `a` (see `op_rev8`,
 /// `op_signextend_b`, … in `zisk_core`), so `a` is always zero and any pattern constraining it is
 /// true by definition. They are reported with the reduced `CAT_LABELS` labels.
-const B_ONLY_OPS: [u8; 12] = [
+const B_ONLY_OPS: [u8; 13] = [
     ZiskOp::SIGNEXTEND_B,
     ZiskOp::SIGNEXTEND_H,
     ZiskOp::SIGNEXTEND_W,
@@ -103,6 +103,7 @@ const B_ONLY_OPS: [u8; 12] = [
     ZiskOp::CPOP,
     ZiskOp::CPOP_W,
     ZiskOp::ORC_B,
+    ZiskOp::BCLR0,
 ];
 /// A category is reported as a pattern only if it covers more than this percentage of the opcode's
 /// operations AND at least `PATTERN_MIN_COUNT` operations in absolute terms.
@@ -1343,7 +1344,7 @@ impl Stats {
         } else if !non_rd {
             // CALL path
             match inst.op {
-                ZiskOp::AND
+                ZiskOp::AND | ZiskOp::BCLR0
                     if inst.store_pc
                         && inst.set_pc
                         && self.check_call_return(
@@ -1407,7 +1408,7 @@ impl Stats {
             if let Some(meta_reg) = inst.meta_rs1 {
                 if RETURN_REGS.contains(&meta_reg) {
                     self.is_return = match inst.op {
-                        ZiskOp::AND => {
+                        ZiskOp::AND | ZiskOp::BCLR0 => {
                             !inst.store_pc
                                 && inst.set_pc
                                 && self.check_call(inst_ctx.c as i64 + inst.jmp_offset2)
@@ -1426,7 +1427,7 @@ impl Stats {
                     };
                 } else {
                     self.is_tail_call = match inst.op {
-                        ZiskOp::AND => {
+                        ZiskOp::AND | ZiskOp::BCLR0 => {
                             !inst.store_pc
                                 && inst.set_pc
                                 && self.check_call(inst_ctx.c as i64 + inst.jmp_offset2)
