@@ -851,7 +851,7 @@ dependencies = [
  "bitflags",
  "cexpr",
  "clang-sys",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "log",
  "prettyplease 0.2.37",
  "proc-macro2",
@@ -1323,7 +1323,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1906,7 +1906,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1928,7 +1928,7 @@ checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
 dependencies = [
  "cfg-if",
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2094,7 +2094,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3612,7 +3612,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4036,7 +4036,7 @@ dependencies = [
 [[package]]
 name = "pil-info"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "indexmap 2.14.2",
  "num-bigint",
@@ -4050,7 +4050,7 @@ dependencies = [
 [[package]]
 name = "pil2-pilout"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "bytes",
  "prost 0.13.5",
@@ -4061,7 +4061,7 @@ dependencies = [
 [[package]]
 name = "pil2-stark-recurser"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4077,7 +4077,7 @@ dependencies = [
 [[package]]
 name = "pil2-stark-setup"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "anyhow",
  "clap",
@@ -4106,7 +4106,7 @@ dependencies = [
 [[package]]
 name = "pil2-std-lib"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "colored",
  "proofman-common",
@@ -4125,7 +4125,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-setup"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4144,7 +4144,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-wrap-witness"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "cc",
  "proofman-common",
@@ -4371,7 +4371,7 @@ dependencies = [
 [[package]]
 name = "proofman"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "bincode",
  "blake3",
@@ -4406,7 +4406,7 @@ dependencies = [
 [[package]]
 name = "proofman-common"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "borsh",
  "colored",
@@ -4438,7 +4438,7 @@ dependencies = [
 [[package]]
 name = "proofman-curves"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "proofman-fields",
 ]
@@ -4446,7 +4446,7 @@ dependencies = [
 [[package]]
 name = "proofman-exps-codegen"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4461,7 +4461,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -4473,7 +4473,7 @@ dependencies = [
 [[package]]
 name = "proofman-hints"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "itoa",
  "proofman-common",
@@ -4485,7 +4485,7 @@ dependencies = [
 [[package]]
 name = "proofman-macros"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4495,7 +4495,7 @@ dependencies = [
 [[package]]
 name = "proofman-pilfflonk"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "libloading",
  "num-bigint",
@@ -4511,7 +4511,7 @@ dependencies = [
 [[package]]
 name = "proofman-starks-lib-c"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "crossbeam-channel",
  "proofman-starks-src",
@@ -4520,12 +4520,12 @@ dependencies = [
 [[package]]
 name = "proofman-starks-src"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 
 [[package]]
 name = "proofman-util"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "colored",
  "sysinfo 0.35.2",
@@ -4534,7 +4534,7 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "bincode",
  "num-traits",
@@ -4546,7 +4546,7 @@ dependencies = [
 [[package]]
 name = "proofman-witness"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#786ead7502d88b8b71195deaa78d42e69515082e"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=feat%2Fpilfflonk-generic-curve#dd4a2dc29228af5f01a076737ee6f28cce8930da"
 dependencies = [
  "libloading",
  "proofman-common",
@@ -4596,7 +4596,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be769465445e8c1474e9c5dac2018218498557af32d9ed057325ec9a41ae81bf"
 dependencies = [
  "heck",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "log",
  "multimap",
  "once_cell",
@@ -4637,7 +4637,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
 dependencies = [
  "anyhow",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -4774,7 +4774,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5252,7 +5252,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5265,7 +5265,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5324,7 +5324,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6029,10 +6029,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7063,7 +7063,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

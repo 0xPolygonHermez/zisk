@@ -28,10 +28,11 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
                 uint64(4348115233189399873)));
     }
 
+    /// @dev The order of BLS12-381's scalar field, which the final circuit reduces the digest to.
     uint256 internal constant _RFIELD =
-        21888242871839275222246405745257275088548364400416034343698204186575808495617;
+        52435875175126190479447740508185965837690552500527637822603658699938581184513;
 
-    /// @notice Hashes the public values into a field element inside BN254.
+    /// @notice Hashes the public values into a field element of BLS12-381's scalar field.
     function hashPublicValues(
         bytes32 programVK,
         bytes32 rootCVadcopFinal,
@@ -51,7 +52,7 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     ) external view {
         uint256 publicValuesDigest = hashPublicValues(programVK, rootCVadcopFinal, publicValues);
 
-        bytes32[222] memory proofDecoded = abi.decode(proofBytes, (bytes32[222]));
+        bytes32[230] memory proofDecoded = abi.decode(proofBytes, (bytes32[230]));
 
         bool success = this.verifyProof(proofDecoded, [publicValuesDigest]);
 
