@@ -108,7 +108,7 @@ enum ProofKind {
 // Protocol of the final SNARK (PROOF_KIND_PLONK), which the workers' SNARK proving key sets up.
 enum SnarkProtocol {
   SNARK_PROTOCOL_UNSPECIFIED = 0; // any: the workers'
-  SNARK_PROTOCOL_PLONK       = 1;
+  // 1 was PLONK, retired in 1.5.0.
   SNARK_PROTOCOL_PILFFLONK   = 2;
 }
 

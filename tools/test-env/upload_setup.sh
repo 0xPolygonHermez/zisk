@@ -5,13 +5,12 @@
 # the setup hash via `setup_build.sh --print-hash`, and skips the upload when the
 # bucket already holds that hash. The hash is published as the <name>.hash sidecar.
 #
-# Artifacts (<VER> = SETUP_VERSION, <SFX> = hash mode suffix: none for blake3, the
-# default mode, "-poseidon1" for a Poseidon1 key; read off the built key):
-#   provingKey/                            -> zisk-provingkey-<VER><SFX>.tar.gz       (+ .md5)
+# Artifacts (<VER> = SETUP_VERSION):
+#   provingKey/                            -> zisk-provingkey-<VER>.tar.gz            (+ .md5)
 #   provingKey/.../vadcop_final{,_compressed}.verkey.bin
-#                                          -> zisk-verifykey-<VER><SFX>.tar.gz        (+ .md5)
-#   circom/            (if present)        -> zisk-circuits-<VER><SFX>.tar.gz         (+ .md5)
-#   provingKeySnark/   (if present)        -> zisk-provingkey-<pilfflonk|plonk>-<VER><SFX>.tar.gz (+ .md5)
+#                                          -> zisk-verifykey-<VER>.tar.gz             (+ .md5)
+#   circom/            (if present)        -> zisk-circuits-<VER>.tar.gz              (+ .md5)
+#   provingKeySnark/   (if present)        -> zisk-provingkey-pilfflonk-<VER>.tar.gz  (+ .md5)
 #
 # Every tarball present is uploaded. circom/ comes out of the recursive setup;
 # provingKeySnark/ only when INCLUDE_SNARK=1.
@@ -79,37 +78,6 @@ write_md5() {
     fi
 }
 
-# Hash mode the proving key in $1 was built with, from its pilout.globalInfo.json.
-#
-# The mode is part of the setup's input hash (setup_common.sh's compute_input_hash
-# emits `hash-mode:$HASH_MODE`), but $HASH_MODE is a shell variable in setup_build.sh, not an
-# exported one — so a `setup_build.sh --hash Poseidon1` build leaves nothing for this
-# script's fresh `--print-hash` process to inherit, and it would fall back to the
-# default mode and publish the wrong gate hash. Read it off the built key instead,
-# which is the only record of what was actually built. Never guessed: a key with no
-# `hash` is an error, matching HashMode::from_proving_key.
-#
-# Deliberately duplicated from setup_common.sh's identically-named helper, which
-# serves setup_build.sh. Sourcing that file here would run its cargo-metadata
-# PROOFMAN_DIR resolution, which packaging has no use for.
-proving_key_hash_mode() {
-    local gi="$1/pilout.globalInfo.json"
-    [[ -f "${gi}" ]] || { err "${gi} not found — cannot tell which hash mode the setup was built with"; return 1; }
-    local mode
-    mode="$(jq -r '.hash // empty' "${gi}")" || { err "failed to parse ${gi}"; return 1; }
-    [[ -n "${mode}" ]] || { err "no 'hash' field in ${gi} — rebuild the setup so it records its hash mode"; return 1; }
-    printf '%s' "${mode}"
-}
-
-# Suffix after <VER> in every artifact name, .hash sidecar included, so a setup of a
-# non-default hash mode publishes next to the default one. None for blake3 (the
-# default); any other mode is lowercased, e.g. Poseidon1 -> "-poseidon1".
-setup_name_suffix() {
-    local mode
-    mode="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
-    [[ "${mode}" == "blake3" ]] || printf -- '-%s' "${mode}"
-}
-
 pack_dir() {
     local src="$1" tarball="$2"
     shift 2
@@ -133,7 +101,6 @@ main() {
     info "▶️  Running $(basename "$0") script..."
 
     command -v gcloud >/dev/null || { err "gcloud not found in PATH (needed to read/upload the setup)"; return 1; }
-    command -v jq >/dev/null || { err "jq not found in PATH (needed to read the setup's hash mode)"; return 1; }
 
     info "Loading environment variables..."
     # Load environment variables from .env file (only the ones used by this script)
@@ -152,24 +119,18 @@ main() {
     # compute_input_hash only (no compile-pil / setup) and prints the 64-hex hash
     # as its sole stdout line, so the same hasher that keyed the build is reused.
     info "Computing setup hash..."
-    SETUP_MODE="$(proving_key_hash_mode build/provingKey)" || return 1
-    info "Setup hash mode: ${SETUP_MODE}"
-    SETUP_HASH="$("${SCRIPT_DIR}/setup_build.sh" --print-hash --build-dir build --hash "${SETUP_MODE}")" || return 1
+    SETUP_HASH="$("${SCRIPT_DIR}/setup_build.sh" --print-hash --build-dir build)" || return 1
     [[ -n "${SETUP_HASH}" ]] || { err "failed to compute setup hash"; return 1; }
     info "Setup hash: ${SETUP_HASH}"
 
-    # HASH_FILE follows PROVINGKEY_FILE, so the gate below reads the sidecar of
-    # this exact variant.
-    SETUP_NAME_SUFFIX="$(setup_name_suffix "${SETUP_MODE}")"
-    PROVINGKEY_FILE="zisk-provingkey-${SETUP_VERSION}${SETUP_NAME_SUFFIX}.tar.gz"
-    VERIFYKEY_FILE="zisk-verifykey-${SETUP_VERSION}${SETUP_NAME_SUFFIX}.tar.gz"
-    CIRCUITS_FILE="zisk-circuits-${SETUP_VERSION}${SETUP_NAME_SUFFIX}.tar.gz"
-    # Named by the final SNARK it holds: `final/provingKey/` is a pilfflonk key
-    # (zisk-provingkey-pilfflonk-<VER><SFX>, the default for both hash modes), `final/final.zkey`
-    # PLONK's (FINAL_SNARK=plonk). ziskup and the release workflow read the pilfflonk names.
-    SNARK_PROTOCOL=plonk
-    [[ -d build/provingKeySnark/final/provingKey ]] && SNARK_PROTOCOL=pilfflonk
-    SNARK_FILE="zisk-provingkey-${SNARK_PROTOCOL}-${SETUP_VERSION}${SETUP_NAME_SUFFIX}.tar.gz"
+    PROVINGKEY_FILE="zisk-provingkey-${SETUP_VERSION}.tar.gz"
+    VERIFYKEY_FILE="zisk-verifykey-${SETUP_VERSION}.tar.gz"
+    CIRCUITS_FILE="zisk-circuits-${SETUP_VERSION}.tar.gz"
+    SNARK_FILE="zisk-provingkey-pilfflonk-${SETUP_VERSION}.tar.gz"
+    if [[ -d build/provingKeySnark ]] && [[ ! -d build/provingKeySnark/final/provingKey || -e build/provingKeySnark/final/final.zkey ]]; then
+      err "build/provingKeySnark is not a pilfflonk key (PLONK/FFLONK were retired in 1.5.0): run setup-snark again"
+      return 1
+    fi
     HASH_FILE="${PROVINGKEY_FILE%.tar.gz}.hash"
     info "Publishing as ${PROVINGKEY_FILE} (gate: ${HASH_FILE})"
 
@@ -241,7 +202,7 @@ main() {
       --exclude='*.const_gpu' || return 1
 
     step "Compress verify key..."
-    # One key per stage the setup builds; every family has a compressed stage.
+    # One key per stage the setup builds.
     local verkeys=(
       provingKey/zisk/vadcop_final/vadcop_final.verkey.bin
       provingKey/zisk/vadcop_final_compressed/vadcop_final_compressed.verkey.bin

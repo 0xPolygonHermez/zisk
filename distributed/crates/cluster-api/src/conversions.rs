@@ -83,7 +83,6 @@ impl From<Option<SnarkProtocol>> for GrpcSnarkProtocol {
     fn from(protocol: Option<SnarkProtocol>) -> Self {
         match protocol {
             None => GrpcSnarkProtocol::None,
-            Some(SnarkProtocol::Plonk) => GrpcSnarkProtocol::Plonk,
             Some(SnarkProtocol::Pilfflonk) => GrpcSnarkProtocol::Pilfflonk,
         }
     }
@@ -93,7 +92,6 @@ impl From<Option<SnarkProtocol>> for GrpcSnarkProtocol {
 /// a protocol the coordinator cannot ask for: as no SNARK proving key.
 fn snark_protocol_from_proto(value: i32) -> Option<SnarkProtocol> {
     match GrpcSnarkProtocol::try_from(value) {
-        Ok(GrpcSnarkProtocol::Plonk) => Some(SnarkProtocol::Plonk),
         Ok(GrpcSnarkProtocol::Pilfflonk) => Some(SnarkProtocol::Pilfflonk),
         Ok(GrpcSnarkProtocol::None) | Err(_) => None,
     }
@@ -665,8 +663,7 @@ impl From<WorkerError> for WorkerErrorDto {
 mod tests {
     use super::*;
 
-    const PROTOCOLS: [Option<SnarkProtocol>; 3] =
-        [None, Some(SnarkProtocol::Plonk), Some(SnarkProtocol::Pilfflonk)];
+    const PROTOCOLS: [Option<SnarkProtocol>; 2] = [None, Some(SnarkProtocol::Pilfflonk)];
 
     fn register(snark_protocol: i32) -> WorkerRegisterRequest {
         WorkerRegisterRequest {

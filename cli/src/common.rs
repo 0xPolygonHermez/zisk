@@ -8,9 +8,8 @@ use zisk_build::ZISK_TARGET;
 
 /// Build the default proof output filename when the user passes no `--output`.
 ///
-/// Format: `<timestamp>-<jobid if any>-proof[-plonk].bin`, where `<timestamp>`
-/// is the current Unix time in seconds and the `-plonk` suffix is added only
-/// for PLONK proofs.
+/// Format: `<timestamp>-<jobid if any>-proof.bin`, where `<timestamp>` is the
+/// current Unix time in seconds.
 pub(crate) fn default_proof_filename(job_id: Option<impl std::fmt::Display>) -> PathBuf {
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

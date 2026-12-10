@@ -70,12 +70,6 @@ install_dependencies_linux() {
     curl -fsSL https://deb.nodesource.com/setup_20.x | ( [[ "$(id -u)" -ne 0 ]] && sudo -E bash || bash )
     ensure_sudo apt-get install -y nodejs || return 1
 
-    step "Installing snarkjs..."
-    ensure_sudo npm install -g snarkjs@latest || return 1
-    # `snarkjs --version` prints the version but exits 99, so the installed
-    # package is checked through npm instead.
-    ensure npm ls -g --depth=0 snarkjs || return 1
-
     step "Installing Rust..."
     # Create the profile file if it doesn't exist
     touch $PROFILE
