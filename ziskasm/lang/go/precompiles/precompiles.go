@@ -2,12 +2,20 @@
 
 package precompiles
 
-import "unsafe"
+import (
+	"runtime"
+	"unsafe"
+)
 
 // addr is the address of p, as the parameter blocks carry it. Go's garbage
 // collector does not move heap objects, and a goroutine's stack only moves at a
 // call that can grow it or at a preemption; there is neither between here and
 // the instruction, so the address stays valid for the duration of the call.
+//
+// An address is not a reference, and the block holds nothing else of its
+// operands: a function that builds one keeps them alive past the instruction
+// with runtime.KeepAlive, as the rules of unsafe.Pointer ask, whether or not a
+// collector can run on the guest's one thread while the instruction does.
 func addr(p unsafe.Pointer) uint64 { return uint64(uintptr(p)) }
 
 // -- hashes --------------------------------------------------------------
@@ -52,6 +60,11 @@ func Arith256(a, b, c, dl, dh *[4]uint64) {
 		addr(unsafe.Pointer(dl)), addr(unsafe.Pointer(dh)),
 	}
 	env_arith256(unsafe.Pointer(&block))
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(c)
+	runtime.KeepAlive(dl)
+	runtime.KeepAlive(dh)
 }
 
 // Arith256Mod computes d = (a*b + c) mod m.
@@ -61,6 +74,11 @@ func Arith256Mod(a, b, c, m, d *[4]uint64) {
 		addr(unsafe.Pointer(m)), addr(unsafe.Pointer(d)),
 	}
 	env_arith256_mod(unsafe.Pointer(&block))
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(c)
+	runtime.KeepAlive(m)
+	runtime.KeepAlive(d)
 }
 
 // Arith384Mod computes d = (a*b + c) mod m on 384-bit values.
@@ -70,12 +88,21 @@ func Arith384Mod(a, b, c, m, d *[6]uint64) {
 		addr(unsafe.Pointer(m)), addr(unsafe.Pointer(d)),
 	}
 	env_arith384_mod(unsafe.Pointer(&block))
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(c)
+	runtime.KeepAlive(m)
+	runtime.KeepAlive(d)
 }
 
 // Add256 computes c = a + b + cin (cin is 0 or 1) and returns the carry-out.
 func Add256(a, b *[4]uint64, cin uint64, c *[4]uint64) uint64 {
 	block := [4]uint64{addr(unsafe.Pointer(a)), addr(unsafe.Pointer(b)), cin, addr(unsafe.Pointer(c))}
-	return env_add256(unsafe.Pointer(&block))
+	carry := env_add256(unsafe.Pointer(&block))
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(c)
+	return carry
 }
 
 // -- elliptic curves -----------------------------------------------------
