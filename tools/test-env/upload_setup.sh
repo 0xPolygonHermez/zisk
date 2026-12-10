@@ -114,6 +114,13 @@ main() {
 
     # The setup must already be built (by build_setup.sh).
     [[ -d build/provingKey ]] || { err "build/provingKey not found — run build_setup.sh first"; return 1; }
+    # Only blake3 keys are published; a Poseidon build left by pre-1.5 tooling must not be.
+    local key_hash
+    key_hash="$(jq -r '.hash // empty' build/provingKey/pilout.globalInfo.json 2>/dev/null)" || key_hash=""
+    if [[ "${key_hash,,}" != "blake3" ]]; then
+      err "build/provingKey is not a blake3 key (hash: '${key_hash:-none}'): rebuild it with build_setup.sh"
+      return 1
+    fi
 
     # Compute the setup hash and gate on the bucket. --print-hash runs frops +
     # compute_input_hash only (no compile-pil / setup) and prints the 64-hex hash
