@@ -241,8 +241,15 @@ main() {
   # a previous run was --nokey), fall through with BUNDLE_PRESENT=true so the
   # tarball download is skipped but the key install still runs.
   BUNDLE_PRESENT=false
+  ZISKUP_REPO="0xPolygonHermez/zisk"
   if $SYSTEM_MODE && ! $FORCE; then
     installed=$(bundle_get version)
+    # Resolve "latest" first, so an older bundle (and its key) is upgraded rather than kept.
+    # Offline, an installed bundle stays as it is.
+    if [[ -n "$installed" && "${ZISK_VERSION}" == "latest" ]]; then
+      resolved=$(resolve_latest_tag "${ZISKUP_REPO}")
+      [[ -n "$resolved" ]] && ZISK_VERSION="$resolved"
+    fi
     requested="${ZISK_VERSION#v}"
     if [[ -n "$installed" ]] && \
        { [[ "$requested" == "latest" ]] || [[ "$requested" == "$installed" ]]; }; then
@@ -270,7 +277,6 @@ main() {
     fi
   fi
 
-  ZISKUP_REPO="0xPolygonHermez/zisk"
   EXT="tar.gz"
 
   step "Installing ZisK ${ZISK_VERSION} version..."
