@@ -1,7 +1,9 @@
 # ziskasm/lang/go — Go bindings for the ZisK assembly library
 
 Go package `zkvm` for Go guests compiled to WebAssembly, with TinyGo (`-target=wasip1`)
-or standard Go (`GOOS=wasip1 GOARCH=wasm`). It exposes the functions of the ZisK C
+or standard Go (`GOOS=wasip1 GOARCH=wasm`), or to RISC-V, with standard Go
+(`GOARCH=riscv64`) and the `zisk` build tag.
+It exposes the functions of the ZisK C
 headers in [`../c/include`](../c/include/) and runs them with the hand-written `.zisk`
 routines under [`ziskasm/zisklib/`](../../zisklib/). It is the Go sibling of
 [`ziskasm/lang/c`](../c/) and [`ziskasm/lang/rust`](../rust/): all three reach the same
@@ -39,6 +41,19 @@ Because the interface is the C headers themselves, the same imports serve a C gu
 compiled to wasm with clang, or a Rust guest with an `extern "C"` block, with no change
 in ZisK.
 
+On riscv64 there is nothing between the guest and the routine: each function is an
+assembly stub ([`calls_riscv64.s`](calls_riscv64.s)) that loads its arguments from Go's
+stack into `a0..a7` and issues the zkvmcall, `csrs <id>, x0`, which `elf2rom` turns into
+a jump to the routine, as it does for the thunks of [`ziskasm/lang/c`](../c/). The
+routines keep their state in the library's own memory and preserve the callee-saved
+registers, so they run on the goroutine's stack as they are. The stubs and their
+declarations are generated from the wasm backend and the ID table
+(`definitions/src/zkvmcall.rs`) by [`gen_riscv64.go`](gen_riscv64.go): run
+`go generate` after adding a function to `calls_go.go`. The keccak-f precompile, the
+fcall instructions, `read_input` and `write_output` are written by hand in
+[`zkvm_riscv64.s`](zkvm_riscv64.s). Go's assembler has no CSR instructions, so they
+are all `WORD`s.
+
 ## Usage
 
 ```go
@@ -63,6 +78,7 @@ inv := zkvm.HintBn254FpInv(&x) // unverified: check x * inv == 1 before using it
 | `zkvm_u256_le.h` (ZisK) | EVM words, little-endian limbs (`U256LE`) | `U256LEAdd` ... `U256LESignExtend`: the same 27 |
 | `zkvm_random.h` (EF) | Host randomness | `RandomU64` |
 | `zkvm_io.h` (EF) | Diagnostic log | `WriteLog` |
+| | Input and public output, riscv64 only | `ReadInput`, `WriteOutput` |
 | `zkvm_zisklib.h` (ZisK) | 256-bit limb arithmetic | `ZisklibAdd`, `Inv256`, `OverflowingAdd256`, `OverflowingSub256`, `OverflowingMul256`, `DivRem256`, `ReduceMod256`, `AddMod256`, `MulMod256`, `InvMod256`, `PowMod256`, `OverflowingPow256` |
 | | Signatures | `EcdsaVerifySecp256k1`, `EcdsaRecoverSecp256k1`, `SchnorrVerifySecp256k1`, `EcdsaVerifySecp256r1` |
 | | Pairings and curves | `PairingCheckBn254`, `PairingCheckBls12381`, `MapToCurveG1Bls12381`, `MapToCurveG2Bls12381`, `HashToCurveG2Bls12381`, `BlsVerifyBls12381`, `VerifyKzgProofBls12381` |
@@ -91,11 +107,13 @@ a `StatusError`.
   the last one halts the executor. The typed `Hint*` functions do this for you.
 - **Randomness:** `RandomU64` draws from the seed the host provides with each run. A
   guest that calls it cannot run with hints.
-- **Other targets:** off `wasip1`, the functions exist only so the package compiles
-  ([`calls_other.go`](calls_other.go)), and calling one panics.
+- **Other targets:** off `wasip1`, and off riscv64 with the `zisk` tag, the functions
+  exist only so the package compiles ([`calls_other.go`](calls_other.go)), and calling
+  one panics.
 
 A wasm guest reads its input from stdin and writes its public output to stdout (WASI),
-so `read_input` and `write_output` of `zkvm_io.h` are not wrapped.
+so `read_input` and `write_output` of `zkvm_io.h` are wrapped on RISC-V only, which has
+neither: `ReadInput` returns the input where ZisK maps it, without copying it.
 
 Build a guest with:
 
@@ -111,6 +129,14 @@ module needs ZisK built with the `float` feature. See the float limitation in
 Standard Go produces a much larger module (about 2.4 MB stripped against 100 KB, and
 about 9.5 M steps for the example below against 3.65 M), but needs no second
 toolchain and takes any package of the standard library.
+
+A riscv64 guest is built with `-tags zisk`. ZisK has no operating system, so the Go
+runtime needs one stood in for; go-ethereum's `cmd/keeper/zisk` does it for
+`GOOS=openbsd GOARCH=riscv64`, where the runtime only calls libc, with a libc for the
+zkVM and ZisK's memory layout. The ELF must have no compressed instructions unless ZisK
+is built with its `compressed` feature
+(`-gcflags=all=-d=compressinstructions=0 -asmflags=all=-d=compressinstructions=0` from
+Go 1.26 on).
 
 ## Example
 
@@ -150,6 +176,9 @@ built with standard Go (`GOOS=wasip1 GOARCH=wasm go build -ldflags='-s -w'`, Go 
 run by `standard_go_example_passes_every_check`. Those tests also cover the import
 lowering without either toolchain, using hand-written `.wat` modules.
 
+Built for riscv64, the example passes the same 197 checks in about 1,750,000 steps with
+Go 1.27 and that runtime.
+
 ## Package `precompiles`: the raw instructions
 
 [`precompiles`](precompiles/) is the lower binding: the ZisK precompile instructions
@@ -166,8 +195,12 @@ arithmetic, ...), one function per instruction, named after the `ziskos` syscall
 to the instruction, on `*[N]uint64` operands: little-endian limbs, updated in place,
 8-byte aligned (Go guarantees it for `uint64` arrays); every pointer is range- and
 alignment-checked before the instruction runs, and a bad one traps. See
-[`precompiles/doc.go`](precompiles/doc.go) for the layouts. It builds for `GOARCH=wasm`
-only, with `//go:wasmimport`, under either toolchain.
+[`precompiles/doc.go`](precompiles/doc.go) for the layouts. It builds for `GOARCH=wasm`,
+with `//go:wasmimport`, under either toolchain, and for riscv64 with the `zisk` tag,
+where each function is the precompile's own CSR instruction, as the `ziskos` syscalls
+issue it, in Go assembly
+([`precompiles/imports_riscv64.s`](precompiles/imports_riscv64.s)). There is no check
+in front of it: an unaligned pointer halts the program.
 
 | | `zkvm` (this package) | `precompiles` |
 |---|---|---|
