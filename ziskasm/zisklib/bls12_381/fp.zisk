@@ -198,13 +198,13 @@ lfp_inv_wrl:
 lfp_inv_ret:
 	ret
 lfp_inv_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end
 
 ; u64 zisklib_sqrt_fp_bls12_381(const u64* x, u64* result)  [r10=x, r11=result]
 ;   -> r10 = 1 if x is a QR (result = sqrt), else 0 (result = sqrt of x·NQR).
 ;   The return is normalized to 0/1, never the raw hint word (see lfp_sq_ret).
 ;   Hint FCALL_BLS12_381_FP_SQRT -> [is_qr, sqrt[6]]; verify sqrt<P and
-;   sqrt²==x (qr) or sqrt²==x·NQR (non-qr); halt on bad hint.
+;   sqrt²==x (qr) or sqrt²==x·NQR != 0 (non-qr); halt on bad hint.
 zisklib_sqrt_fp_bls12_381:
 	push r1
 	copyb(0, BLS_FP_INV) -> r5           ; reuse BLS_FP_INV to stash x ptr? no — save result ptr
@@ -277,6 +277,14 @@ lfp_sq_sq:
 	copyb(0, BLS_FP_XNQR) -> r7
 	copyb(r5, r7) -> 8[a + 32]
 	arith384_mod(0, r5) -> r14
+	; x*NQR = 0 iff x = 0 mod P, which is a square (root 0): never accept "no root"
+	; for it. sqrt = 0 would pass the comparison below. Mirrors the Rust reference.
+	or([BLS_FP_XNQR + 0], [BLS_FP_XNQR + 8]) -> r5
+	or(r5, [BLS_FP_XNQR + 16]) -> r5
+	or(r5, [BLS_FP_XNQR + 24]) -> r5
+	or(r5, [BLS_FP_XNQR + 32]) -> r5
+	or(r5, [BLS_FP_XNQR + 40]) -> r5
+	eq(r5, 0), j(lfp_sq_panic)
 	; check SQ == XNQR
 	copyb(0, BLS_FP_SQ) -> r5
 	copyb(0, BLS_FP_XNQR) -> r6
@@ -331,4 +339,4 @@ lfp_sq_ret1:
 	pop r1
 	ret
 lfp_sq_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end

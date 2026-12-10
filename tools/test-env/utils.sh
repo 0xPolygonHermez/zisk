@@ -184,6 +184,25 @@ is_proving_key_installed() {
     fi
 }
 
+# verify_proof: `cargo-zisk verify` a leaf (or, with --pilfflonk, a pilfflonk) proof.
+# By default under the installed setup's own keys: flag-free, verify uses the release keys in
+# verifier/src/keys.rs, which match only the published setup, not one built from the branch.
+# With VERIFY_WITH_RELEASE_KEYS=1 it runs flag-free, as a user would, so the proof must verify
+# under keys.rs: set by the release install test, and by pr.yml's input of the same name.
+# Usage: verify_proof <proof> [--pilfflonk]
+verify_proof() {
+    local proof="$1"
+    if [[ "${VERIFY_WITH_RELEASE_KEYS:-0}" == "1" ]]; then
+        ensure cargo-zisk verify -p "${proof}"
+        return
+    fi
+    local flags=(--leaf-setup-vk "${ZISK_DIR}/provingKey/zisk/vadcop_final/vadcop_final.verkey.json")
+    if [[ "${2:-}" == "--pilfflonk" ]]; then
+        flags+=(--pilfflonk-vk "${ZISK_DIR}/provingKeySnark/final/provingKey/final/pilfflonk/pilfflonk.vkey.json")
+    fi
+    ensure cargo-zisk verify -p "${proof}" "${flags[@]}"
+}
+
 # is_gha: Check if the script is running in a GitHub Actions environment
 is_gha() {
     [[ "${ZISK_GHA:-}" == "1" ]]

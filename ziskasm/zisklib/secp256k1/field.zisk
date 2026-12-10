@@ -233,12 +233,12 @@ fp_inv_wrl:
 fp_inv_ret:
 	ret
 fp_inv_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end
 
 ; u64 zisklib_sqrt_fp_secp256k1(const u64* x, u64 parity, u64* result)
 ;   [r10=x, r11=parity, r12=result] -> r10 = is_qr (1 if x is a QR, else 0).
 ;   Hints (is_qr, sqrt) via FCALL_SECP256K1_FP_SQRT, verifies sqrt < P and
-;   sqrt^2 == x (QR) or sqrt^2 == x*NQR (non-QR); a bad hint halts. is_qr is kept
+;   sqrt^2 == x (QR) or sqrt^2 == x*NQR != 0 (non-QR); a bad hint halts. is_qr is kept
 ;   in r13 across the loop.
 zisklib_sqrt_fp_secp256k1:
 	fcall_param(4, r10) -> r14         ; append x[0..4] (multi-word: from memory at r10)
@@ -314,6 +314,12 @@ fp_sqrt_nqr:
 	copyb(0, SECP_FP_DL2) -> r7
 	copyb(r5, r7) -> 8[a + 32]
 	arith256_mod(0, r5) -> r14
+	; x*NQR = 0 iff x = 0 mod P, which is a square (root 0): never accept "no root"
+	; for it. sqrt = 0 would pass the comparison below. Mirrors the Rust reference.
+	or([SECP_FP_DL2 + 0], [SECP_FP_DL2 + 8]) -> r5
+	or(r5, [SECP_FP_DL2 + 16]) -> r5
+	or(r5, [SECP_FP_DL2 + 24]) -> r5
+	eq(r5, 0), j(fp_sqrt_panic)
 	copyb(0, SECP_FP_DL) -> r5
 	copyb(0, SECP_FP_DL2) -> r6
 	copyb(0, 4) -> r7
@@ -343,4 +349,4 @@ fp_sqrt_ret:
 	copyb(0, r13) -> r10               ; return is_qr
 	ret
 fp_sqrt_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end

@@ -1,4 +1,5 @@
 
+#include <string.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
@@ -14,7 +15,7 @@
 #include "../../lib-c/c/src/ec/ec.hpp"
 #include "../../lib-c/c/src/secp256r1/secp256r1.hpp"
 #include "../../lib-c/c/src/fcall/fcall.hpp"
-#include "../../lib-c/c/src/keccakf_cache/keccakf_cache.hpp"
+#include "../../lib-c/c/src/keccakf_dedup/keccakf_dedup.hpp"
 #include "../../lib-c/c/src/arith256/arith256.hpp"
 #include "../../lib-c/c/src/arith384/arith384.hpp"
 #include "../../lib-c/c/src/bn254/bn254.hpp"
@@ -24,6 +25,7 @@
 #include "../../lib-c/c/src/poseidon2/poseidon2_goldilocks.hpp"
 #include "../../lib-c/c/src/poseidon2/poseidon2_non_native.hpp"
 #include "../../lib-c/c/src/poseidon1/poseidon1_goldilocks.hpp"
+#include "../../lib-c/c/src/poseidon2/goldilocks_prime.h"
 #include "../../lib-c/c/src/blake2/blake2.hpp"
 #include "../../lib-c/c/src/blake3/blake3.hpp"
 #include "../../lib-c/c/src/chfast/zisk_keccak.h"
@@ -100,8 +102,6 @@ static const char * asm_call_fcall_names[ASM_CALL_FCALL_IDS] = {
     [FCALL_UINT256_INV_ID] = "uint256_inv",
     [FCALL_UINT256_INV_MOD_ID] = "uint256_inv_mod",
     [FCALL_BIGINT_DIV_ID] = "bigint_div",
-    [FCALL_SET_KECCAKF_CACHE_INDEX_ID] = "set_keccakf_cache_index",
-    [FCALL_GET_KECCAKF_CACHE_INDEX_ID] = "get_keccakf_cache_index",
     [FCALL_ED25519_FP_SQRT_RATIO_ID] = "ed25519_fp_sqrt_ratio",
     [FCALL_RANDOM_SEED_ID] = "random_seed",
 };
@@ -399,7 +399,7 @@ void precompile_cache_load( uint8_t* data, uint64_t size)
 
 uint64_t print_abcflag_counter = 0;
 
-extern int _print_abcflag(uint64_t a, uint64_t b, uint64_t c, uint64_t flag)
+extern int zisk_print_abcflag(uint64_t a, uint64_t b, uint64_t c, uint64_t flag)
 {
     uint64_t * pMem = (uint64_t *)(RAM_ADDR + 0x12118);
     asm_printf("counter=%lu a=%08lx b=%08lx c=%08lx flag=%08lx mem=%08lx\n", print_abcflag_counter, a, b, c, flag, *pMem);
@@ -416,7 +416,7 @@ extern int _print_abcflag(uint64_t a, uint64_t b, uint64_t c, uint64_t flag)
 
 uint64_t printed_chars_counter = 0;
 
-extern int _print_char(uint64_t param)
+extern int zisk_print_char(uint64_t param)
 {
     printed_chars_counter++;
     char c = param;
@@ -425,7 +425,7 @@ extern int _print_char(uint64_t param)
 }
 
 uint64_t print_step_counter = 0;
-extern int _print_step(uint64_t step)
+extern int zisk_print_step(uint64_t step)
 {
 #ifdef DEBUG
     asm_printf("step=%lu\n", print_step_counter);
@@ -436,7 +436,7 @@ extern int _print_step(uint64_t step)
     // uint64_t duration_s = duration/1000;
     // if (duration_s == 0) duration_s = 1;
     // uint64_t speed = step / duration_s;
-    // if (emu_verbose) asm_printf("print_step() Counter=%d Step=%d Duration=%dus Speed=%dsteps/ms\n", print_step_counter, step, duration, speed);
+    // if (emu_verbose) asm_printf("zisk_print_step() Counter=%d Step=%d Duration=%dus Speed=%dsteps/ms\n", print_step_counter, step, duration, speed);
 #endif
     return 0;
 }
@@ -467,16 +467,16 @@ uint64_t TimeDiff(const struct timeval startTime, const struct timeval endTime)
     return diff.tv_usec + 1000000 * diff.tv_sec;
 }
 
-extern int _opcode_keccak(uint64_t address)
+extern int zisk_opcode_keccak(uint64_t address)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_keccak() calling zisk_keccakf1600() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_KECCAK].counter, address);
+    if (emu_verbose) asm_printf("zisk_opcode_keccak() calling zisk_keccakf1600() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_KECCAK].counter, address);
 #else
     if (emu_verbose)
     {
-        asm_printf("opcode_keccak() calling zisk_keccakf1600() address=%08lx\n", address);
+        asm_printf("zisk_opcode_keccak() calling zisk_keccakf1600() address=%08lx\n", address);
         for (uint64_t i=0; i<200; i++)
         {
             asm_raw_printf("%02x", ((uint8_t *)(uintptr_t)address)[i]);
@@ -485,10 +485,6 @@ extern int _opcode_keccak(uint64_t address)
     }
 #endif
 #endif
-
-    // Cache the input state if fcall_set_keccakf_cache_index() asked for it, before the
-    // permutation overwrites it
-    keccakf_cache_on_keccakf((const uint64_t *)address);
 
 #ifdef ASM_PRECOMPILE_CACHE
     if (precompile_cache_storing)
@@ -511,7 +507,7 @@ extern int _opcode_keccak(uint64_t address)
 #ifdef DEBUG
     if (emu_verbose)
     {
-        asm_printf("opcode_keccak() called zisk_keccakf1600()\n");
+        asm_printf("zisk_opcode_keccak() called zisk_keccakf1600()\n");
         for (uint64_t i=0; i<200; i++)
         {
             asm_raw_printf("%02x", ((uint8_t *)(uintptr_t)address)[i]);
@@ -523,15 +519,100 @@ extern int _opcode_keccak(uint64_t address)
     return 0;
 }
 
+// Keccak-f as called by the minimal-trace emulator. It does what zisk_opcode_keccak() does and
+// returns the dedup word of this Keccak-f (see keccakf_dedup.hpp), which the generated assembly
+// appends to the minimal trace after the 25 input words: the index of its unique permutation,
+// plus KECCAKF_DEDUP_REPLICA_FLAG when an earlier Keccak-f had the same input state. A replica
+// takes its output from the table of unique permutations, so it does not run the permutation.
+extern uint64_t zisk_opcode_keccak_mt(uint64_t address)
+{
+    ASM_CALL_METRICS_START();
+
+    uint64_t * state = (uint64_t *)address;
+
+    uint64_t dedup_word;
+    uint64_t fingerprint;
+    uint64_t index = keccakf_dedup_find(state, &fingerprint);
+    if (index != KECCAKF_DEDUP_NOT_FOUND)
+    {
+        // Replica: the output state is already known
+        dedup_word = keccakf_dedup_replica(index, state);
+#ifdef ASM_PRECOMPILE_CACHE
+        // Keep the precompile cache in step with the emulators that run every permutation
+        if (precompile_cache_storing)
+        {
+            precompile_cache_store((uint8_t *)address, 25*8);
+        }
+        else if (precompile_cache_loading)
+        {
+            uint64_t cached[25];
+            precompile_cache_load((uint8_t *)cached, 25*8);
+        }
+#endif
+    }
+    else
+    {
+        // First Keccak-f with this input state: keep the input, which the permutation overwrites
+        uint64_t input[25];
+        memcpy(input, state, sizeof(input));
+
+#ifdef ASM_PRECOMPILE_CACHE
+        if (precompile_cache_storing)
+        {
+#endif
+            // Call keccak-f compression function
+            zisk_keccakf1600(state);
+
+#ifdef ASM_PRECOMPILE_CACHE
+            // Store result in cache
+            precompile_cache_store((uint8_t *)address, 25*8);
+        }
+        else if (precompile_cache_loading)
+        {
+            // Load result from cache
+            precompile_cache_load((uint8_t *)address, 25*8);
+        }
+#endif
+        dedup_word = keccakf_dedup_add(input, fingerprint, state);
+    }
+
+    ASM_CALL_METRICS_STOP(ASM_CALL_KECCAK);
+    return dedup_word;
+}
+
+// One absorb step of the Keccak sponge: XORs the 17-lane block into the state and permutes it
+#define KECCAKF_XOR_LANES 17
+
+extern int zisk_opcode_keccak_xor(uint64_t * state, const uint64_t * block)
+{
+    for (uint64_t i=0; i<KECCAKF_XOR_LANES; i++)
+    {
+        state[i] ^= block[i];
+    }
+    return zisk_opcode_keccak((uint64_t)state);
+}
+
+// keccak_xor as called by the minimal-trace emulator: the generated assembly has already copied the
+// state and the block to the minimal trace, and appends the dedup word this returns, which is
+// the one of the permutation of the XORed state (see zisk_opcode_keccak_mt)
+extern uint64_t zisk_opcode_keccak_xor_mt(uint64_t * state, const uint64_t * block)
+{
+    for (uint64_t i=0; i<KECCAKF_XOR_LANES; i++)
+    {
+        state[i] ^= block[i];
+    }
+    return zisk_opcode_keccak_mt((uint64_t)state);
+}
+
 // Called with two direct operands: state (receives the result) and input, no parameter struct
-extern int _opcode_sha256(uint64_t * state, uint64_t * input)
+extern int zisk_opcode_sha256(uint64_t * state, uint64_t * input)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_sha256() calling zisk_sha256() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_SHA256].counter, state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_sha256() calling zisk_sha256() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_SHA256].counter, state, input);
 #else
-    if (emu_verbose) asm_printf("opcode_sha256() calling zisk_sha256() state=%p input=%p\n", state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_sha256() calling zisk_sha256() state=%p input=%p\n", state, input);
 #endif
 #endif
 
@@ -554,7 +635,7 @@ extern int _opcode_sha256(uint64_t * state, uint64_t * input)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_sha256() called zisk_sha256()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_sha256() called zisk_sha256()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_SHA256);
     return 0;
@@ -562,14 +643,14 @@ extern int _opcode_sha256(uint64_t * state, uint64_t * input)
 
 // Called with two direct operands, state (receives the result) and input, plus the round index
 // (static argument of the instruction); no parameter struct
-extern int _opcode_blake2b(uint64_t * state, uint64_t * input, uint64_t index)
+extern int zisk_opcode_blake2b(uint64_t * state, uint64_t * input, uint64_t index)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_blake2b() calling blake2b() counter=%lu state=%p input=%p index=%lu\n", asm_call_metrics.call[ASM_CALL_BLAKE2B].counter, state, input, index);
+    if (emu_verbose) asm_printf("zisk_opcode_blake2b() calling blake2b() counter=%lu state=%p input=%p index=%lu\n", asm_call_metrics.call[ASM_CALL_BLAKE2B].counter, state, input, index);
 #else
-    if (emu_verbose) asm_printf("opcode_blake2b() calling blake2b() state=%p input=%p index=%lu\n", state, input, index);
+    if (emu_verbose) asm_printf("zisk_opcode_blake2b() calling blake2b() state=%p input=%p index=%lu\n", state, input, index);
 #endif
 #endif
 
@@ -592,21 +673,21 @@ extern int _opcode_blake2b(uint64_t * state, uint64_t * input, uint64_t index)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_blake2b() called blake2b()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_blake2b() called blake2b()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_BLAKE2B);
     return 0;
 }
 
 // Called with two direct operands: state (receives the result) and input, no parameter struct
-extern int _opcode_blake3(uint64_t * state, uint64_t * input)
+extern int zisk_opcode_blake3(uint64_t * state, uint64_t * input)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_blake3() calling blake3_f() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_BLAKE3].counter, state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_blake3() calling blake3_f() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_BLAKE3].counter, state, input);
 #else
-    if (emu_verbose) asm_printf("opcode_blake3() calling blake3_f() state=%p input=%p\n", state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_blake3() calling blake3_f() state=%p input=%p\n", state, input);
 #endif
 #endif
 
@@ -629,21 +710,21 @@ extern int _opcode_blake3(uint64_t * state, uint64_t * input)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_blake3() called blake3_f()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_blake3() called blake3_f()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_BLAKE3);
     return 0;
 }
 
 // Called with two direct operands: state (receives the result) and input, no parameter struct
-extern int _opcode_blake2s(uint64_t * state, uint64_t * input)
+extern int zisk_opcode_blake2s(uint64_t * state, uint64_t * input)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_blake2s() calling blake2s_f() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_BLAKE2S].counter, state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_blake2s() calling blake2s_f() counter=%lu state=%p input=%p\n", asm_call_metrics.call[ASM_CALL_BLAKE2S].counter, state, input);
 #else
-    if (emu_verbose) asm_printf("opcode_blake2s() calling blake2s_f() state=%p input=%p\n", state, input);
+    if (emu_verbose) asm_printf("zisk_opcode_blake2s() calling blake2s_f() state=%p input=%p\n", state, input);
 #endif
 #endif
 
@@ -666,7 +747,7 @@ extern int _opcode_blake2s(uint64_t * state, uint64_t * input)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_blake2s() called blake2s_f()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_blake2s() called blake2s_f()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_BLAKE2S);
     return 0;
@@ -704,7 +785,7 @@ static void opcode_poseidon2_non_native(uint64_t address, int (*permute)(uint64_
 #endif
 }
 
-extern int _opcode_poseidon2_koalabear(uint64_t address)
+extern int zisk_opcode_poseidon2_koalabear(uint64_t address)
 {
     ASM_CALL_METRICS_START();
     opcode_poseidon2_non_native(address, poseidon2_koalabear, 8, "poseidon2_koalabear");
@@ -712,16 +793,29 @@ extern int _opcode_poseidon2_koalabear(uint64_t address)
     return 0;
 }
 
-extern int _opcode_poseidon2(uint64_t address)
+// The Goldilocks Poseidon AIRs only prove lanes below p: fail rather than reduce one.
+static void require_canonical_lanes(uint64_t address, const char *name)
+{
+    for (int lane = 0; lane < 16; lane++)
+        if (((const uint64_t *)address)[lane] >= GOLDILOCKS_PRIME)
+        {
+            asm_printf("_opcode_%s() found a non-canonical field element at lane %d;", name, lane);
+            exit(-1);
+        }
+}
+
+extern int zisk_opcode_poseidon2(uint64_t address)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_poseidon2() calling poseidon2_hash() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_POSEIDON2].counter, address);
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon2() calling poseidon2_hash() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_POSEIDON2].counter, address);
 #else
-    if (emu_verbose) asm_printf("opcode_poseidon2() calling poseidon2_hash() address=%08lx\n", address);
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon2() calling poseidon2_hash() address=%08lx\n", address);
 #endif
 #endif
+
+    require_canonical_lanes(address, "poseidon2");
 
 #ifdef ASM_PRECOMPILE_CACHE
     if (precompile_cache_storing)
@@ -742,22 +836,24 @@ extern int _opcode_poseidon2(uint64_t address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_poseidon2() called poseidon2_hash()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon2() called poseidon2_hash()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_POSEIDON2);
     return 0;
 }
 
-extern int _opcode_poseidon1(uint64_t address)
+extern int zisk_opcode_poseidon1(uint64_t address)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("opcode_poseidon1() calling poseidon1_hash() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_POSEIDON1].counter, address);
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon1() calling poseidon1_hash() counter=%lu address=%08lx\n", asm_call_metrics.call[ASM_CALL_POSEIDON1].counter, address);
 #else
-    if (emu_verbose) asm_printf("opcode_poseidon1() calling poseidon1_hash() address=%08lx\n", address);
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon1() calling poseidon1_hash() address=%08lx\n", address);
 #endif
 #endif
+
+    require_canonical_lanes(address, "poseidon1");
 
 #ifdef ASM_PRECOMPILE_CACHE
     if (precompile_cache_storing)
@@ -778,13 +874,13 @@ extern int _opcode_poseidon1(uint64_t address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_poseidon1() called poseidon1_hash()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_poseidon1() called poseidon1_hash()\n");
 #endif
     ASM_CALL_METRICS_STOP(ASM_CALL_POSEIDON1);
     return 0;
 }
 
-extern int _opcode_arith256(uint64_t * address)
+extern int zisk_opcode_arith256(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -798,9 +894,9 @@ extern int _opcode_arith256(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_arith256() calling Arith256() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH256].counter, address);
+        asm_printf("zisk_opcode_arith256() calling Arith256() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH256].counter, address);
 #else
-        asm_printf("opcode_arith256() calling Arith256() address=%p\n", address);
+        asm_printf("zisk_opcode_arith256() calling Arith256() address=%p\n", address);
 #endif
         asm_printf("a = %lx:%lx:%lx:%lx\n", a[3], a[2], a[1], a[0]);
         asm_printf("b = %lx:%lx:%lx:%lx\n", b[3], b[2], b[1], b[0]);
@@ -816,7 +912,7 @@ extern int _opcode_arith256(uint64_t * address)
         int result = Arith256 (a, b, c, dl, dh);
         if (result != 0)
         {
-            asm_printf("_opcode_arith256_add() failed calling Arith256() result=%d;", result);
+            asm_printf("zisk_opcode_arith256() failed calling Arith256() result=%d;", result);
             exit(-1);
         }
 
@@ -834,7 +930,7 @@ extern int _opcode_arith256(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_arith256() called Arith256()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_arith256() called Arith256()\n");
     if (emu_verbose)
     {
         asm_printf("dl = %lx:%lx:%lx:%lx\n", dl[3], dl[2], dl[1], dl[0]);
@@ -849,7 +945,7 @@ extern int _opcode_arith256(uint64_t * address)
 // Takes the same 5-pointer struct as this opcode; used in the compute (no-hints) path below.
 extern int arith256_mod(uint64_t * address);
 
-extern int _opcode_arith256_mod(uint64_t * address)
+extern int zisk_opcode_arith256_mod(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -863,9 +959,9 @@ extern int _opcode_arith256_mod(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_arith256_mod() calling arith256_mod() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH256_MOD].counter, address);
+        asm_printf("zisk_opcode_arith256_mod() calling arith256_mod() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH256_MOD].counter, address);
 #else
-        asm_printf("opcode_arith256_mod() calling arith256_mod() address=%p\n", address);
+        asm_printf("zisk_opcode_arith256_mod() calling arith256_mod() address=%p\n", address);
 #endif
         asm_printf("a = %lx:%lx:%lx:%lx\n", a[3], a[2], a[1], a[0]);
         asm_printf("b = %lx:%lx:%lx:%lx\n", b[3], b[2], b[1], b[0]);
@@ -885,7 +981,7 @@ extern int _opcode_arith256_mod(uint64_t * address)
             int result = arith256_mod (address);
             if (result != 0)
             {
-                asm_printf("_opcode_arith256_mod() failed calling arith256_mod() result=%d;", result);
+                asm_printf("zisk_opcode_arith256_mod() failed calling arith256_mod() result=%d;", result);
                 exit(-1);
             }
         }
@@ -902,7 +998,7 @@ extern int _opcode_arith256_mod(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_arith256_mod() called arith256_mod()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_arith256_mod() called arith256_mod()\n");
     if (emu_verbose)
     {
         asm_printf("d = %lx:%lx:%lx:%lx\n", d[3], d[2], d[1], d[0]);
@@ -912,7 +1008,7 @@ extern int _opcode_arith256_mod(uint64_t * address)
     return 0;
 }
 
-extern int _opcode_arith384_mod(uint64_t * address)
+extern int zisk_opcode_arith384_mod(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -926,9 +1022,9 @@ extern int _opcode_arith384_mod(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_arith384_mod() calling Arith384Mod() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH384_MOD].counter, address);
+        asm_printf("zisk_opcode_arith384_mod() calling Arith384Mod() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ARITH384_MOD].counter, address);
 #else
-        asm_printf("opcode_arith384_mod() calling Arith384Mod() address=%p\n", address);
+        asm_printf("zisk_opcode_arith384_mod() calling Arith384Mod() address=%p\n", address);
 #endif
         asm_printf("a = %lx:%lx:%lx:%lx:%lx:%lx\n", a[5], a[4], a[3], a[2], a[1], a[0]);
         asm_printf("b = %lx:%lx:%lx:%lx:%lx:%lx\n", b[5], b[4], b[3], b[2], b[1], b[0]);
@@ -945,7 +1041,7 @@ extern int _opcode_arith384_mod(uint64_t * address)
         int result = Arith384Mod (a, b, c, module, d);
         if (result != 0)
         {
-            asm_printf("_opcode_arith384_mod() failed calling Arith384Mod() result=%d;", result);
+            asm_printf("zisk_opcode_arith384_mod() failed calling Arith384Mod() result=%d;", result);
             exit(-1);
         }
 
@@ -961,7 +1057,7 @@ extern int _opcode_arith384_mod(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_arith384_mod() called Arith384Mod()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_arith384_mod() called Arith384Mod()\n");
     if (emu_verbose)
     {
         asm_printf("d = %lx:%lx:%lx:%lx:%lx:%lx\n", d[5], d[4], d[3], d[2], d[1], d[0]);
@@ -972,7 +1068,7 @@ extern int _opcode_arith384_mod(uint64_t * address)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_secp256k1_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_secp256k1_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -980,9 +1076,9 @@ extern int _opcode_secp256k1_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_secp256k1_add() calling AddPointEcP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256K1_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_secp256k1_add() calling AddPointEcP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256K1_ADD].counter, p1, p2);
 #else
-        asm_printf("opcode_secp256k1_add() calling AddPointEcP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_secp256k1_add() calling AddPointEcP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1004,7 +1100,7 @@ extern int _opcode_secp256k1_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_secp256k1_add() failed calling AddPointEcP() result=%d;", result);
+            asm_printf("zisk_opcode_secp256k1_add() failed calling AddPointEcP() result=%d;", result);
             exit(-1);
         }
 
@@ -1030,7 +1126,7 @@ extern int _opcode_secp256k1_add(uint64_t * p1, uint64_t * p2)
     return 0;
 }
 
-extern int _opcode_secp256k1_dbl(uint64_t * address)
+extern int zisk_opcode_secp256k1_dbl(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -1040,9 +1136,9 @@ extern int _opcode_secp256k1_dbl(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_secp256k1_dbl() calling AddPointEcP() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256K1_DBL].counter, address);
+        asm_printf("zisk_opcode_secp256k1_dbl() calling AddPointEcP() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256K1_DBL].counter, address);
 #else
-        asm_printf("opcode_secp256k1_dbl() calling AddPointEcP() address=%p\n", address);
+        asm_printf("zisk_opcode_secp256k1_dbl() calling AddPointEcP() address=%p\n", address);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1061,7 +1157,7 @@ extern int _opcode_secp256k1_dbl(uint64_t * address)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_secp256k1_dbl() failed calling AddPointEcP() result=%d;", result);
+            asm_printf("zisk_opcode_secp256k1_dbl() failed calling AddPointEcP() result=%d;", result);
             exit(-1);
         }
 
@@ -1077,7 +1173,7 @@ extern int _opcode_secp256k1_dbl(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_secp256k1_dbl() called AddPointEcP()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_secp256k1_dbl() called AddPointEcP()\n");
     if (emu_verbose)
     {
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
@@ -1089,7 +1185,7 @@ extern int _opcode_secp256k1_dbl(uint64_t * address)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_secp256r1_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_secp256r1_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1097,9 +1193,9 @@ extern int _opcode_secp256r1_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_secp256r1_add() calling AddPointEcP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256R1_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_secp256r1_add() calling AddPointEcP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256R1_ADD].counter, p1, p2);
 #else
-        asm_printf("opcode_secp256r1_add() calling AddPointEcP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_secp256r1_add() calling AddPointEcP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lu:%lu:%lu:%lu = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lu:%lu:%lu:%lu = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4], p1[7], p1[6], p1[5], p1[4]);
@@ -1121,7 +1217,7 @@ extern int _opcode_secp256r1_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_secp256r1_add() failed calling AddPointEcP() result=%d;", result);
+            asm_printf("zisk_opcode_secp256r1_add() failed calling AddPointEcP() result=%d;", result);
             exit(-1);
         }
 
@@ -1146,7 +1242,7 @@ extern int _opcode_secp256r1_add(uint64_t * p1, uint64_t * p2)
     return 0;
 }
 
-extern int _opcode_secp256r1_dbl(uint64_t * address)
+extern int zisk_opcode_secp256r1_dbl(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -1156,9 +1252,9 @@ extern int _opcode_secp256r1_dbl(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_secp256r1_dbl() calling AddPointEcP() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256R1_DBL].counter, address);
+        asm_printf("zisk_opcode_secp256r1_dbl() calling AddPointEcP() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_SECP256R1_DBL].counter, address);
 #else
-        asm_printf("opcode_secp256r1_dbl() calling AddPointEcP() address=%p\n", address);
+        asm_printf("zisk_opcode_secp256r1_dbl() calling AddPointEcP() address=%p\n", address);
 #endif
         asm_printf("p1.x = %lu:%lu:%lu:%lu = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lu:%lu:%lu:%lu = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4], p1[7], p1[6], p1[5], p1[4]);
@@ -1177,7 +1273,7 @@ extern int _opcode_secp256r1_dbl(uint64_t * address)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_secp256r1_dbl() failed calling secp256r1_add_point_ecp() result=%d;", result);
+            asm_printf("zisk_opcode_secp256r1_dbl() failed calling secp256r1_add_point_ecp() result=%d;", result);
             exit(-1);
         }
 
@@ -1193,7 +1289,7 @@ extern int _opcode_secp256r1_dbl(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_secp256r1_dbl() called secp256r1_add_point_ecp()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_secp256r1_dbl() called secp256r1_add_point_ecp()\n");
     if (emu_verbose)
     {
         asm_printf("p1.x = %lu:%lu:%lu:%lu = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0], p1[3], p1[2], p1[1], p1[0]);
@@ -1208,10 +1304,10 @@ extern uint64_t MEM_TRACE_ADDRESS;
 extern uint64_t fcall_ctx;
 uint64_t print_fcall_ctx_counter = 0;
 
-extern int _print_fcall_ctx(void)
+extern int zisk_print_fcall_ctx(void)
 {
     struct FcallContext * ctx = (struct FcallContext *)&fcall_ctx;
-    asm_printf("print_fcall_ctx(%lu) address=0x%p\n", print_fcall_ctx_counter, ctx);
+    asm_printf("zisk_print_fcall_ctx(%lu) address=0x%p\n", print_fcall_ctx_counter, ctx);
     asm_printf("\tfunction_id=0x%lu\n", ctx->function_id);
     asm_printf("\tparams_max_size=%lu=0x%lx\n", ctx->params_max_size, ctx->params_max_size);
     asm_printf("\tparams_size=0x%lu\n", ctx->params_size);
@@ -1229,18 +1325,18 @@ extern int _print_fcall_ctx(void)
     print_fcall_ctx_counter++;
 }
 
-extern int _opcode_fcall(struct FcallContext * ctx)
+extern int zisk_opcode_fcall(struct FcallContext * ctx)
 {
     ASM_CALL_METRICS_START();
 #ifdef DEBUG
 #ifdef ASM_CALL_METRICS
-    if (emu_verbose) asm_printf("_opcode_fcall(%lu) counter=%lu\n", ctx->function_id, asm_call_metrics.call[ASM_CALL_FCALL].counter);
+    if (emu_verbose) asm_printf("zisk_opcode_fcall(%lu) counter=%lu\n", ctx->function_id, asm_call_metrics.call[ASM_CALL_FCALL].counter);
 #else
-    if (emu_verbose) asm_printf("_opcode_fcall(%lu)\n", ctx->function_id);
+    if (emu_verbose) asm_printf("zisk_opcode_fcall(%lu)\n", ctx->function_id);
 #endif
     if (emu_verbose)
     {
-        asm_printf("_opcode_fcall() calling Fcall() with params_size=%lu\n", ctx->params_size);
+        asm_printf("zisk_opcode_fcall() calling Fcall() with params_size=%lu\n", ctx->params_size);
         asm_raw_printf("params=");
         for (uint64_t i=0; i<ctx->params_size; i++)
         {
@@ -1259,7 +1355,7 @@ extern int _opcode_fcall(struct FcallContext * ctx)
         iresult = Fcall(ctx);
         if (iresult < 0)
         {
-            asm_printf("_opcode_fcall() failed calling Fcall() result=%d\n", iresult);
+            asm_printf("zisk_opcode_fcall() failed calling Fcall() result=%d\n", iresult);
             exit(-1);
         }
 
@@ -1279,7 +1375,7 @@ extern int _opcode_fcall(struct FcallContext * ctx)
 #ifdef DEBUG
     if (emu_verbose)
     {
-        asm_printf("_opcode_fcall() called Fcall() and got result_size=%lu\n", ctx->result_size);
+        asm_printf("zisk_opcode_fcall() called Fcall() and got result_size=%lu\n", ctx->result_size);
         asm_raw_printf("results=");
         for (uint64_t i=0; i<ctx->result_size; i++)
         {
@@ -1298,7 +1394,7 @@ extern int _opcode_fcall(struct FcallContext * ctx)
 /*********/
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bn254_curve_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bn254_curve_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1306,9 +1402,9 @@ extern int _opcode_bn254_curve_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bn254_curve_add() calling BN254CurveAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_CURVE_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_bn254_curve_add() calling BN254CurveAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_CURVE_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_bn254_curve_add() calling BN254CurveAddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bn254_curve_add() calling BN254CurveAddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1329,7 +1425,7 @@ extern int _opcode_bn254_curve_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bn254_curve_add() failed calling BN254CurveAddP() result=%d;", result);
+            asm_printf("zisk_opcode_bn254_curve_add() failed calling BN254CurveAddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1356,7 +1452,7 @@ extern int _opcode_bn254_curve_add(uint64_t * p1, uint64_t * p2)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_babyjubjub_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_babyjubjub_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1364,9 +1460,9 @@ extern int _opcode_babyjubjub_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_babyjubjub_add() calling BabyJubJubAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BABYJUBJUB_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_babyjubjub_add() calling BabyJubJubAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BABYJUBJUB_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_babyjubjub_add() calling BabyJubJubAddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_babyjubjub_add() calling BabyJubJubAddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1387,7 +1483,7 @@ extern int _opcode_babyjubjub_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_babyjubjub_add() failed calling BabyJubJubAddP() result=%d;", result);
+            asm_printf("zisk_opcode_babyjubjub_add() failed calling BabyJubJubAddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1413,7 +1509,7 @@ extern int _opcode_babyjubjub_add(uint64_t * p1, uint64_t * p2)
     return 0;
 }
 
-extern int _opcode_ed25519_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_ed25519_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1421,9 +1517,9 @@ extern int _opcode_ed25519_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_ed25519_add() calling Ed25519AddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_ED25519_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_ed25519_add() calling Ed25519AddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_ED25519_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_ed25519_add() calling Ed25519AddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_ed25519_add() calling Ed25519AddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1444,7 +1540,7 @@ extern int _opcode_ed25519_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_ed25519_add() failed calling Ed25519AddP() result=%d;", result);
+            asm_printf("zisk_opcode_ed25519_add() failed calling Ed25519AddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1470,7 +1566,7 @@ extern int _opcode_ed25519_add(uint64_t * p1, uint64_t * p2)
     return 0;
 }
 
-extern int _opcode_bn254_curve_dbl(uint64_t * address)
+extern int zisk_opcode_bn254_curve_dbl(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -1479,9 +1575,9 @@ extern int _opcode_bn254_curve_dbl(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bn254_curve_dbl() calling BN254CurveDblP() counter=%lu address=%p p1_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_CURVE_DBL].counter, address, p1);
+        asm_printf("zisk_opcode_bn254_curve_dbl() calling BN254CurveDblP() counter=%lu address=%p p1_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_CURVE_DBL].counter, address, p1);
 #else
-        asm_printf("_opcode_bn254_curve_dbl() calling BN254CurveDblP() address=%p p1_address=%p\n", address, p1);
+        asm_printf("zisk_opcode_bn254_curve_dbl() calling BN254CurveDblP() address=%p p1_address=%p\n", address, p1);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1499,7 +1595,7 @@ extern int _opcode_bn254_curve_dbl(uint64_t * address)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bn254_curve_dbl() failed calling BN254CurveDblP() result=%d;", result);
+            asm_printf("zisk_opcode_bn254_curve_dbl() failed calling BN254CurveDblP() result=%d;", result);
             exit(-1);
         }
 
@@ -1526,7 +1622,7 @@ extern int _opcode_bn254_curve_dbl(uint64_t * address)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bn254_complex_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bn254_complex_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1534,9 +1630,9 @@ extern int _opcode_bn254_complex_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bn254_complex_add() calling BN254ComplexAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_add() calling BN254ComplexAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_bn254_complex_add() calling BN254ComplexAddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_add() calling BN254ComplexAddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1557,7 +1653,7 @@ extern int _opcode_bn254_complex_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bn254_complex_add() failed calling BN254ComplexAddP() result=%d;", result);
+            asm_printf("zisk_opcode_bn254_complex_add() failed calling BN254ComplexAddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1584,7 +1680,7 @@ extern int _opcode_bn254_complex_add(uint64_t * p1, uint64_t * p2)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bn254_complex_sub(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bn254_complex_sub(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1592,9 +1688,9 @@ extern int _opcode_bn254_complex_sub(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bn254_complex_sub() calling BN254ComplexSubP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_SUB].counter, p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_sub() calling BN254ComplexSubP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_SUB].counter, p1, p2);
 #else
-        asm_printf("_opcode_bn254_complex_sub() calling BN254ComplexSubP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_sub() calling BN254ComplexSubP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1615,7 +1711,7 @@ extern int _opcode_bn254_complex_sub(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bn254_complex_sub() failed calling BN254ComplexSubP() result=%d;", result);
+            asm_printf("zisk_opcode_bn254_complex_sub() failed calling BN254ComplexSubP() result=%d;", result);
             exit(-1);
         }
 
@@ -1642,7 +1738,7 @@ extern int _opcode_bn254_complex_sub(uint64_t * p1, uint64_t * p2)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bn254_complex_mul(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bn254_complex_mul(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1650,9 +1746,9 @@ extern int _opcode_bn254_complex_mul(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bn254_complex_mul() calling BN254ComplexMulP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_MUL].counter, p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_mul() calling BN254ComplexMulP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BN254_COMPLEX_MUL].counter, p1, p2);
 #else
-        asm_printf("_opcode_bn254_complex_mul() calling BN254ComplexMulP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bn254_complex_mul() calling BN254ComplexMulP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx\n", p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx\n", p1[7], p1[6], p1[5], p1[4]);
@@ -1673,7 +1769,7 @@ extern int _opcode_bn254_complex_mul(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bn254_complex_mul() failed calling BN254ComplexMulP() result=%d;", result);
+            asm_printf("zisk_opcode_bn254_complex_mul() failed calling BN254ComplexMulP() result=%d;", result);
             exit(-1);
         }
 
@@ -1704,7 +1800,7 @@ extern int _opcode_bn254_complex_mul(uint64_t * p1, uint64_t * p2)
 /*************/
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bls12_381_curve_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bls12_381_curve_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1712,9 +1808,9 @@ extern int _opcode_bls12_381_curve_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bls12_381_curve_add() calling BLS12_381CurveAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_CURVE_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_bls12_381_curve_add() calling BLS12_381CurveAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_CURVE_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_bls12_381_curve_add() calling BLS12_381CurveAddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bls12_381_curve_add() calling BLS12_381CurveAddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[5], p1[4], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[11], p1[10], p1[9], p1[8], p1[7], p1[6]);
@@ -1735,7 +1831,7 @@ extern int _opcode_bls12_381_curve_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bls12_381_curve_add() failed calling BLS12_381CurveAddP() result=%d;", result);
+            asm_printf("zisk_opcode_bls12_381_curve_add() failed calling BLS12_381CurveAddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1761,7 +1857,7 @@ extern int _opcode_bls12_381_curve_add(uint64_t * p1, uint64_t * p2)
     return 0;
 }
 
-extern int _opcode_bls12_381_curve_dbl(uint64_t * address)
+extern int zisk_opcode_bls12_381_curve_dbl(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -1770,9 +1866,9 @@ extern int _opcode_bls12_381_curve_dbl(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bls12_381_curve_dbl() calling BLS12_381CurveDblP() counter=%lu address=%p p1_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_CURVE_DBL].counter, address, p1);
+        asm_printf("zisk_opcode_bls12_381_curve_dbl() calling BLS12_381CurveDblP() counter=%lu address=%p p1_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_CURVE_DBL].counter, address, p1);
 #else
-        asm_printf("_opcode_bls12_381_curve_dbl() calling BLS12_381CurveDblP() address=%p p1_address=%p\n", address, p1);
+        asm_printf("zisk_opcode_bls12_381_curve_dbl() calling BLS12_381CurveDblP() address=%p p1_address=%p\n", address, p1);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[5], p1[4], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[11], p1[10], p1[9], p1[8], p1[7], p1[6]);
@@ -1790,7 +1886,7 @@ extern int _opcode_bls12_381_curve_dbl(uint64_t * address)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bls12_381_curve_dbl() failed calling BLS12_381CurveDblP() result=%d;", result);
+            asm_printf("zisk_opcode_bls12_381_curve_dbl() failed calling BLS12_381CurveDblP() result=%d;", result);
             exit(-1);
         }
 
@@ -1817,7 +1913,7 @@ extern int _opcode_bls12_381_curve_dbl(uint64_t * address)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bls12_381_complex_add(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bls12_381_complex_add(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1825,9 +1921,9 @@ extern int _opcode_bls12_381_complex_add(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bls12_381_complex_add() calling BLS12_381ComplexAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_ADD].counter, p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_add() calling BLS12_381ComplexAddP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_ADD].counter, p1, p2);
 #else
-        asm_printf("_opcode_bls12_381_complex_add() calling BLS12_381ComplexAddP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_add() calling BLS12_381ComplexAddP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[5], p1[4], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[11], p1[10], p1[9], p1[8], p1[7], p1[6]);
@@ -1848,7 +1944,7 @@ extern int _opcode_bls12_381_complex_add(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bls12_381_complex_add() failed calling BLS12_381ComplexAddP() result=%d;", result);
+            asm_printf("zisk_opcode_bls12_381_complex_add() failed calling BLS12_381ComplexAddP() result=%d;", result);
             exit(-1);
         }
 
@@ -1875,7 +1971,7 @@ extern int _opcode_bls12_381_complex_add(uint64_t * p1, uint64_t * p2)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bls12_381_complex_sub(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bls12_381_complex_sub(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1883,9 +1979,9 @@ extern int _opcode_bls12_381_complex_sub(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bls12_381_complex_sub() calling BLS12_381ComplexSubP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_SUB].counter, p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_sub() calling BLS12_381ComplexSubP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_SUB].counter, p1, p2);
 #else
-        asm_printf("_opcode_bls12_381_complex_sub() calling BLS12_381ComplexSubP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_sub() calling BLS12_381ComplexSubP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[5], p1[4], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[11], p1[10], p1[9], p1[8], p1[7], p1[6]);
@@ -1906,7 +2002,7 @@ extern int _opcode_bls12_381_complex_sub(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bls12_381_complex_sub() failed calling BLS12_381ComplexSubP() result=%d;", result);
+            asm_printf("zisk_opcode_bls12_381_complex_sub() failed calling BLS12_381ComplexSubP() result=%d;", result);
             exit(-1);
         }
 
@@ -1933,7 +2029,7 @@ extern int _opcode_bls12_381_complex_sub(uint64_t * p1, uint64_t * p2)
 }
 
 // Called with two direct operands: p1 (receives the result) and p2, no parameter struct
-extern int _opcode_bls12_381_complex_mul(uint64_t * p1, uint64_t * p2)
+extern int zisk_opcode_bls12_381_complex_mul(uint64_t * p1, uint64_t * p2)
 {
     ASM_CALL_METRICS_START();
 
@@ -1941,9 +2037,9 @@ extern int _opcode_bls12_381_complex_mul(uint64_t * p1, uint64_t * p2)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("_opcode_bls12_381_complex_mul() calling BLS12_381ComplexMulP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_MUL].counter, p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_mul() calling BLS12_381ComplexMulP() counter=%lu p1_address=%p p2_address=%p\n", asm_call_metrics.call[ASM_CALL_BLS12_381_COMPLEX_MUL].counter, p1, p2);
 #else
-        asm_printf("_opcode_bls12_381_complex_mul() calling BLS12_381ComplexMulP() p1_address=%p p2_address=%p\n", p1, p2);
+        asm_printf("zisk_opcode_bls12_381_complex_mul() calling BLS12_381ComplexMulP() p1_address=%p p2_address=%p\n", p1, p2);
 #endif
         asm_printf("p1.x = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[5], p1[4], p1[3], p1[2], p1[1], p1[0]);
         asm_printf("p1.y = %lx:%lx:%lx:%lx:%lx:%lx\n", p1[11], p1[10], p1[9], p1[8], p1[7], p1[6]);
@@ -1964,7 +2060,7 @@ extern int _opcode_bls12_381_complex_mul(uint64_t * p1, uint64_t * p2)
         );
         if (result != 0)
         {
-            asm_printf("_opcode_bls12_381_complex_mul() failed calling BLS12_381ComplexMulP() result=%d;", result);
+            asm_printf("zisk_opcode_bls12_381_complex_mul() failed calling BLS12_381ComplexMulP() result=%d;", result);
             exit(-1);
         }
 
@@ -1991,7 +2087,7 @@ extern int _opcode_bls12_381_complex_mul(uint64_t * p1, uint64_t * p2)
 }
 
 
-extern uint64_t _opcode_add256(uint64_t * address)
+extern uint64_t zisk_opcode_add256(uint64_t * address)
 {
     ASM_CALL_METRICS_START();
 
@@ -2004,9 +2100,9 @@ extern uint64_t _opcode_add256(uint64_t * address)
     if (emu_verbose)
     {
 #ifdef ASM_CALL_METRICS
-        asm_printf("opcode_add256() calling Add256() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ADD256].counter, address);
+        asm_printf("zisk_opcode_add256() calling Add256() counter=%lu address=%p\n", asm_call_metrics.call[ASM_CALL_ADD256].counter, address);
 #else
-        asm_printf("opcode_add256() calling Add256() address=%p\n", address);
+        asm_printf("zisk_opcode_add256() calling Add256() address=%p\n", address);
 #endif
         asm_printf("a = %lx:%lx:%lx:%lx\n", a[3], a[2], a[1], a[0]);
         asm_printf("b = %lx:%lx:%lx:%lx\n", b[3], b[2], b[1], b[0]);
@@ -2025,7 +2121,7 @@ extern uint64_t _opcode_add256(uint64_t * address)
         int icout = Add256 (a, b, cin, c);
         if (icout < 0)
         {
-            asm_printf("_opcode_add256() failed calling Add256() cout=%d;", icout);
+            asm_printf("zisk_opcode_add256() failed calling Add256() cout=%d;", icout);
             exit(-1);
         }
         cout = (uint64_t)icout;
@@ -2044,7 +2140,7 @@ extern uint64_t _opcode_add256(uint64_t * address)
 #endif
 
 #ifdef DEBUG
-    if (emu_verbose) asm_printf("opcode_add256() called Add256()\n");
+    if (emu_verbose) asm_printf("zisk_opcode_add256() called Add256()\n");
     if (emu_verbose)
     {
         asm_printf("cout = %lu\n", cout);

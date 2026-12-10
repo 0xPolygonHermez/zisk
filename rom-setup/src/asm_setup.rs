@@ -194,7 +194,7 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
 ///
 /// The single definition of the base name. The `-mt`/`-rh`/`-mo` suffixes are added
 /// where the files are generated and resolved.
-fn asm_file_base(hash: &str, hints: bool) -> String {
+pub fn asm_file_base(hash: &str, hints: bool) -> String {
     let tag = crate::mem_config_tag();
     if hints {
         format!("{hash}{tag}-hints")
@@ -298,47 +298,70 @@ pub fn generate_assembly(
         (bin_mo_file, AsmGenerationMethod::AsmMemOp, "MO", false),
         (bin_mol_file, AsmGenerationMethod::AsmMemOpLight, "MO", true),
     ] {
-        let asm_file = file.with_extension("asm");
-        // Convert the ELF file to Zisk format and generates an assembly file
-        let rv2zk = ZiskTranspiler::new(elf);
-        let asm_file_str =
-            asm_file.to_str().context("Failed to convert asm_file path to string")?;
-        rv2zk
-            .runfile(asm_file_str.to_string(), gen_method, false, false, hints)
-            .map_err(|e| anyhow::anyhow!("Error converting ELF to assembly: {}", e))?;
+        generate_assembly_binary(
+            elf,
+            &file,
+            (gen_method, trace_target, light),
+            hints,
+            verbose,
+            emulator_asm_path,
+        )?;
+    }
 
-        // Build the emulator assembly
-        let status = Command::new("make")
-            .arg("clean")
-            .current_dir(emulator_asm_path)
-            .stdout(if verbose { Stdio::inherit() } else { Stdio::null() })
-            .stderr(if verbose { Stdio::inherit() } else { Stdio::null() })
-            .status()
-            .context("Failed to execute 'make clean' command")?;
+    Ok(())
+}
 
-        if !status.success() {
-            anyhow::bail!("'make clean' failed with exit code: {:?}", status.code());
-        }
+/// Generate one ASM binary of `elf` at `file`: transpiles the ELF to assembly (next to `file`, as
+/// `.asm`) and builds it via `make` in `emulator_asm_path`, whose toolchain must be ready (see
+/// [`ensure_ziskclib`]). The method is its generation method with the Makefile's `TRACE_TARGET`
+/// and `MOPS_LIGHT`.
+pub fn generate_assembly_binary(
+    elf: &[u8],
+    file: &Path,
+    (gen_method, trace_target, light): (AsmGenerationMethod, &str, bool),
+    hints: bool,
+    verbose: bool,
+    emulator_asm_path: &str,
+) -> Result<(), anyhow::Error> {
+    let asm_file = file.with_extension("asm");
+    // Convert the ELF file to Zisk format and generates an assembly file
+    let rv2zk = ZiskTranspiler::new(elf);
+    let asm_file_str = asm_file.to_str().context("Failed to convert asm_file path to string")?;
+    rv2zk
+        .runfile(asm_file_str.to_string(), gen_method, false, false, hints)
+        .map_err(|e| anyhow::anyhow!("Error converting ELF to assembly: {}", e))?;
 
-        let out_file_str = file.to_str().context("Failed to convert output file path to string")?;
+    // Build the emulator assembly
+    let status = Command::new("make")
+        .arg("clean")
+        .current_dir(emulator_asm_path)
+        .stdout(if verbose { Stdio::inherit() } else { Stdio::null() })
+        .stderr(if verbose { Stdio::inherit() } else { Stdio::null() })
+        .status()
+        .context("Failed to execute 'make clean' command")?;
 
-        let status = Command::new("make")
-            .arg(format!("EMU_PATH={}", asm_file_str))
-            .arg(format!("OUT_PATH={}", out_file_str))
-            .arg(format!("TRACE_TARGET={trace_target}"))
-            .arg(format!("MOPS_LIGHT={}", if light { 1 } else { 0 }))
-            // The memory the emulator reserves must match this build's zisk-core
-            .arg(format!("INPUT_2GB={}", (MAX_INPUT_SIZE == INPUT_WINDOW_SIZE) as u8))
-            .arg(format!("RAM_2GB={}", (RAM_SIZE == RAM_WINDOW_SIZE) as u8))
-            .current_dir(emulator_asm_path)
-            .stdout(if verbose { Stdio::inherit() } else { Stdio::null() })
-            .stderr(if verbose { Stdio::inherit() } else { Stdio::null() })
-            .status()
-            .context("Failed to execute 'make' command")?;
+    if !status.success() {
+        anyhow::bail!("'make clean' failed with exit code: {:?}", status.code());
+    }
 
-        if !status.success() {
-            anyhow::bail!("'make' failed with exit code: {:?}", status.code());
-        }
+    let out_file_str = file.to_str().context("Failed to convert output file path to string")?;
+
+    let status = Command::new("make")
+        .arg(format!("EMU_PATH={}", asm_file_str))
+        .arg(format!("OUT_PATH={}", out_file_str))
+        .arg(format!("TRACE_TARGET={trace_target}"))
+        .arg(format!("MOPS_LIGHT={}", if light { 1 } else { 0 }))
+        // The memory the emulator reserves must match this build's zisk-core
+        .arg(format!("INPUT_2GB={}", (MAX_INPUT_SIZE == INPUT_WINDOW_SIZE) as u8))
+        .arg(format!("RAM_2GB={}", (RAM_SIZE == RAM_WINDOW_SIZE) as u8))
+        .current_dir(emulator_asm_path)
+        .stdout(if verbose { Stdio::inherit() } else { Stdio::null() })
+        .stderr(if verbose { Stdio::inherit() } else { Stdio::null() })
+        .status()
+        .context("Failed to execute 'make' command")?;
+
+    if !status.success() {
+        anyhow::bail!("'make' failed with exit code: {:?}", status.code());
     }
 
     Ok(())

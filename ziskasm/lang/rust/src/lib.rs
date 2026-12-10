@@ -418,18 +418,16 @@ zkvmcall! {
     ///
     /// # Safety
     /// `a`, `m` must point to valid `[u64; 4]`; `result` to a writable `[u64; 4]`.
-    /// `m` must be nonzero: `m == 0` aborts the emulator.
+    /// `m == 0` returns 0 (no inverse) and `m == 1` writes 0 and returns 1, without a hint.
     fn zkvm_zisklib_inv_mod256(a: *const u64, m: *const u64, result: *mut u64) -> u64
 }
 
 /// Modular inverse: `a^(-1) mod modulus`, or `None` if it does not exist (i.e.
-/// `gcd(a, modulus) > 1`). `modulus == 0` yields `None`. The ziskasm routine hints
-/// the result and verifies it (`a·inv ≡ 1 (mod m)` with `inv < m`, or a gcd witness
-/// for non-existence) before returning.
+/// `gcd(a, modulus) > 1`). `modulus == 0` yields `None` and `modulus == 1` yields
+/// `Some(0)`. For a larger modulus the ziskasm routine hints the result and verifies it
+/// (`a·inv ≡ 1 (mod m)` with `inv < m`, or a gcd witness for non-existence) before
+/// returning.
 pub fn inv_mod256(a: &[u64; 4], modulus: &[u64; 4]) -> Option<[u64; 4]> {
-    if modulus == &ZERO_256 {
-        return None;
-    }
     let mut result = [0u64; 4];
     // SAFETY: `a`, `modulus` are valid `[u64; 4]`; `result` is a writable `[u64; 4]`.
     let has_inv =
@@ -807,8 +805,9 @@ pub fn bls12_381_verify_kzg_proof(
 zkvmcall! {
     /// EIP-198 modular exponentiation `base^exp mod modulus` over little-endian u64
     /// limb arrays, a zkvmcall to `zisklib_modexp_u64_c`. Handles arbitrary-precision
-    /// operands (radix-2^256 with hint-verified division). Writes the result limbs to
-    /// `result` (little-endian) and returns the number of u64 limbs written.
+    /// operands (radix-2^256 with hint-verified division). Writes the result to `result`
+    /// (little-endian) and returns the count of its significant limbs (a multiple of 4);
+    /// the rest of the `modulus_len.next_multiple_of(4).max(4)` limbs are zeroed.
     ///
     /// # Safety
     /// `base`/`exp`/`modulus` point to their respective `*_len` readable u64s, with
@@ -838,16 +837,17 @@ zkvmcall! {
 pub const MODEXP_MAX_LIMBS: usize = 132;
 
 /// Ergonomic API over [`zkvm_zisklib_modexp_u64_c`]: computes `base^exp mod modulus`
-/// where all operands are little-endian u64 limb slices. Writes the result limbs
-/// to `result` and returns the number of limbs written (edge cases and single-U256
-/// moduli return 4; larger moduli return `ceil(modulus_len/4) * 4`).
+/// where all operands are little-endian u64 limb slices. Writes the result to
+/// `result` and returns the count of its significant limbs (a multiple of 4); the
+/// rest of the `modulus.len().next_multiple_of(4).max(4)` limbs are zeroed.
 ///
-/// Each operand must be non-empty and at most [`MODEXP_MAX_LIMBS`] limbs.
+/// Each operand must be non-empty and at most [`MODEXP_MAX_LIMBS`] limbs. `base` must have
+/// no leading zero limbs (zero is one limb) or the program may end; `exp` and `modulus` may.
 ///
 /// # Panics
 /// - If `result` is too small for the maximum the callee can write
 ///   (`modulus.len().next_multiple_of(4).max(4)` limbs). Without this check a short
-///   `result` would be written past its end by the edge-case paths, which return four
+///   `result` would be written past its end by the edge-case paths, which write four
 ///   limbs whatever `modulus` is.
 /// - If any operand is empty. The routine assumes at least one limb each (the same
 ///   precondition the ziskos reference `modexp` documents and debug-asserts); an

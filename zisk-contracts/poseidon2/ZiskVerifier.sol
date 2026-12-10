@@ -22,10 +22,10 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     function getRootCVadcopFinal() external pure returns (bytes32) {
         return bytes32(
             abi.encodePacked(
-                uint64(7235627588029747190),
-                uint64(4964294244843319518),
-                uint64(15944021041411876293),
-                uint64(9165814394267558940)));
+                uint64(8144095657618578675),
+                uint64(14944709139995323390),
+                uint64(16271205650433746749),
+                uint64(13072610071171042602)));
     }
 
     uint256 internal constant _RFIELD =

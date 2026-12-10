@@ -3,6 +3,7 @@ require "std_range_check.pil"
 require "operations.pil"
 require "opids.pil"
 require "arith_eq_lt_table.pil"
+require "arith_eq_carry_range.pil"
 
 airtemplate ArithEq384(const int N) {
     /*
@@ -54,13 +55,12 @@ airtemplate ArithEq384(const int N) {
     const int CHUNK_SIZE = 2**CHUNK_BITS;
     const int CHUNK_MAX = CHUNK_SIZE - 1;
 
-    // TODO: carry min and max!!
     const int Q_HSC_BITS = 22; // Number of bits for high safe chunk of q
     const int Q_HSC_MAX = 2**Q_HSC_BITS-1;
 
-    const int CARRY_BITS = 22;
-    const int CARRY_MIN = -(2**CARRY_BITS - 1);
-    const int CARRY_MAX = 2**CARRY_BITS;
+    // Shared by the arith-eq machines, see arith_eq_carry_range.pil.
+    const int CARRY_MIN = ARITH_EQ_CARRY_MIN;
+    const int CARRY_MAX = ARITH_EQ_CARRY_MAX;
 
     const int EQS = 11;     // Number of equations
     const int OPS = 6;      // Number of operations

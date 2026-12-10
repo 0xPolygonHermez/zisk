@@ -280,7 +280,7 @@ impl AsmResources {
     /// in flow control only when `is_first_process` — the rank that actually
     /// spawns `AsmRunnerRH` (gated by the same flag, passed as `has_rom_sm`
     /// to `EmulatorAsm::execute`). On other ranks the C RH child is alive but
-    /// idle: it never enters `_wait_for_prec_avail`, so its
+    /// idle: it never enters `zisk_wait_for_prec_avail`, so its
     /// `precompile_read_address` stays at 0 forever. Including it in
     /// `HintsShmem::submit`'s slowest-consumer wait would wedge the producer
     /// once a job's cumulative hint output exceeds the ~128 MB buffer.
@@ -345,10 +345,10 @@ impl AsmResources {
     }
 
     /// Soft-reset the C children: set `ResetFlag=1` and post `sem_input_avail`
-    /// so children stuck in `_wait_for_input_avail` wake immediately, see the
-    /// flag, and abort. Children stuck in `_wait_for_prec_avail` are NOT woken
+    /// so children stuck in `zisk_wait_for_input_avail` wake immediately, see the
+    /// flag, and abort. Children stuck in `zisk_wait_for_prec_avail` are NOT woken
     /// explicitly — they exit on the next `sem_timedwait` expiry (≤ 5 s, see
-    /// `c_provided.c::_wait_for_prec_avail`) when they re-check the flag.
+    /// `c_provided.c::zisk_wait_for_prec_avail`) when they re-check the flag.
     /// `RECOVERY_TIMEOUT` covers that slip.
     pub fn signal_cancellation(&self) -> ExecutorResult<()> {
         self.shared.shmem_inputs.signal_reset().map_err(ExecutorError::asm_backend)
@@ -371,6 +371,43 @@ impl AsmResources {
         }
         // Resets `shmem_inputs`, which the stream writes through.
         self.shared.inputs_stream.lock().unwrap_or_else(std::sync::PoisonError::into_inner).reset();
+    }
+
+    /// Completes a rewind that the previous job's end could not finish
+    /// ([`ZiskStream::settle`]): a batch of an old hints or input source was still in its
+    /// processor then, and may have written since. Call it before the next job's hints or
+    /// input arrive, by any path, and before [`Self::activate`] rebinds the semaphores the
+    /// batch may still be writing through.
+    ///
+    /// # Errors
+    ///
+    /// Whenever a rewind was pending: the batch may have written over data already streamed
+    /// for the next job, which must not run on it. Once the batch has left, the hints and input
+    /// are rewound, so the job after starts clean. While it is still there (after a few seconds
+    /// of waiting), nothing is rewound and the rewind stays pending.
+    pub fn settle(&self) -> ExecutorResult<()> {
+        let hints = match &self.shared.hints_stream {
+            Some(stream) => stream
+                .lock_or_poison("hints_stream")?
+                .settle()
+                .map_err(ExecutorError::asm_backend)?,
+            None => false,
+        };
+        let mut inputs = self.shared.inputs_stream.lock_or_poison("inputs_stream")?;
+        let input = inputs.settle().map_err(ExecutorError::asm_backend)?;
+        if !hints && !input {
+            return Ok(());
+        }
+        if !input {
+            // The hints processor writes input hints through `shmem_inputs`.
+            inputs.reset();
+        }
+        Err(ExecutorError::AsmBackend(
+            "a batch of the previous job's hints or input source was still writing when that \
+             job ended; the hints and input are rewound, and this job is refused so that it \
+             does not run on what the batch wrote"
+                .to_string(),
+        ))
     }
 
     /// Returns the configuration for the ASM resources.

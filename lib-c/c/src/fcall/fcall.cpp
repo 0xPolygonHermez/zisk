@@ -1,5 +1,4 @@
 #include "fcall.hpp"
-#include "../keccakf_cache/keccakf_cache.hpp"
 #include "../common/utils.hpp"
 #include "../common/globals.hpp"
 #include "../bn254/bn254_fe.hpp"
@@ -126,16 +125,6 @@ int Fcall (
         case FCALL_BIGINT_DIV_ID:
         {
             iresult = BigIntDivCtx(ctx);
-            break;
-        }
-        case FCALL_SET_KECCAKF_CACHE_INDEX_ID:
-        {
-            iresult = KeccakfCacheSetIndexCtx(ctx);
-            break;
-        }
-        case FCALL_GET_KECCAKF_CACHE_INDEX_ID:
-        {
-            iresult = KeccakfCacheGetIndexCtx(ctx);
             break;
         }
         case FCALL_ED25519_FP_SQRT_RATIO_ID:
@@ -1025,6 +1014,7 @@ int Uint256InvCtx (
 //                    _r[9..12] = qm: modulus / gcd (zeroed when flag == 1)
 // On the no-inverse path (flag == 0) the gcd together with the cofactors qa, qm form a
 // witness that gcd(a, modulus) > 1, mirroring the Rust host implementation.
+// It assumes that modulus != 0 and fails otherwise.
 int Uint256InvMod (
     const uint64_t * _a, // 4 x 64 bits (a) + 4 x 64 bits (modulus)
           uint64_t * _r  // 1 x 64 bits (flag) + 12 x 64 bits (w, qa, qm)
@@ -1033,6 +1023,12 @@ int Uint256InvMod (
     mpz_class a, modulus;
     array2scalar(_a, a);
     array2scalar(_a + 4, modulus);
+
+    if (modulus == 0)
+    {
+        printf("Uint256InvMod() Modulus is zero\n");
+        return -1;
+    }
 
     mpz_class inv;
     int exists = mpz_invert(inv.get_mpz_t(), a.get_mpz_t(), modulus.get_mpz_t());
@@ -1183,12 +1179,17 @@ int BinDecompCtx (
                 started = true;
             }
 
-            // If started, record the bit
+            // If started, record the bit, after checking it fits in result[1..]
             if (started)
             {
+                if (1 + ctx->result_size >= FCALL_RESULT_MAX_SIZE)
+                {
+                    printf("BinDecompCtx() Bit length exceeds %d bits\n", FCALL_RESULT_MAX_SIZE - 1);
+                    ctx->result_size = 0;
+                    return -1;
+                }
                 ctx->result[1 + ctx->result_size] = bit;
                 ctx->result_size += 1;
-                assert(ctx->result_size < FCALL_RESULT_MAX_SIZE);
             }
         }
     }
@@ -1367,52 +1368,6 @@ int InverseFnEcR1Ctx (
         ctx->result_size = 0;
     }
     return iresult;
-}
-
-/********************/
-/* KECCAK-F CACHE   */
-/********************/
-
-// Asks the cache to register the input state of the next Keccak-f that is executed under the
-// index given as the only parameter. Returns no result
-int KeccakfCacheSetIndexCtx (
-    struct FcallContext * ctx  // fcall context
-)
-{
-    if (ctx->params_size != 1)
-    {
-        printf("KeccakfCacheSetIndexCtx() got params_size=%lu, expected 1\n", ctx->params_size);
-        return -1;
-    }
-    if (ctx->params[0] == KECCAKF_CACHE_INDEX_NOT_FOUND)
-    {
-        printf("KeccakfCacheSetIndexCtx() got the reserved not-found index 0x%lx\n", ctx->params[0]);
-        return -1;
-    }
-
-    keccakf_cache_pending_index = ctx->params[0];
-
-    ctx->result_size = 0;
-    return 0;
-}
-
-// Returns the index the Keccak-f input state given as parameters (25 words) was registered
-// under, or KECCAKF_CACHE_INDEX_NOT_FOUND if it has not been cached
-int KeccakfCacheGetIndexCtx (
-    struct FcallContext * ctx  // fcall context
-)
-{
-    if (ctx->params_size != KECCAKF_STATE_WORDS)
-    {
-        printf("KeccakfCacheGetIndexCtx() got params_size=%lu, expected %d\n",
-            ctx->params_size, KECCAKF_STATE_WORDS);
-        return -1;
-    }
-
-    ctx->result[0] = keccakf_cache_get_index(ctx->params);
-
-    ctx->result_size = 1;
-    return 1;
 }
 
 /***************/

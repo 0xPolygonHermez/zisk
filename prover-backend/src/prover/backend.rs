@@ -15,7 +15,7 @@ use proofman_common::{ProofCtx, ProofOptions, RowInfo};
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
 use proofman_verifier::VadcopFinalProof;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 use zisk_asm_runner::HintsShmem;
@@ -299,7 +299,6 @@ impl ProverBackend {
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         _mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)> {
         let debug_info = create_debug_info(debug_info, self.proving_key_path.clone())?;
@@ -331,7 +330,7 @@ impl ProverBackend {
         self.proofman
             .compute_witness_from_lib(
                 &debug_info,
-                ProofOptions::new(false, false, false, false, false, minimal_memory),
+                ProofOptions::new(false, false, false, false, false, false),
             )
             .map_err(|e| anyhow::anyhow!("Error generating execution: {}", e))?;
 
@@ -432,7 +431,7 @@ impl ProverBackend {
                     true,
                     minimal,
                     prover_options.verify_proofs,
-                    prover_options.minimal_memory,
+                    false,
                 ),
                 ProvePhase::Full,
             )
@@ -728,6 +727,52 @@ impl ProverBackend {
 
     pub(crate) fn aggregation_arity(&self) -> usize {
         self.proofman.aggregation_arity()
+    }
+
+    pub(crate) fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        let pctx = self.proofman.get_wcm().get_pctx();
+        let mut beyond_plan: BTreeMap<(usize, usize), i64> = BTreeMap::new();
+        for instance in pctx.dctx_get_instances() {
+            *beyond_plan.entry((instance.airgroup_id, instance.air_id)).or_insert(0) += 1;
+        }
+        let (execution, _) = self.execution_result()?;
+        for planned in execution.plan {
+            *beyond_plan.entry((planned.airgroup_id, planned.air_id)).or_insert(0) -=
+                planned.count as i64;
+        }
+        Ok(beyond_plan
+            .into_iter()
+            .filter(|(_, instances)| *instances > 0)
+            .map(|((airgroup_id, air_id), instances)| {
+                (pctx.global_info.airs[airgroup_id][air_id].name.clone(), instances as usize)
+            })
+            .collect())
+    }
+
+    pub(crate) fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        let pctx = self.proofman.get_wcm().get_pctx();
+        let mut weights = BTreeMap::new();
+        for (airgroup_id, airs) in pctx.global_info.airs.iter().enumerate() {
+            for (air_id, air) in airs.iter().enumerate() {
+                let weight = pctx.get_weight(airgroup_id, air_id)
+                    + pctx.get_recursion_weight(airgroup_id, air_id)
+                    + pctx.get_compressor_weight(airgroup_id, air_id);
+                weights.insert(air.name.clone(), weight);
+            }
+        }
+        weights
+    }
+
+    pub(crate) fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        let pctx = self.proofman.get_wcm().get_pctx();
+        let mut sizes = BTreeMap::new();
+        for (airgroup_id, airs) in pctx.global_info.airs.iter().enumerate() {
+            for (air_id, air) in airs.iter().enumerate() {
+                let size = pctx.global_info.get_air_r1_batch_size(airgroup_id, air_id);
+                sizes.insert(air.name.clone(), size);
+            }
+        }
+        sizes
     }
 
     pub(crate) fn reset_aggregation_state(&self) {

@@ -20,6 +20,11 @@ on:
         required: false
         type: boolean
         default: false
+      verify_with_release_keys:
+        description: "Verify proofs under the release keys (keys.rs)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref || github.run_id }}
@@ -228,6 +233,9 @@ jobs:
       # blake3 is the default everywhere; the nightly run is the one that keeps
       # covering Poseidon1.
       HASH_MODE: ${{ (github.event_name == 'schedule' || inputs.use_poseidon1_setup) && 'Poseidon1' || 'blake3' }}
+      # Read by verify_proof (tools/test-env/utils.sh). Passes only once keys.rs matches the
+      # setup built here, as it must before a release: always on for PRs into main.
+      VERIFY_WITH_RELEASE_KEYS: ${{ (inputs.verify_with_release_keys || github.base_ref == 'main') && '1' || '0' }}
 
     steps:
       - name: Fix workspace permissions
@@ -321,6 +329,7 @@ jobs:
           .github/scripts/docker_exec.sh \
             -u ziskuser \
             -e ONLY_CPU="1" \
+            -e VERIFY_WITH_RELEASE_KEYS="${VERIFY_WITH_RELEASE_KEYS}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./test_sha_hasher.sh
@@ -330,6 +339,7 @@ jobs:
         run: |
           .github/scripts/docker_exec.sh \
             -u ziskuser \
+            -e VERIFY_WITH_RELEASE_KEYS="${VERIFY_WITH_RELEASE_KEYS}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./test_sha_hasher.sh
@@ -339,6 +349,7 @@ jobs:
         run: |
           .github/scripts/docker_exec.sh \
             -u ziskuser \
+            -e VERIFY_WITH_RELEASE_KEYS="${VERIFY_WITH_RELEASE_KEYS}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./test_diagnostic.sh
@@ -365,6 +376,7 @@ jobs:
             -u ziskuser \
             -e ZEC_GUEST="${ZEC_GUEST}" \
             -e BLOCK_INPUTS_SINGLE="mainnet_26235156_91_5_zec_ziskethone.bin,mainnet_26235168_260_29_zec_ziskethone.bin" \
+            -e VERIFY_WITH_RELEASE_KEYS="${VERIFY_WITH_RELEASE_KEYS}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./test_eth_block.sh
@@ -414,6 +426,7 @@ jobs:
       ZISK_GHA: "1"
       ZISK_REPO_DIR: ${{ github.workspace }}
       TERM: xterm
+      VERIFY_WITH_RELEASE_KEYS: ${{ (inputs.verify_with_release_keys || github.base_ref == 'main') && '1' || '0' }}
     steps:
       - name: Check Rust version
         run: rustc --version

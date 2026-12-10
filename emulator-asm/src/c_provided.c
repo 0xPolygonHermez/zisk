@@ -66,10 +66,10 @@ extern uint64_t reg_39;
 #endif
 
 // Used for debugging purposes
-extern int _print_regs()
+extern int zisk_print_regs()
 {
 #ifdef PRINT_REGS
-    asm_raw_printf("print_regs()\n");
+    asm_raw_printf("zisk_print_regs()\n");
     asm_raw_printf("\treg[ 0]=%lu=0x%lx=@%p\n", reg_0,  reg_0,  &reg_0);
     asm_raw_printf("\treg[ 1]=%lu=0x%lx=@%p\n", reg_1,  reg_1,  &reg_1);
     asm_raw_printf("\treg[ 2]=%lu=0x%lx=@%p\n", reg_2,  reg_2,  &reg_2);
@@ -126,7 +126,7 @@ struct timeval print_pc_tv;
 #endif
 
 // Used for debugging purposes
-extern int _print_pc (uint64_t pc, uint64_t c)
+extern int zisk_print_pc (uint64_t pc, uint64_t c)
 {
 
 #ifdef PRINT_PC_DURATION
@@ -137,7 +137,7 @@ extern int _print_pc (uint64_t pc, uint64_t c)
         if (duration > 900)
         {
             uint64_t chunk = print_pc_counter / chunk_size;
-            asm_printf("print_pc() pc=%lx counter=%lu sec=%ld usec=%ld duration=%lu chunk=%lu\n", pc, print_pc_counter, tv.tv_sec, tv.tv_usec, duration, chunk);
+            asm_printf("zisk_print_pc() pc=%lx counter=%lu sec=%ld usec=%ld duration=%lu chunk=%lu\n", pc, print_pc_counter, tv.tv_sec, tv.tv_usec, duration, chunk);
             fflush(stdout);
         }
         print_pc_tv = tv;
@@ -207,7 +207,7 @@ uint64_t sync_duration = 0;
 #endif
 
 // Called by the assembly to notify that a chunk is done and its trace is ready to be consumed
-extern void _chunk_done()
+extern void zisk_chunk_done()
 {
 #ifdef CHUNK_DONE_DURATION
     chunk_done_counter++;
@@ -218,7 +218,7 @@ extern void _chunk_done()
         uint64_t duration = TimeDiff(chunk_done_tv, tv);
         if (duration > 5000)
         {
-            asm_printf("chunk_done() counter=%lu sec=%lu usec=%lu duration=%lu\n", chunk_done_counter, tv.tv_sec, tv.tv_usec, duration);
+            asm_printf("zisk_chunk_done() counter=%lu sec=%lu usec=%lu duration=%lu\n", chunk_done_counter, tv.tv_sec, tv.tv_usec, duration);
         }
         chunk_done_tv = tv;
     }
@@ -233,7 +233,7 @@ extern void _chunk_done()
 #ifdef CHUNK_DONE_SYNC_DURATION
     gettimeofday(&sync_stop, NULL);
     sync_duration += TimeDiff(sync_start, sync_stop);
-    asm_printf("chunk_done() sync_duration=%lu\n", sync_duration);
+    asm_printf("zisk_chunk_done() sync_duration=%lu\n", sync_duration);
 #endif
 
     // Notify the caller that a new chunk is done and its trace is ready to be consumed
@@ -252,7 +252,7 @@ extern void _chunk_done()
 
 // Called by the assembly to reallocate the trace when needed, e.g. for the next chunk,
 // to increase the trace size by another chunk size
-extern void _realloc_trace (void)
+extern void zisk_realloc_trace (void)
 {
     // Increase realloc counter
     realloc_counter++;
@@ -261,7 +261,7 @@ extern void _realloc_trace (void)
     trace_map_next_chunk();
 
 #ifdef DEBUG
-    if (verbose) asm_printf("realloc_trace() realloc counter=%lu trace_address=0x%lx trace_size=%lu=%lx max_address=0x%lx trace_address_threshold=0x%lx chunk_size=%lu\n", realloc_counter, trace_address, trace_size, trace_size, trace_address + trace_size, trace_address_threshold, chunk_size);
+    if (verbose) asm_printf("zisk_realloc_trace() realloc counter=%lu trace_address=0x%lx trace_size=%lu=%lx max_address=0x%lx trace_address_threshold=0x%lx chunk_size=%lu\n", realloc_counter, trace_address, trace_size, trace_size, trace_address + trace_size, trace_address_threshold, chunk_size);
 #endif
 }
 
@@ -270,12 +270,12 @@ extern void _realloc_trace (void)
 /*********************************/
 
 // Called by the assembly when prec_written == prec_read, to wait for new precompile results to be available
-int _wait_for_prec_avail (void)
+int zisk_wait_for_prec_avail (void)
 {
     // Increment wait counter
     wait_prec_avail_counter++;
 
-    //asm_printf("wait_for_prec_avail() counter=%lu\n", wait_prec_avail_counter);
+    //asm_printf("zisk_wait_for_prec_avail() counter=%lu\n", wait_prec_avail_counter);
 
     // Sync control output shared memory so that the writer can see the precompile reads we have
     // done, and thus update the precompile_written_address if needed
@@ -316,19 +316,19 @@ int _wait_for_prec_avail (void)
         int result = clock_gettime(CLOCK_REALTIME, &ts);
         if (result == -1)
         {
-            asm_printf("ERROR: wait_for_prec_avail() failed calling clock_gettime() errno=%d=%s\n", errno, strerror(errno));
+            asm_printf("ERROR: zisk_wait_for_prec_avail() failed calling clock_gettime() errno=%d=%s\n", errno, strerror(errno));
             exit(-1);
         }
         ts.tv_sec += 5; // 5 seconds timeout
 
-        //asm_printf("_wait_for_prec_avail() calling sem_wait precompile_written_address=%lu precompile_read_address=%lu\n", *precompile_written_address, *precompile_read_address);
+        //asm_printf("zisk_wait_for_prec_avail() calling sem_wait precompile_written_address=%lu precompile_read_address=%lu\n", *precompile_written_address, *precompile_read_address);
         if (wait_flag) *waiting_for_precompile_address = wait_prec_avail_counter << 1; // Leave a mark in shmem that we are waiting; for debugging purposes
         result = sem_timedwait(sem_prec_avail, &ts);
         if (wait_flag) *waiting_for_precompile_address = (wait_prec_avail_counter << 1) + 1; // Clear the mark in shmem that we are waiting; for debugging purposes
-        //asm_printf("_wait_for_prec_avail() called sem_wait precompile_written_address=%lu precompile_read_address=%lu\n", *precompile_written_address, *precompile_read_address);
+        //asm_printf("zisk_wait_for_prec_avail() called sem_wait precompile_written_address=%lu precompile_read_address=%lu\n", *precompile_written_address, *precompile_read_address);
         if ((result == -1) && (errno != ETIMEDOUT))
         {
-            asm_printf("ERROR: wait_for_prec_avail() failed calling sem_wait(%s) errno=%d=%s\n", sem_prec_avail_name, errno, strerror(errno));
+            asm_printf("ERROR: zisk_wait_for_prec_avail() failed calling sem_wait(%s) errno=%d=%s\n", sem_prec_avail_name, errno, strerror(errno));
             exit(-1);
         }
 
@@ -340,12 +340,12 @@ int _wait_for_prec_avail (void)
 
         if (*precompile_exit_address != 0)
         {
-            asm_printf("ERROR: wait_for_prec_avail() found precompile_exit_address=%lu\n", *precompile_exit_address);
+            asm_printf("ERROR: zisk_wait_for_prec_avail() found precompile_exit_address=%lu\n", *precompile_exit_address);
             exit(-1);
         }
         if (*precompile_reset_address != 0)
         {
-            asm_printf("INFO: wait_for_prec_avail() found precompile_reset_address=%lu, aborting emulation\n", *precompile_reset_address);
+            asm_printf("INFO: zisk_wait_for_prec_avail() found precompile_reset_address=%lu, aborting emulation\n", *precompile_reset_address);
             return 1;
         }
         if (*precompile_written_address > *precompile_read_address)
@@ -360,7 +360,7 @@ int _wait_for_prec_avail (void)
         }
     }
 
-    asm_printf("ERROR: wait_for_prec_avail() unreachable code\n");
+    asm_printf("ERROR: zisk_wait_for_prec_avail() unreachable code\n");
     exit(-1);
 }
 
@@ -369,12 +369,12 @@ int _wait_for_prec_avail (void)
 /****************************/
 
 // Called by the assembly when input_written == input_read, to wait for new input to be available
-int _wait_for_input_avail (uint64_t required_input_bytes)
+int zisk_wait_for_input_avail (uint64_t required_input_bytes)
 {
     // Increment wait counter
     wait_input_avail_counter++;
 
-    //asm_printf("wait_for_input_avail() required_input_bytes=%lu counter=%lu\n", required_input_bytes, wait_input_avail_counter);
+    //asm_printf("zisk_wait_for_input_avail() required_input_bytes=%lu counter=%lu\n", required_input_bytes, wait_input_avail_counter);
 
     // Make sure the input available semaphore is reset before checking the condition,
     // since the caller may have posted it (even several times) before we called sem_wait()
@@ -406,19 +406,19 @@ int _wait_for_input_avail (uint64_t required_input_bytes)
         int result = clock_gettime(CLOCK_REALTIME, &ts);
         if (result == -1)
         {
-            asm_printf("ERROR: wait_for_input_avail() failed calling clock_gettime() errno=%d=%s\n", errno, strerror(errno));
+            asm_printf("ERROR: zisk_wait_for_input_avail() failed calling clock_gettime() errno=%d=%s\n", errno, strerror(errno));
             exit(-1);
         }
         ts.tv_sec += 5; // 5 seconds timeout
 
-        //asm_printf("_wait_for_input_avail() calling sem_wait input_written_address=%lu required_input_bytes=%lu\n", *input_written_address, required_input_bytes);
+        //asm_printf("zisk_wait_for_input_avail() calling sem_wait input_written_address=%lu required_input_bytes=%lu\n", *input_written_address, required_input_bytes);
         if (wait_flag) *waiting_for_input_address = wait_input_avail_counter << 1; // Leave a mark in shmem that we are waiting; for debugging purposes
         result = sem_timedwait(sem_input_avail, &ts);
         if (wait_flag) *waiting_for_input_address = (wait_input_avail_counter << 1) + 1; // Clear the mark in shmem that we are waiting; for debugging purposes
-        //asm_printf("_wait_for_input_avail() called sem_wait input_written_address=%lu required_input_bytes=%lu\n", *input_written_address, required_input_bytes);
+        //asm_printf("zisk_wait_for_input_avail() called sem_wait input_written_address=%lu required_input_bytes=%lu\n", *input_written_address, required_input_bytes);
         if ((result == -1) && (errno != ETIMEDOUT))
         {
-            asm_printf("ERROR: wait_for_input_avail() failed calling sem_wait(%s) errno=%d=%s\n", sem_input_avail_name, errno, strerror(errno));
+            asm_printf("ERROR: zisk_wait_for_input_avail() failed calling sem_wait(%s) errno=%d=%s\n", sem_input_avail_name, errno, strerror(errno));
             exit(-1);
         }
 
@@ -430,12 +430,12 @@ int _wait_for_input_avail (uint64_t required_input_bytes)
 
         if (*precompile_exit_address != 0)
         {
-            asm_printf("ERROR: wait_for_input_avail() found precompile_exit_address=%lu\n", *precompile_exit_address);
+            asm_printf("ERROR: zisk_wait_for_input_avail() found precompile_exit_address=%lu\n", *precompile_exit_address);
             exit(-1);
         }
         if (*precompile_reset_address != 0)
         {
-            asm_printf("INFO: wait_for_input_avail() found precompile_reset_address=%lu, aborting emulation\n", *precompile_reset_address);
+            asm_printf("INFO: zisk_wait_for_input_avail() found precompile_reset_address=%lu, aborting emulation\n", *precompile_reset_address);
             return 1;
         }
         if (*input_written_address >= required_input_bytes)
@@ -450,6 +450,6 @@ int _wait_for_input_avail (uint64_t required_input_bytes)
         }
     }
 
-    asm_printf("ERROR: wait_for_input_avail() unreachable code\n");
+    asm_printf("ERROR: zisk_wait_for_input_avail() unreachable code\n");
     exit(-1);
 }

@@ -3,6 +3,7 @@ require "std_range_check.pil"
 require "operations.pil"
 require "opids.pil"
 require "arith_eq_lt_table.pil"
+require "arith_eq_carry_range.pil"
 
 // Twisted-Edwards complete point addition, one operation per instantiated curve.
 //
@@ -122,9 +123,9 @@ airtemplate TwistedEdwards (const int N = 2**18, const int curves = TE_ALL) {
     const int Q_HSC_BITS = 22; // Number of bits for high safe chunk of q
     const int Q_HSC_MAX = 2**Q_HSC_BITS-1;
 
-    const int CARRY_BITS = 22;
-    const int CARRY_MIN = -(2**CARRY_BITS - 1);
-    const int CARRY_MAX = 2**CARRY_BITS;
+    // Shared by the arith-eq machines, see arith_eq_carry_range.pil.
+    const int CARRY_MIN = ARITH_EQ_CARRY_MIN;
+    const int CARRY_MAX = ARITH_EQ_CARRY_MAX;
 
     const int EQS = 7;                                  // Number of equations per curve
     const int OPS = use_babyjubjub + use_ed25519;       // Number of operations (one add per curve)

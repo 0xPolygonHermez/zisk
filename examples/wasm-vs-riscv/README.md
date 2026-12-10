@@ -83,6 +83,61 @@ whatever its length. RISC-V even uses more kinds of state machine here (the four
 for its `memcpy`). The ratio rises towards the cost ratio as programs grow and the main and
 memory instances dominate.
 
+### Computation without calls, calls without computation
+
+Five workloads, each isolating one property:
+
+- **`compute`**: all the work in one function, with no calls. Each round runs 8 BLAKE2b-style
+  G mixes over a 16-word state kept in registers, does two 64-bit multiplications, one load and
+  one store in a 2 KiB table, and takes a data-dependent branch. Indices are masked, so there
+  are no bounds checks that could call the panic handler. There is also no `u128` and no
+  floating point. The kernel has no `call` (wasm) and no `jal`/`jalr` (RISC-V) in its
+  disassembly.
+- **`call_leaf`, `call_chain`, `call_args`, `call_indirect`**: 8 calls per unit, with callee
+  bodies of one or two operations, so the cost is almost all call and return. The callees are,
+  in order: a 1-argument leaf; a chain of 7 non-leaf functions ending in that leaf, 8 deep and
+  without tail calls; a leaf with 6 arguments; and 8 leaves called through a function-pointer
+  table, with the target chosen at run time. Every callee is `#[inline(never)]` and takes the
+  previous call's result.
+
+`workloads` has a host test (`cargo test`) that pins the checksums of these five, computed
+natively, so both guests are also checked against a third build. To run only these:
+
+```bash
+./compare.py --ziskemu <ziskemu> --only compute,call_leaf,call_chain,call_args,call_indirect --opcodes
+```
+
+`--opcodes` adds the opcode counts per unit of work, from `ziskemu -X`. Results on ZisK
+1.5.0-alpha, same toolchains as above, `N = 10,000`:
+
+| Workload | Unit | wasm steps | RISC-V steps | ratio | wasm cost | RISC-V cost | ratio |
+|---|---|---:|---:|---:|---:|---:|---:|
+| compute | round, no calls | 155 | 116 | 1.3× | 15,372 | 12,051 | 1.3× |
+| call_leaf | 8 direct calls | 83 | 44 | 1.9× | 6,394 | 3,847 | 1.7× |
+| call_chain | 8 nested calls | 83 | 58 | 1.4× | 6,575 | 4,687 | 1.4× |
+| call_args | 8 calls, 6 args | 235 | 109 | 2.2× | 19,352 | 8,859 | 2.2× |
+| call_indirect | 8 indirect calls | 231 | 60 | 3.8× | 20,313 | 5,464 | 3.7× |
+
+- **`compute`, 1.3×.** The two builds run almost the same arithmetic per round: about 36
+  `xor`, 34–37 `add` and 32 rotations each (`rol` on wasm, `ror` on RISC-V). The opcodes wasm
+  adds are the table accesses' bounds checks and address arithmetic: 2 `leu`, 2 `signextend_w`,
+  2 `add_w` and 2 `and`, where RISC-V uses 2 `sh3add`. That accounts for only a few of the 39
+  extra steps. The rest are internal operations, such as copies and jumps, which the opcode
+  table does not list. wasm's memory cost is 10× RISC-V's (425 against 40), which suggests that
+  part of the 16-word state is spilled from the registers that locals get.
+- **A direct call costs about 10 steps on wasm and 5.5 on RISC-V** (`call_leaf`). Per call,
+  wasm runs one `ltu` (the stack check) and three more `add`s, where RISC-V runs two `and`s
+  (the return-address mask of `jalr`).
+- **Non-leaf functions are cheaper on wasm than on RISC-V, relative to a leaf.** wasm's
+  `call_chain` costs the same steps as `call_leaf`. RISC-V's costs 14 steps more, because each
+  non-leaf function saves and reloads `ra`, so the ratio drops to 1.4×.
+- **Arguments go through memory on wasm** (`call_args`, 2.2×): memory cost is 2,544 per unit,
+  against 0 on RISC-V, where all six arguments travel in registers.
+- **Indirect calls are the most expensive** (`call_indirect`, 3.8×, about 29 steps per call
+  on wasm against 7.5 on RISC-V). Each `call_indirect` adds a table bounds check (`leu`), a
+  signature check (`eq`), and `signextend_w` and `add_w` to convert the 32-bit table index into
+  an address. RISC-V masks the index, loads the pointer (`sh3add`) and jumps.
+
 ## Reading the results
 
 Cost is what proving pays for, so it is the column to compare; steps alone understate the gap

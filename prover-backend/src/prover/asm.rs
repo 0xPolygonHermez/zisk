@@ -16,7 +16,7 @@ use proofman_common::{
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
 use proofman_verifier::VadcopFinalProof;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -30,7 +30,9 @@ use zisk_common::{
     StatsCostPerType, VadcopKind, ZiskExecutorTime, ZiskPaths,
 };
 use zisk_core::ZiskRom;
-use zisk_executor::{AsmResources, AsmSharedResources, GpuBufferSource, ZiskExecutor};
+use zisk_executor::{
+    AsmResources, AsmSharedResources, GpuBufferSource, HostMemoryMargin, ZiskExecutor,
+};
 use zisk_precomp_hints::HintsProcessor;
 use zisk_rom_setup::{generate_assembly, get_output_path};
 use zisk_transpiler_common::ZiskTranspiler;
@@ -123,6 +125,7 @@ impl AsmProver {
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
         cpu_mops: bool,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         AsmServices::cleanup_stale_shmem();
         let core_prover = AsmCoreProver::new(
@@ -138,6 +141,7 @@ impl AsmProver {
             is_distributed,
             logging_config,
             cpu_mops,
+            memory_margin,
         )?;
         Ok(Self {
             core_prover,
@@ -611,11 +615,10 @@ impl ProverEngine for AsmProver {
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)> {
         job.require_full_setup("stats")?;
-        self.core_prover.backend.stats(stdin, seed, debug_info, minimal_memory, mpi_node)
+        self.core_prover.backend.stats(stdin, seed, debug_info, mpi_node)
     }
 
     fn get_instance_trace(
@@ -729,6 +732,18 @@ impl ProverEngine for AsmProver {
 
     fn aggregation_arity(&self) -> usize {
         self.core_prover.backend.aggregation_arity()
+    }
+
+    fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        self.core_prover.backend.distribution_weights()
+    }
+
+    fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        self.core_prover.backend.recursive1_batch_sizes()
+    }
+
+    fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        self.core_prover.backend.std_instances()
     }
 
     fn mpi_broadcast(&self, data: &mut Vec<u8>) -> Result<()> {
@@ -878,6 +893,7 @@ impl AsmCoreProver {
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
         cpu_mops: bool,
+        memory_margin: Option<HostMemoryMargin>,
     ) -> Result<Self> {
         check_paths_exist(&proving_key)?;
         zisk_setup::check_setup_version(&proving_key)?;
@@ -920,6 +936,7 @@ impl AsmCoreProver {
             shared_tables,
             true,
             options.packed,
+            memory_margin,
         )?;
 
         // The ROM-histogram assembly counts every frequent operation of the whole execution in one

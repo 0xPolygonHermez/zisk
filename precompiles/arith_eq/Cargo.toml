@@ -15,6 +15,10 @@ name = "zisk-arith-eq-generator"
 path = "src/arith_eq_generator.rs"
 
 [[bin]]
+name = "zisk-arith-eq-carry-range"
+path = "src/tools/arith_eq_carry_range.rs"
+
+[[bin]]
 name = "zisk-arith-eq-test-bigint"
 path = "src/tests/arith_eq_test_bigint.rs"
 required-features = ["test_data"]

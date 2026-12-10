@@ -952,7 +952,9 @@ impl<T: ZiskBackend + 'static> WorkerNodeGrpc<T> {
                         0,
                         StatsCostPerType::default(),
                     ),
-                    e.to_string(),
+                    // The whole chain: its outermost layer alone says only that the proof
+                    // failed, not why.
+                    format!("{e:#}"),
                 )
             }
         };

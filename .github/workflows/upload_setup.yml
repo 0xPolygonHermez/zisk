@@ -59,7 +59,7 @@ jobs:
   build-setup:
     name: Build setup
     runs-on: gpu-hosted
-    timeout-minutes: 300
+    timeout-minutes: 480
     defaults:
       run:
         shell: bash

@@ -13,8 +13,8 @@ pub const ARITH_EQ_384_CHUNK_BITS: usize = ARITH_EQ_384_BITS / ARITH_EQ_384_CHUN
 pub const ARITH_EQ_384_CHUNK_SIZE: usize = 1 << ARITH_EQ_384_CHUNK_BITS;
 pub const ARITH_EQ_384_CHUNK_MAX: usize = ARITH_EQ_384_CHUNK_SIZE - 1;
 pub const ARITH_EQ_384_Q_HSC_MAX: i64 = (1 << 22) - 1;
-pub const ARITH_EQ_384_CARRY_MIN: i64 = -((1 << 22) - 1);
-pub const ARITH_EQ_384_CARRY_MAX: i64 = 1 << 22;
+pub const ARITH_EQ_384_CARRY_MIN: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MIN;
+pub const ARITH_EQ_384_CARRY_MAX: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MAX;
 
 /// Operations one instance of an air `num_rows` tall holds.
 ///
