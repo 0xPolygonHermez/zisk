@@ -398,6 +398,10 @@ airtemplate Blake2br(const int N = 2**20) {
     const expr clks_write_state = clock_set(start: WRITE_START, end: CLOCKS);
     const expr clks_read_input = clock_set(start: 0, end: CLOCKS_READ_INPUT);
 
+    // Domain tags of the BLAKE2B_CHAIN_ID tuples
+    const int CHAIN_STATE = 0;
+    const int CHAIN_MESSAGE = 1;
+
     // ── State ports ──
     for (int port = 0; port < NUM_STATE_PORTS; port++) {
         // Reads: port p at clock k accesses v[4p + k].
@@ -448,8 +452,11 @@ airtemplate Blake2br(const int N = 2**20) {
             value: mem_value
         );
 
-        // Chained state: the producer's step in the key ties each round to its only predecessor
-        permutation(BLAKE2B_CHAIN_ID, [op_step - clks_read_state * gap, mem_addr, ...mem_value],
+        // Chained state: the producer's step in the key ties each round to its only predecessor.
+        // The leading CHAIN_STATE tag keeps state words apart from message words: nothing makes
+        // the state and message windows disjoint, and where a + 8i = b + 8j their keys would
+        // otherwise coincide and the multiset could swap v[i] with m[j]
+        permutation(BLAKE2B_CHAIN_ID, [CHAIN_STATE, op_step - clks_read_state * gap, mem_addr, ...mem_value],
                     sel: (clks_write_state * wr_chain - clks_read_state * rd_chain) * in_use, sel_is_ternary: 1);
     }
 
@@ -480,9 +487,10 @@ airtemplate Blake2br(const int N = 2**20) {
             value: mem_value
         );
 
-        // Chained message: taken from the previous round and handed on to the next one
-        permutation_assumes(BLAKE2B_CHAIN_ID, [op_step - gap, mem_addr, ...mem_value], sel: in_use * rd_chain, sel_is_binary: 1);
-        permutation_proves(BLAKE2B_CHAIN_ID, [op_step, mem_addr, ...mem_value], sel: in_use * wr_chain, sel_is_binary: 1);
+        // Chained message: taken from the previous round and handed on to the next one (tagged
+        // CHAIN_MESSAGE, see the state ports)
+        permutation_assumes(BLAKE2B_CHAIN_ID, [CHAIN_MESSAGE, op_step - gap, mem_addr, ...mem_value], sel: in_use * rd_chain, sel_is_binary: 1);
+        permutation_proves(BLAKE2B_CHAIN_ID, [CHAIN_MESSAGE, op_step, mem_addr, ...mem_value], sel: in_use * wr_chain, sel_is_binary: 1);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

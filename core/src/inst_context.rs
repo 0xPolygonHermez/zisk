@@ -137,6 +137,9 @@ pub struct InstContext {
     pub blake2b_chain: [u64; 32],
     pub blake2b_chain_cached: bool,
     pub blake2b_step: u64,
+    /// State and input addresses (a, b) of the last blake2b round if it handed them to the chain
+    /// (`wr_chain`), checked by the next round's `rd_chain` when not replaying
+    pub blake2b_chain_addrs: Option<(u64, u64)>,
 
     /// DataExt 64 bytes size. With this information it is possible to specify which variable part of the minimal trace
     /// is associated with the current instruction. Used by DMA precompile.
@@ -185,6 +188,7 @@ impl InstContext {
             blake2b_chain: [0; 32],
             blake2b_chain_cached: false,
             blake2b_step: 0,
+            blake2b_chain_addrs: None,
             data_ext_len: 0,
             extended_arg: 0,
             stats_hint: 0,
