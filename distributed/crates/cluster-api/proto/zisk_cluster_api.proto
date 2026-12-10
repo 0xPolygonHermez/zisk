@@ -270,7 +270,7 @@ enum TaskType {
 enum DistributedProofType {
   DISTRIBUTED_PROOF_TYPE_STARK         = 0; // VadcopFinal (default)
   DISTRIBUTED_PROOF_TYPE_STARK_MINIMAL = 1; // VadcopFinalMinimal
-  DISTRIBUTED_PROOF_TYPE_PLONK         = 2; // Plonk/SNARK
+  DISTRIBUTED_PROOF_TYPE_SNARK         = 2; // final SNARK
 }
 
 message ContributionParams {
@@ -305,7 +305,7 @@ message AggParams {
 
 message WrapParams {
   bytes proof_data = 1; // bincode-encoded Proof
-  int32 proof_dest = 2; // ProofKind: 1=VadcopFinalMinimal, 2=Plonk (VadcopFinal is not valid here)
+  int32 proof_dest = 2; // ProofKind: 1=VadcopFinalMinimal, 2=Snark (VadcopFinal is not valid here)
 }
 
 message WrapResult {

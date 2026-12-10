@@ -167,7 +167,7 @@ async fn job_request_round_trips_metadata_on_a_wrap_job() {
             job_kind: Some(JobKind {
                 kind: Some(job_kind::Kind::Wrap(WrapRequest {
                     proof: Some(proof),
-                    proof_dest: ProofKind::Plonk as i32,
+                    proof_dest: ProofKind::Snark as i32,
                     wrap_timeout: None,
                     snark_protocol: None,
                 })),
@@ -555,13 +555,13 @@ async fn wrap_job_completes() {
         _ => panic!("expected ProveResponse"),
     };
 
-    // Now wrap Stark → Plonk
+    // Now wrap Stark → SNARK
     let wrap_job_id = client
         .job_request(JobRequestMessage {
             job_kind: Some(JobKind {
                 kind: Some(job_kind::Kind::Wrap(WrapRequest {
                     proof: Some(stark_proof),
-                    proof_dest: ProofKind::Plonk as i32,
+                    proof_dest: ProofKind::Snark as i32,
                     wrap_timeout: None,
                     snark_protocol: None,
                 })),
@@ -594,7 +594,7 @@ async fn wrap_job_completes() {
         _ => panic!("expected WrapResponse"),
     };
 
-    assert_eq!(wrapped_proof.proof_kind, ProofKind::Plonk as i32);
+    assert_eq!(wrapped_proof.proof_kind, ProofKind::Snark as i32);
 }
 
 #[tokio::test]

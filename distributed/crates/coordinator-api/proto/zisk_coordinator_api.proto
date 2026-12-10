@@ -102,10 +102,10 @@ enum ProofKind {
   PROOF_KIND_UNSPECIFIED  = 0;
   PROOF_KIND_STARK        = 1;
   PROOF_KIND_STARK_MINIMAL = 2;
-  PROOF_KIND_PLONK        = 3;
+  PROOF_KIND_SNARK        = 3;
 }
 
-// Protocol of the final SNARK (PROOF_KIND_PLONK), which the workers' SNARK proving key sets up.
+// Protocol of the final SNARK (PROOF_KIND_SNARK), which the workers' SNARK proving key sets up.
 enum SnarkProtocol {
   SNARK_PROTOCOL_UNSPECIFIED = 0; // any: the workers'
   // 1 was PLONK, retired in 1.5.0.
@@ -280,7 +280,7 @@ message ProveRequest {
   // Uses this 32-byte host randomness seed instead of drawing a fresh one. Rejected unless the
   // coordinator is configured to allow client random seeds.
   optional bytes            random_seed   = 6;
-  // For a PROOF_KIND_PLONK proof: the job is refused unless the workers' SNARK is of it.
+  // For a PROOF_KIND_SNARK proof: the job is refused unless the workers' SNARK is of it.
   optional SnarkProtocol    snark_protocol = 7;
 }
 
@@ -293,7 +293,7 @@ message WrapRequest {
   Proof                     proof        = 1;
   ProofKind                 proof_dest   = 2;
   optional google.protobuf.Timestamp wrap_timeout = 3;
-  // For a PROOF_KIND_PLONK proof_dest: the job is refused unless the workers' SNARK is of it.
+  // For a PROOF_KIND_SNARK proof_dest: the job is refused unless the workers' SNARK is of it.
   optional SnarkProtocol    snark_protocol = 4;
 }
 

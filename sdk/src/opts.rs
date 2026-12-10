@@ -76,13 +76,6 @@ impl EmbeddedOpts {
         self
     }
 
-    /// Eagerly preload the SNARK proving key at startup.
-    #[deprecated(note = "the key may be of any final SNARK: use `preload_snark`")]
-    #[must_use]
-    pub fn preload_plonk(self) -> Self {
-        self.preload_snark()
-    }
-
     /// Set the maximum memory (bytes) for witness storage during proving.
     #[must_use]
     pub fn max_witness_stored(mut self, max: usize) -> Self {

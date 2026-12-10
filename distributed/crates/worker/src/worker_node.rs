@@ -1388,7 +1388,7 @@ impl<T: ZiskBackend + 'static> WorkerNodeGrpc<T> {
     /// flowing while it runs and a `JobCancelled` is taken at once: the job stays the
     /// worker's current one, and the wrap its computation. The job's final response comes
     /// back as a `WrappedFinalProof`. On a failed wrap the response carries no proof: the
-    /// unwrapped Vadcop proof would answer a PLONK request with a different proof kind.
+    /// unwrapped Vadcop proof would answer a SNARK request with a different proof kind.
     fn wrap_final_proof(&mut self, wrap: FinalWrap, proof: Proof, loop_tx: &LoopEventSender) {
         let prover = self.worker.prover_arc();
         let worker_id = self.worker_config.worker.worker_id.as_string();

@@ -19,7 +19,7 @@ pub(crate) struct CheckSetupCmd {
     proving_key: Option<PathBuf>,
 
     /// Path to a precomputed SNARK proving key
-    #[arg(short = 'w', long, alias = "proving-key-plonk")]
+    #[arg(short = 'w', long)]
     proving_key_snark: Option<PathBuf>,
 
     /// Disable proofs aggregation
@@ -27,7 +27,7 @@ pub(crate) struct CheckSetupCmd {
     no_aggregation: bool,
 
     /// Also check the SNARK proving key, of whichever protocol it is set up for
-    #[arg(short = 's', long, alias = "plonk")]
+    #[arg(short = 's', long)]
     snark: bool,
 
     /// Use GPU acceleration

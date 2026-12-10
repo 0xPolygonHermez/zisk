@@ -51,7 +51,7 @@ pub(crate) struct ProveCmd {
     proving_key: Option<PathBuf>,
 
     /// Path to a precomputed SNARK proving key
-    #[arg(short = 'w', long, alias = "proving-key-plonk")]
+    #[arg(short = 'w', long)]
     proving_key_snark: Option<PathBuf>,
 
     /// Save the generated proof to the specified file path
