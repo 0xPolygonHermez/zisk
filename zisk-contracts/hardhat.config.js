@@ -15,8 +15,11 @@ subtask(TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS).setAction(async (_, __, runSuper
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
   solidity: {
-    version: "0.8.20",
+    version: "0.8.37",
     settings: {
+      // EIP-2537's BLS12-381 precompiles, which the pilfflonk verifier calls, are Prague's;
+      // proofman's tests size the verifier with this solc and EVM.
+      evmVersion: "prague",
       optimizer: { enabled: true, runs: 200 }
     }
   },
