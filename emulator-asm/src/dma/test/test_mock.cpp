@@ -10,7 +10,7 @@ extern "C" {
     uint64_t MEM_FREE_INPUT = 0;
 }
 
-extern "C" void _realloc_trace(void) {
+extern "C" void zisk_realloc_trace(void) {
 
 }
 

@@ -35,7 +35,8 @@ use crate::{
 /// * Both operands 8-byte aligned. The machine reads the bytecode and writes
 ///   the bitmap in whole aligned 64-bit words, and an unaligned run is not
 ///   arithmetizable — it would need two writes to one address in a single
-///   timestamp. The guest checks this and falls back to a software walk.
+///   timestamp. The guest must check this and fall back to a software walk;
+///   an unaligned call stops the emulation, as it does in every precompile.
 ///
 /// * `count > 0`. An empty call spans no bitmap word, so it occupies no block
 ///   in the AIR, so nothing emits `proves_operation` for it while main still
@@ -44,24 +45,20 @@ use crate::{
 ///   load the word at `src` — which for an empty call may well be a dangling
 ///   pointer. The guest skips the call instead.
 #[inline(always)]
-fn check_preconditions(count: usize, bitmap_addr: u64, bytecode_addr: u64) {
+fn check_preconditions(ctx: &InstContext, count: usize, bitmap_addr: u64, bytecode_addr: u64) {
     assert_ne!(
         count, 0,
         "jump_dest called with count = 0; the guest must skip the call, the AIR cannot prove it"
     );
-    // TODO: raise back to an assert once the guests are known to pass aligned
-    // operands. Real bytecode still reaches here unaligned, and stopping on it
-    // would block end-to-end runs that are after other problems.
-    debug_assert_eq!(
-        bytecode_addr & 0x07,
-        0,
-        "jump_dest bytecode address 0x{bytecode_addr:08x} is not 8-byte aligned"
-    );
-    debug_assert_eq!(
-        bitmap_addr & 0x07,
-        0,
-        "jump_dest bitmap address 0x{bitmap_addr:08x} is not 8-byte aligned"
-    );
+    for (name, address) in [("bitmap", bitmap_addr), ("bytecode", bytecode_addr)] {
+        if address & 0x7 != 0 {
+            panic!(
+                "opc_jump_dest() found {name} address 0x{address:08X} not aligned to 8 bytes \
+                 at PC:0x{:08X} STEP:{}",
+                ctx.pc, ctx.step
+            );
+        }
+    }
 }
 
 /// Runs the walk over emulator memory, reporting every loaded word to
@@ -105,9 +102,7 @@ pub fn opc_jump_dest(ctx: &mut InstContext) {
     match ctx.emulation_mode {
         EmulationMode::Mem => {
             let count = ctx.mem.read(EXTRA_PARAMS_ADDR, 8) as usize;
-            // Traces every call with how the byte count divides into blocks and
-            // whether the operands are aligned. Kept for profiling real bytecode.
-            check_preconditions(count, bitmap_addr, bytecode_addr);
+            check_preconditions(ctx, count, bitmap_addr, bytecode_addr);
             let (bitmap, _) = compute_bitmap(&ctx.mem, bytecode_addr, count, |_, _| {});
             store_bitmap(ctx, bitmap_addr, &bitmap);
         }
@@ -121,7 +116,7 @@ pub fn opc_jump_dest(ctx: &mut InstContext) {
             // the length of the payload that follows.
             ctx.precompiled.input_data.push(count as u64);
 
-            check_preconditions(count, bitmap_addr, bytecode_addr);
+            check_preconditions(ctx, count, bitmap_addr, bytecode_addr);
 
             // The whole source range, one contiguous run of words.
             {
@@ -174,7 +169,7 @@ pub fn ops_jump_dest(ctx: &InstContext, stats: &mut dyn OpStats) {
     let count = ctx.mem.read(EXTRA_PARAMS_ADDR, 8) as usize;
     stats.mem_align_read(EXTRA_PARAMS_ADDR, 1);
 
-    check_preconditions(count, bitmap_addr, bytecode_addr);
+    check_preconditions(ctx, count, bitmap_addr, bytecode_addr);
 
     // Which words are loaded depends on the bytecode, so the read set has to be
     // walked rather than computed from the length.
@@ -195,4 +190,113 @@ pub fn ops_jump_dest(ctx: &InstContext, stats: &mut dyn OpStats) {
     // bitmap byte.
     // src_words(count) - 1 because JUMP_DEST_COST is the fixed cost
     stats.set_variable_cost((src_words(count) - 1) as u64 * JUMP_DEST_COST);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::SYS_ADDR;
+
+    const BITMAP_ADDR: u64 = SYS_ADDR + 0x1000;
+    const BYTECODE_ADDR: u64 = SYS_ADDR + 0x1100;
+
+    /// The context of a jump_dest call over 16 bytes of zeroed bytecode (no PUSH, so every word
+    /// is loaded).
+    fn context(mode: EmulationMode, bitmap_addr: u64, bytecode_addr: u64) -> InstContext {
+        let mut ctx = InstContext::new();
+        ctx.mem.add_write_section(SYS_ADDR, 0x2000);
+        ctx.mem.write(EXTRA_PARAMS_ADDR, 16, 8);
+        ctx.emulation_mode = mode;
+        ctx.a = bitmap_addr;
+        ctx.b = bytecode_addr;
+        ctx
+    }
+
+    fn run(mode: EmulationMode, bitmap_addr: u64, bytecode_addr: u64) {
+        opc_jump_dest(&mut context(mode, bitmap_addr, bytecode_addr));
+    }
+
+    /// Collects what `ops_jump_dest` reports to the statistics.
+    #[derive(Default)]
+    struct Recorder {
+        reads: Vec<u64>,
+        writes: Vec<u64>,
+        variable_cost: Option<u64>,
+    }
+
+    impl OpStats for Recorder {
+        fn mem_align_read(&mut self, addr: u64, count: usize) {
+            self.reads.extend((0..count as u64).map(|i| addr + 8 * i));
+        }
+        fn mem_align_write(&mut self, addr: u64, count: usize) {
+            self.writes.extend((0..count as u64).map(|i| addr + 8 * i));
+        }
+        fn mem_cost_read(&mut self, _addr: u64, _count: usize) {
+            unreachable!("jump_dest reports its reads through mem_align_read");
+        }
+        fn mem_proof_read(&mut self, _addr: u64, _count: usize) {
+            unreachable!("jump_dest reports its reads through mem_align_read");
+        }
+        fn set_variable_cost(&mut self, cost: u64) {
+            self.variable_cost = Some(cost);
+        }
+        fn dma_loop(&mut self, _kind: u8, _loop_count: usize, _aligned: bool) {
+            unreachable!("jump_dest is not a DMA operation");
+        }
+    }
+
+    /// Runs the statistics path, the one `ziskemu -X` takes instead of `opc_jump_dest`.
+    fn stats(bitmap_addr: u64, bytecode_addr: u64) -> Recorder {
+        let ctx = context(EmulationMode::Mem, bitmap_addr, bytecode_addr);
+        let mut recorder = Recorder::default();
+        ops_jump_dest(&ctx, &mut recorder);
+        recorder
+    }
+
+    #[test]
+    fn aligned_operands_are_reported_to_the_stats() {
+        let recorder = stats(BITMAP_ADDR, BYTECODE_ADDR);
+        // The count, then the 2 bytecode words.
+        assert_eq!(recorder.reads, [EXTRA_PARAMS_ADDR, BYTECODE_ADDR, BYTECODE_ADDR + 8]);
+        // 16 bytes of bytecode fit in 1 bitmap word.
+        assert_eq!(recorder.writes, [BITMAP_ADDR]);
+        // One row per source word, the first one paid by the fixed cost.
+        assert_eq!(recorder.variable_cost, Some(JUMP_DEST_COST));
+    }
+
+    #[test]
+    #[should_panic(expected = "bitmap address 0x")]
+    fn unaligned_bitmap_fails_in_the_stats() {
+        stats(BITMAP_ADDR + 4, BYTECODE_ADDR);
+    }
+
+    #[test]
+    #[should_panic(expected = "bytecode address 0x")]
+    fn unaligned_bytecode_fails_in_the_stats() {
+        stats(BITMAP_ADDR, BYTECODE_ADDR + 1);
+    }
+
+    #[test]
+    fn aligned_operands_run() {
+        run(EmulationMode::Mem, BITMAP_ADDR, BYTECODE_ADDR);
+        run(EmulationMode::GenerateMemReads, BITMAP_ADDR, BYTECODE_ADDR);
+    }
+
+    #[test]
+    #[should_panic(expected = "bitmap address 0x")]
+    fn unaligned_bitmap_fails() {
+        run(EmulationMode::Mem, BITMAP_ADDR + 4, BYTECODE_ADDR);
+    }
+
+    #[test]
+    #[should_panic(expected = "bytecode address 0x")]
+    fn unaligned_bytecode_fails() {
+        run(EmulationMode::Mem, BITMAP_ADDR, BYTECODE_ADDR + 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "not aligned to 8 bytes")]
+    fn unaligned_operand_fails_when_generating_mem_reads() {
+        run(EmulationMode::GenerateMemReads, BITMAP_ADDR, BYTECODE_ADDR + 3);
+    }
 }
