@@ -117,7 +117,7 @@ main() {
     # Only blake3 keys are published; a Poseidon build left by pre-1.5 tooling must not be.
     local key_hash
     key_hash="$(jq -r '.hash // empty' build/provingKey/pilout.globalInfo.json 2>/dev/null)" || key_hash=""
-    if [[ "${key_hash,,}" != "blake3" ]]; then
+    if [[ "$(printf %s "${key_hash}" | tr "[:upper:]" "[:lower:]")" != "blake3" ]]; then
       err "build/provingKey is not a blake3 key (hash: '${key_hash:-none}'): rebuild it with build_setup.sh"
       return 1
     fi
