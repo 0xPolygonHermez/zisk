@@ -440,7 +440,7 @@ impl EmuCoreProver {
         let mut snark_wrapper = None;
         if use_snark_wrapper {
             check_paths_exist(&proving_key_snark)?;
-            let (_, d_buffers, _) = proofman.get_preallocated_buffers();
+            let d_buffers = proofman.get_device_buffers_ptr();
             snark_wrapper = Some(SnarkWrapper::new_with_preallocated_buffers(
                 &proving_key_snark,
                 options.verbose_mode,
