@@ -120,7 +120,8 @@ pub fn square_fp_secp256k1(
 /// Square root in the base field of the secp256k1 curve.
 ///
 /// Returns `(sqrt, is_qr)` where `is_qr` indicates whether `x` is a quadratic residue.
-/// When `is_qr` is true, `sqrt` satisfies `sqrt² ≡ x (mod P)` with the given parity.
+/// When `is_qr` is true, `sqrt` satisfies `sqrt² ≡ x (mod P)` and has the parity `parity & 1`
+/// (for `x = 0`, the root 0 whatever the parity).
 /// When `is_qr` is false, `x ≢ 0` and `sqrt` satisfies `sqrt² ≡ x·NQR (mod P)`.
 pub fn sqrt_fp_secp256k1(
     x: &[u64; 4],
@@ -157,6 +158,9 @@ pub fn sqrt_fp_secp256k1(
     if is_qr {
         // Check that sqrt * sqrt == x
         assert!(eq(params.d, x), "Square root verification failed");
+        // The parity only goes to the hint: check the root has it. x = 0 has the single
+        // root 0, returned for either parity.
+        assert!(is_zero(x) || (sqrt[0] & 1) == (parity & 1), "Square root has the wrong parity");
         (sqrt, true)
     } else {
         // Check that sqrt * sqrt == x * NQR
