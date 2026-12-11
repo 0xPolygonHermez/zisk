@@ -145,8 +145,13 @@ main() {
       local remote_hash
       remote_hash="$(gcloud storage cat "${BUCKET}/${HASH_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
       if [[ "${remote_hash}" == "${SETUP_HASH}" ]]; then
-        success "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches), nothing to do."
-        return 0
+        # The gate is the proving key's: a SNARK key built since must still be published.
+        if [[ -d build/provingKeySnark ]] && ! gcloud storage ls "${BUCKET}/${SNARK_FILE}.md5" >/dev/null 2>&1; then
+          info "${PROVINGKEY_FILE} already in ${BUCKET}, but ${SNARK_FILE} is not: uploading."
+        else
+          success "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches), nothing to do."
+          return 0
+        fi
       fi
     fi
 
