@@ -295,7 +295,8 @@ fn body_fd_write(code: &mut Code, fault: LabelId, done: LabelId) {
 }
 
 /// `fd_read(fd, iovs, iovs_len, nread) -> errno`.  Reads from the Zisk input region (length-prefixed
-/// at `INPUT_ADDR`) into the iovecs, advancing a persistent cursor; returns 0 bytes at EOF.
+/// at `INPUT_ADDR`) into the iovecs, advancing a persistent cursor; returns 0 bytes at EOF.  The
+/// bytes move eight at a time: the input is the one thing every guest reads in full.
 fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     // locals: 0=fd, 1=iovs, 2=iovs_len, 3=nread
     const R_NREAD: u64 = 26; // absolute address of *nread
@@ -312,7 +313,7 @@ fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
 
     // R_A = input length, R_B = cursor, R_C = total read.  The length prefix is host-provided
     // and only trusted up to the size of the input window: past the data the window reads as
-    // zero, but past the window the emulator has no memory at all, so the loop bound is clamped.
+    // zero, but past the window the emulator has no memory at all, so the length is clamped.
     code.load_abs_to_reg(R_A, INPUT_LEN_ADDR); // input length (u64)
     let clamped = code.new_label();
     code.cmp_imm_branch("leu", R_A, MAX_INPUT_DATA as i64, clamped, true);
@@ -321,7 +322,7 @@ fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     code.load_abs_to_reg(R_B, WASM_STDIN_POS_ADDR); // cursor
     code.load_imm_to_reg(R_C, 0);
 
-    // Single pass over iovecs; stop at EOF.
+    // Single pass over iovecs.  Past EOF an iovec gets nothing but is still checked.
     code.load_imm_to_reg(jreg, 0);
     let outer = code.new_label();
     let outer_end = code.new_label();
@@ -335,24 +336,31 @@ fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     code.load_mem_to_reg("copyb", R_H, R_F, 4, 4); // len
     checked_linear(code, R_G, Len::Reg(R_H), fault);
 
-    let inner = code.new_label();
-    let inner_end = code.new_label();
-    code.bind(inner);
-    code.cmp_imm_branch("eq", R_H, 0, inner_end, true); // len == 0
-    code.cmp_reg_branch("ltu", R_B, R_A, inner_end, false); // cursor < input_len else EOF
-                                                            // byte = mem[INPUT_ADDR + 16 + cursor]
-    let breg = 23u64;
-    code.mov_reg(breg, R_B);
-    code.alu_ri("add", breg, breg, INPUT_DATA_ADDR as i64);
-    let tmp = 24u64;
-    code.load_mem_to_reg("copyb", tmp, breg, 0, 1);
-    code.store_reg_to_mem(R_G, 0, tmp, 1);
-    code.alu_ri("add", R_G, R_G, 1);
-    code.alu_ri("add", R_B, R_B, 1);
-    code.alu_ri("add", R_C, R_C, 1);
-    code.alu_ri("sub", R_H, R_H, 1);
-    code.jump(inner);
-    code.bind(inner_end);
+    // n = min(len, input length - cursor) bytes from INPUT_ADDR + 16 + cursor, eight at a time
+    // and then the rest: 7 steps a word, where a byte at a time took 11 a byte.  (Not the DMA
+    // `memcpy`: under a length prefix that claims more than the input holds it would read
+    // memory the emulator does not have.)
+    let (src, tmp) = (23u64, 24u64);
+    code.alu_rr("sub", tmp, R_A, R_B);
+    let fits = code.new_label();
+    code.cmp_reg_branch("leu", R_H, tmp, fits, true);
+    code.mov_reg(R_H, tmp);
+    code.bind(fits);
+    code.alu_ri("add", src, R_B, INPUT_DATA_ADDR as i64);
+    code.alu_rr("add", R_B, R_B, R_H);
+    code.alu_rr("add", R_C, R_C, R_H);
+    for width in [8, 1] {
+        let (head, end) = (code.new_label(), code.new_label());
+        code.bind(head);
+        code.cmp_imm_branch("ltu", R_H, width, end, true);
+        code.load_mem_to_reg("copyb", tmp, src, 0, width as u64);
+        code.store_reg_to_mem(R_G, 0, tmp, width as u64);
+        code.alu_ri("add", src, src, width);
+        code.alu_ri("add", R_G, R_G, width);
+        code.alu_ri("sub", R_H, R_H, width);
+        code.jump(head);
+        code.bind(end);
+    }
     code.alu_ri("add", jreg, jreg, 1);
     code.jump(outer);
     code.bind(outer_end);
