@@ -32,6 +32,9 @@ UNINSTALL=false
 #                   match unless --force.
 #   variant       — "gpu" or "cpu". Which build of cargo-zisk/zisk-worker is
 #                   installed in ${ZISK_BIN_DIR}. Read by sibling installers.
+#   snark_setup_version — setup version of the installed provingKeySnark. Written
+#                   when it lands; --with-snark reinstalls a key without it or of
+#                   another version (a pre-1.5 one may be PLONK, which 1.5 refuses).
 #   manifest      — space-separated list of subdirs ziskup created (bin, zisk,
 #                   provingKey, provingKeySnark, toolchains, ...). --uninstall
 #                   only removes what's listed, so operator-supplied files in
@@ -536,9 +539,10 @@ EOF
   esac
 
   # SNARK proving key (system mode only — gated by --with-snark validation above).
-  # Skipped if already present unless --force was passed.
+  # Skipped if this setup version's key is already present, unless --force was passed.
   if $WITH_SNARK; then
-    if ! $FORCE && [[ -d "${ZISK_DIR}/provingKeySnark" ]]; then
+    if ! $FORCE && [[ -d "${ZISK_DIR}/provingKeySnark" ]] \
+       && [[ "$(bundle_get snark_setup_version)" == "${SETUP_VERSION}" ]]; then
       step "SNARK proving key already installed at ${ZISK_DIR}/provingKeySnark."
       say "Use --force to refresh."
     else
@@ -959,6 +963,7 @@ install_setup_snark() {
 
     rm -f "${KEY_FILE}"
     rm -f "${KEY_FILE}.md5"
+    bundle_set snark_setup_version "${SETUP_VERSION}"
     say "Installed SNARK proving key version ${SETUP_VERSION}"
 }
 
