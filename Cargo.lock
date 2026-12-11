@@ -7631,6 +7631,7 @@ dependencies = [
 name = "zisk-asm"
 version = "1.5.0-alpha"
 dependencies = [
+ "num-bigint",
  "zisk-common",
  "zisk-core",
  "ziskemu",

@@ -1102,11 +1102,25 @@ int BigIntDivCtx (
     struct FcallContext * ctx  // fcall context
 )
 {
-    // Parse input parameters lengths
+    // Parse input parameters lengths. They are guest data: both operands, with their length
+    // words, must lie within the params_size parameters the guest passed
+    if ((ctx->params_size < 2) || (ctx->params_size > FCALL_PARAMS_MAX_SIZE))
+    {
+        printf("BigIntDivCtx() invalid params_size=%lu\n", ctx->params_size);
+        return -1;
+    }
     uint64_t len_a = ctx->params[0];
-    assert(len_a < FCALL_PARAMS_MAX_SIZE);
+    if (len_a > ctx->params_size - 2)
+    {
+        printf("BigIntDivCtx() len_a=%lu does not fit params_size=%lu\n", len_a, ctx->params_size);
+        return -1;
+    }
     uint64_t len_b = ctx->params[1 + len_a];
-    assert(len_b < FCALL_PARAMS_MAX_SIZE);
+    if (len_b > ctx->params_size - 2 - len_a)
+    {
+        printf("BigIntDivCtx() len_a=%lu len_b=%lu do not fit params_size=%lu\n", len_a, len_b, ctx->params_size);
+        return -1;
+    }
 
     // Convert first parameter to mpz_class
     mpz_class a;
@@ -1156,9 +1170,19 @@ int BinDecompCtx (
     struct FcallContext * ctx  // fcall context
 )
 {
-    // Parse input parameter length
+    // Parse input parameter length. It is guest data: the number must lie within the
+    // params_size parameters the guest passed
+    if ((ctx->params_size < 1) || (ctx->params_size > FCALL_PARAMS_MAX_SIZE))
+    {
+        printf("BinDecompCtx() invalid params_size=%lu\n", ctx->params_size);
+        return -1;
+    }
     uint64_t len_x = ctx->params[0];
-    assert(len_x < FCALL_PARAMS_MAX_SIZE);
+    if (len_x > ctx->params_size - 1)
+    {
+        printf("BinDecompCtx() len_x=%lu does not fit params_size=%lu\n", len_x, ctx->params_size);
+        return -1;
+    }
 
     // Perform binary decomposition
     ctx->result_size = 0;
