@@ -158,7 +158,8 @@ impl RiscvDecoder {
                 // Opcode 47
                 match (inst >> 12) & 0x7 {
                     2 => match (inst >> 27) & 0x1F {
-                        2 => (RiscvInstType::A, RiscvInstName::LrW, 2),
+                        // `lr` has no source register `rs2`: its field must be 0
+                        2 if (inst >> 20) & 0x1F == 0 => (RiscvInstType::A, RiscvInstName::LrW, 2),
                         3 => (RiscvInstType::A, RiscvInstName::ScW, 2),
                         1 => (RiscvInstType::A, RiscvInstName::AmoswapW, 2),
                         0 => (RiscvInstType::A, RiscvInstName::AmoaddW, 2),
@@ -172,7 +173,8 @@ impl RiscvDecoder {
                         _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 2),
                     },
                     3 => match (inst >> 27) & 0x1F {
-                        2 => (RiscvInstType::A, RiscvInstName::LrD, 2),
+                        // `lr` has no source register `rs2`: its field must be 0
+                        2 if (inst >> 20) & 0x1F == 0 => (RiscvInstType::A, RiscvInstName::LrD, 2),
                         3 => (RiscvInstType::A, RiscvInstName::ScD, 2),
                         1 => (RiscvInstType::A, RiscvInstName::AmoswapD, 2),
                         0 => (RiscvInstType::A, RiscvInstName::AmoaddD, 2),
