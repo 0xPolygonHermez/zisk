@@ -1111,6 +1111,38 @@ pub fn blake2b_gap_is_provable(index: u64) -> bool {
     }
 }
 
+/// Live checks of a blake2b round's chain mode, for what Blake2br requires of a chain and the
+/// emulator, which keeps state and m in memory, does not represent:
+/// - a round reading the chain (`rd_chain`) takes it from the previous round, which must have
+///   handed it on (`wr_chain`) at the same addresses: the chain's key is (step, address);
+/// - a chained round's state `[a, a + 128)` and m `[b, b + 128)` must not overlap: the state the
+///   emulator writes back would overwrite the m that the chain carries unchanged.
+fn blake2b_check_chain(ctx: &mut InstContext, rd_chain: bool, wr_chain: bool) {
+    const WINDOW: u64 = 8 * 16;
+    if (rd_chain || wr_chain) && ctx.a.abs_diff(ctx.b) < WINDOW {
+        panic!(
+            "[blake2b] chained round with overlapping state a=0x{:08X} and m b=0x{:08X} at \
+             PC:0x{:08X} STEP:{}",
+            ctx.a, ctx.b, ctx.pc, ctx.step
+        );
+    }
+    if rd_chain && ctx.blake2b_chain_addrs != Some((ctx.a, ctx.b)) {
+        match ctx.blake2b_chain_addrs {
+            None => panic!(
+                "[blake2b] chained round whose previous round did not hand on its state at \
+                 PC:0x{:08X} STEP:{}",
+                ctx.pc, ctx.step
+            ),
+            Some((a, b)) => panic!(
+                "[blake2b] chained round at a=0x{:08X} b=0x{:08X}, but the previous round handed \
+                 on a=0x{a:08X} b=0x{b:08X} at PC:0x{:08X} STEP:{}",
+                ctx.a, ctx.b, ctx.pc, ctx.step
+            ),
+        }
+    }
+    ctx.blake2b_chain_addrs = if wr_chain { Some((ctx.a, ctx.b)) } else { None };
+}
+
 #[inline(always)]
 pub fn opc_blake2b(ctx: &mut InstContext) {
     const WORDS: usize = 1 + 2 * 16; // index (static argument), state[16] (at a), input[16] (at b)
@@ -1136,6 +1168,9 @@ pub fn opc_blake2b(ctx: &mut InstContext) {
         );
     }
     ctx.blake2b_step = ctx.step;
+    if !replay {
+        blake2b_check_chain(ctx, rd_chain, wr_chain);
+    }
 
     // A chained round logs its input only if the chunk does not have it yet (see min_trace_words)
     let cached = rd_chain && ctx.blake2b_chain_cached;
@@ -1149,6 +1184,17 @@ pub fn opc_blake2b(ctx: &mut InstContext) {
         if cached {
             ctx.precompiled.input_data.clear();
         }
+    }
+
+    // Live, a chained round reads its state and m from memory, where the previous round left them;
+    // Blake2br and the replay take them from the chain. Both agree only if nothing changed them
+    // in between
+    if rd_chain && !replay && data[1..] != ctx.blake2b_chain {
+        panic!(
+            "[blake2b] chained round whose state or m at a=0x{:08X} b=0x{:08X} changed since the \
+             previous round at PC:0x{:08X} STEP:{}",
+            ctx.a, ctx.b, ctx.pc, ctx.step
+        );
     }
 
     if !replay || wr_chain {
