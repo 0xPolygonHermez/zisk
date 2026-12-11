@@ -203,7 +203,7 @@ conform but not yet audited against the spec.
 | 10 | [Instruction-address-misaligned semantics](#10-instruction-address-misaligned-exception-semantics) | **Conformant** | At the default `IALIGN=32` (`compressed` off): misaligned entry points and executable-segment starts rejected at load; a misaligned computed jump hits its own `emu_end` slot in the per-byte jump map (rounding impossible by construction) and exits with `end=0`; the Rust emulator panics. |
 | 11 | [Host randomness](#11-host-randomness) | **Conformant** | `zkvm_random_u64` returns the SHAKE256 stream of a 256-bit seed drawn per execution from the OS CSPRNG (or provided with `--random-seed` to replay a run); the guest cannot set or observe it. Not available with hints. Standard still a draft (eth-act PR #42). |
 | 12 | [Diagnostic logging](#12-diagnostic-logging) | **Conformant** (draft) | Draft standard (eth-act PR #27). Each `write_log` call site is one no-op step, the same in every ROM, so logging never changes the verification key; `ziskemu --write-log` prints the text, and executions and proofs ignore it. |
-| 13 | [Proving cost estimation](#13-proving-cost-estimation) | **Partial** | `ziskemu -X` reports a deterministic cost with a breakdown, and the new `zisk-estimate` (`estimator/`) turns one execution into a deterministic estimate of the proving time from a coefficient table fitted per hardware and proving key (median error under 1% on 7,200 mainnet and 800 prover-killer blocks; one day of mainnet estimated in under two minutes on one CPU). Missing: a cost-model version reported with the metric, and the `zkvm_cost_scope_start/end` scopes with their error checks. |
+| 13 | [Proving cost estimation](#13-proving-cost-estimation) | **Partial** | `ziskemu -X` reports a deterministic cost with a breakdown, and the new `zisk-estimate` (`estimator/`) turns one execution into a deterministic estimate of the proving time from a coefficient table fitted per hardware and proving key (median error under 1% on 7,200 mainnet and 800 prover-killer blocks; one day of mainnet estimated in under two minutes on one machine, with 32 assembly emulators in parallel and no GPU). `ziskemu -X` reports its cost-model version (`ZISK_COSTS_VERSION`). Missing: a model version in the estimator's coefficient tables, and the `zkvm_cost_scope_start/end` scopes with their error checks. |
 
 The draft standard that ZisK does not meet yet (minimum memory resources) is listed
 in [Draft standards](#draft-standards).
@@ -1136,9 +1136,9 @@ requirements:
   - **Accuracy:** the median error is under 1%, measured on 7,200 Ethereum mainnet
     blocks and 800 prover-killer blocks.
   - **Speed:** one day of Ethereum mainnet (7,200 blocks) is estimated in under two
-    minutes.
+    minutes on one machine, with 32 assembly emulators running in parallel.
   - **Hardware:** estimates of multi-GPU clusters, parameterized by the number of
-    workers and the job shape, are computed on a single CPU, with no GPU.
+    workers and the job shape, are computed on CPUs only, with no GPU.
 
 How this meets the requirements:
 
@@ -1157,17 +1157,21 @@ How this meets the requirements:
   function, and reports them per AIR and per worker. The aggregation phase and the final
   proof are estimated separately as phase 3. The estimator flags the one known case it
   does not model (MemAlign records over the device-memory witness region).
-- **Versioning: missing.** Neither `ziskemu -X` nor a coefficient table carries a
-  cost-model version. The table's `setup` string names the proving key, but a refit with
-  the same key, or a change to the model's code, keeps it.
+- **Versioning: partial.** `ziskemu -X` reports its cost-model version with the cost:
+  `ZISK_COSTS_VERSION` (`core/src/zisk_ops_costs.rs`, now 4) is the `COSTS_VERSION` line of
+  its CSV output and titles its reports, and must be increased by any change that can
+  alter a cost (a cost in `zisk_ops_costs.rs` or `emulator/src/emu_costs.rs`, how costs
+  are accumulated, the FROPS tables). A coefficient table of `zisk-estimate` carries no
+  model version: its `setup` string names the proving key, but a refit with the same key,
+  or a change to the model's code, keeps it.
 - **Cost scopes: missing.** `zkvm_cost_scope_start/end` are not in `zisklib_c` or
   `ziskos`, and no emulator attributes cost to scopes or checks their nesting.
 
 **Assessment: Partial.** ZisK reports a deterministic cost and, with the estimator, a
-proving-time estimate per hardware. To conform it needs a cost-model version reported
-with the metric, and the cost scopes (a zkvmcall per marker, like `write_log` in §12:
-one no-op step that the emulator, and not the ROM, interprets) with the four
-instrumentation errors.
+proving-time estimate per hardware. To conform it needs a model version in the
+estimator's coefficient tables, reported with its estimate, and the cost scopes (a
+zkvmcall per marker, like `write_log` in §12: one no-op step that the emulator, and not
+the ROM, interprets) with the four instrumentation errors.
 
 ---
 
@@ -1187,10 +1191,10 @@ covered above (#22 in §1b, #26 in §1, #46 in §8, #42 in §11, #27 in §12, #3
 - **§7:** emit the per-proof unaligned-access count from the proving path (TODO 1).
 - **§8:** have the PIL owners confirm the Type 1 argument (final pc bound to
   `END_PC_ADDR`).
-- **§13:** report a cost-model version with the cost (`ziskemu -X` and the coefficient
-  tables of `zisk-estimate`); add `zkvm_cost_scope_start/end` to `zisklib_c` and
-  `ziskos`, with inclusive attribution and the four instrumentation errors in the
-  emulator.
+- **§13:** give the coefficient tables of `zisk-estimate` a model version, reported with
+  the estimate (`ziskemu -X` already reports `ZISK_COSTS_VERSION`); add
+  `zkvm_cost_scope_start/end` to `zisklib_c` and `ziskos`, with inclusive attribution and
+  the four instrumentation errors in the emulator.
 - Follow the open draft above (#20).
 - Track the **`abort`** draft (eth-act PR #46) until it is merged.
 - Track the **host randomness** draft (eth-act PR #42) until it is merged, and revisit
