@@ -486,10 +486,11 @@ impl RiscvDecoder {
                     _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
                 }
             }
-            103 => {
+            103 => match (inst >> 12) & 0x7 {
                 // Opcode 103
-                (RiscvInstType::I, RiscvInstName::Jalr, 0)
-            }
+                0 => (RiscvInstType::I, RiscvInstName::Jalr, 0),
+                _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
+            },
             111 => {
                 // Opcode 111
                 (RiscvInstType::J, RiscvInstName::Jal, 0)
