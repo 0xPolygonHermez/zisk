@@ -203,10 +203,10 @@ conform but not yet audited against the spec.
 | 10 | [Instruction-address-misaligned semantics](#10-instruction-address-misaligned-exception-semantics) | **Conformant** | At the default `IALIGN=32` (`compressed` off): misaligned entry points and executable-segment starts rejected at load; a misaligned computed jump hits its own `emu_end` slot in the per-byte jump map (rounding impossible by construction) and exits with `end=0`; the Rust emulator panics. |
 | 11 | [Host randomness](#11-host-randomness) | **Conformant** | `zkvm_random_u64` returns the SHAKE256 stream of a 256-bit seed drawn per execution from the OS CSPRNG (or provided with `--random-seed` to replay a run); the guest cannot set or observe it. Not available with hints. Standard still a draft (eth-act PR #42). |
 | 12 | [Diagnostic logging](#12-diagnostic-logging) | **Conformant** (draft) | Draft standard (eth-act PR #27). Each `write_log` call site is one no-op step, the same in every ROM, so logging never changes the verification key; `ziskemu --write-log` prints the text, and executions and proofs ignore it. |
+| 13 | [Proving cost estimation](#13-proving-cost-estimation) | **Partial** | `ziskemu -X` reports a deterministic cost with a breakdown, and the new `zisk-estimate` (`estimator/`) turns one execution into a deterministic estimate of the proving time from a coefficient table fitted per hardware and proving key (median error under 1% on 7,200 mainnet and 800 prover-killer blocks; one day of mainnet estimated in under two minutes on one machine, with 32 assembly emulators in parallel and no GPU). `ziskemu -X` reports its cost-model version (`ZISK_COSTS_VERSION`). Missing: a model version in the estimator's coefficient tables, and the `zkvm_cost_scope_start/end` scopes with their error checks. |
 
-Draft standards that ZisK does not meet yet (proving cost estimation, minimum
-memory resources) are listed in
-[Draft standards](#draft-standards).
+The draft standard that ZisK does not meet yet (minimum memory resources) is listed
+in [Draft standards](#draft-standards).
 
 ---
 
@@ -888,9 +888,9 @@ against it runs only under ZisK. A clean link proves nothing on its own.
 **Assessment: Conformant** (`_start` incl. C++ constructors/destructors, the I/O
 functions, every accelerator, a W^X linker script exporting `_heap_start`/`_heap_end`,
 and a build that stages them as a distributable `.a` + script). `write_log` (draft
-PR #27, §12) and `abort` (draft PR #46, §8) are in `zisklib_c` too. Draft #36 would add
-the cost-scope functions, which are not in `zisklib_c` yet (see
-[Draft standards](#draft-standards)).
+PR #27, §12) and `abort` (draft PR #46, §8) are in `zisklib_c` too. Proving cost
+estimation (§13) adds the cost-scope functions, which are not in `zisklib_c` yet (see
+[§13](#13-proving-cost-estimation)).
 
 ---
 
@@ -1085,14 +1085,103 @@ can only be seen from `ziskemu`, not from SDK executions or proofs.
 
 ---
 
+## 13. Proving cost estimation
+
+**Standard.** [eth-act/zkevm-standards PR #36](https://github.com/eth-act/zkevm-standards/pull/36)
+(`standards/proving-cost-estimation/README.md`), taken here as a standard. Its
+requirements:
+
+- **The metric.** Emulation, with no proof, reports one non-negative scalar `C` in a
+  unit the zkVM chooses. A breakdown is encouraged. `C` is not meant to be compared
+  across zkVMs.
+- **Determinism.** For a fixed zkVM and cost-model version, `C` is a pure function of
+  the program and its input, independent of the host, timing, scheduling or memory.
+- **Linearity.** On any fixed prover and hardware, proving time ≈ `k·C + b`, with
+  `k > 0` and `b` independent of the program. This is an obligation on how the metric is
+  defined, not a duty to publish `(k, b)`. A vendor that publishes coefficients should
+  say which prover, hardware and cost-model version they are for, and over which range
+  of executions they hold.
+- **Versioning.** The cost model carries a version, reported with `C`. Any change that
+  can alter `C` is a new version.
+- **Departures from linearity** should be documented: quantization into fixed-size
+  segments (with the headroom to the next boundary), and whether non-trace stages
+  (final proof, aggregation) are counted.
+- **Cost scopes.** The vendor library (§9) exports
+  `void zkvm_cost_scope_start(uint8_t)` and `void zkvm_cost_scope_end(uint8_t)`. They
+  change neither the behavior nor `C` (a proving build may compile them away). They
+  nest as a stack, an identifier can be open only once at a time, and the cost of a
+  scope is inclusive. The fixed part of `C` belongs to no scope.
+- **Instrumentation errors.** A start of an open identifier, an end that does not match
+  the top of the stack, an end with no scope open, or a run that ends with a scope still
+  open stops the emulator at the offending marker with a diagnostic, and no attribution
+  is reported. None of these is an abnormal termination (§8) or an exit code.
+
+**ZisK.** ZisK has two levels of cost reporting.
+
+- **The cost of an execution: `ziskemu -X`.** The statistics report (§7) prices each
+  operation of the execution and gives a deterministic total with a breakdown by
+  operation type and, with `--mem-stats`/`--mem-full-stats`, by memory access shape. It
+  depends only on the program and its input.
+- **The proving time: `zisk-estimate`** (crate `zisk-estimator`, in
+  [`estimator/`](../../estimator/README.md)). It executes the program once, on the
+  op-counts assembly emulator (or the Rust emulator, with the same counts), with no GPU
+  and no proving key. From the operation counts and the AIR instances the executor plans,
+  a fitted model gives the execution time and the time of the three phases of a
+  coordinator job (contributions, prove, aggregation) on W workers. The model's
+  coefficients form a *coefficient table* for one hardware and one proving key: one is
+  embedded (`estimator/src/coeffs.json`, an i9-14900K with an RTX 5090, fitted on 325
+  inputs), and `zisk-estimate-measure` + `zisk-estimate-fit` produce the table of any
+  other hardware from one worker of it.
+
+  - **Accuracy:** the median error is under 1%, measured on 7,200 Ethereum mainnet
+    blocks and 800 prover-killer blocks.
+  - **Speed:** one day of Ethereum mainnet (7,200 blocks) is estimated in under two
+    minutes on one machine, with 32 assembly emulators running in parallel.
+  - **Hardware:** estimates of multi-GPU clusters, parameterized by the number of
+    workers and the job shape, are computed on CPUs only, with no GPU.
+
+How this meets the requirements:
+
+- **Metric and determinism: met.** The `ziskemu -X` total is the scalar. The
+  `zisk-estimate` estimate is also a pure function of the program, the input and the
+  coefficient table (and the job shape: workers, `--compute-capacity`, proof type); the
+  machine that runs the tool does not change it. Both give a breakdown.
+- **Linearity: met for `zisk-estimate`, in substance.** Its output is the proving time
+  itself (`k = 1`, `b = 0`) for the hardware of its table, which is the per-hardware
+  characterization the standard allows. Each table states what it is for: the proving
+  key and prover version (`setup`), the CPU and GPU, and how it was fitted (`note`); the
+  tool prints them when it starts. How close the `ziskemu -X` total is to linear in
+  proving time has not been measured.
+- **Departures from linearity: documented.** Executions are proved as AIR instances of
+  fixed size, so the time moves in steps; the estimator models instances, not a smooth
+  function, and reports them per AIR and per worker. The aggregation phase and the final
+  proof are estimated separately as phase 3. The estimator flags the one known case it
+  does not model (MemAlign records over the device-memory witness region).
+- **Versioning: partial.** `ziskemu -X` reports its cost-model version with the cost:
+  `ZISK_COSTS_VERSION` (`core/src/zisk_ops_costs.rs`, now 4) is the `COSTS_VERSION` line of
+  its CSV output and titles its reports, and must be increased by any change that can
+  alter a cost (a cost in `zisk_ops_costs.rs` or `emulator/src/emu_costs.rs`, how costs
+  are accumulated, the FROPS tables). A coefficient table of `zisk-estimate` carries no
+  model version: its `setup` string names the proving key, but a refit with the same key,
+  or a change to the model's code, keeps it.
+- **Cost scopes: missing.** `zkvm_cost_scope_start/end` are not in `zisklib_c` or
+  `ziskos`, and no emulator attributes cost to scopes or checks their nesting.
+
+**Assessment: Partial.** ZisK reports a deterministic cost and, with the estimator, a
+proving-time estimate per hardware. To conform it needs a model version in the
+estimator's coefficient tables, reported with its estimate, and the cost scopes (a
+zkvmcall per marker, like `write_log` in §12: one no-op step that the emulator, and not
+the ROM, interprets) with the four instrumentation errors.
+
+---
+
 ## Draft standards
 
 Open pull requests on eth-act/zkevm-standards as of 2026-10-27, beyond those already
-covered above (#22 in §1b, #26 in §1, #46 in §8, #42 in §11, #27 in §12):
+covered above (#22 in §1b, #26 in §1, #46 in §8, #42 in §11, #27 in §12, #36 in §13):
 
 | PR | Draft | What it requires | ZisK |
 |----|-------|------------------|------|
-| [#36](https://github.com/eth-act/zkevm-standards/pull/36) | Proving cost estimation | The emulator reports a deterministic scalar cost, linear in proving time, with a cost-model version. The library exports `zkvm_cost_scope_start/end(uint8_t)`, which cost nothing and are attributed inclusively; the emulator stops with a diagnostic on a misnested or still-open scope. | **Partial.** `ziskemu -X` reports a deterministic cost with a breakdown; there is no version and no cost scopes. |
 | [#20](https://github.com/eth-act/zkevm-standards/pull/20) | Minimum memory resources | A minimum stack and heap size, reflected in the linker script. The values are still placeholders. | Nothing to do until values are set. ZisK's stack is 4 MB (§5). |
 
 ## Roadmap
@@ -1102,7 +1191,11 @@ covered above (#22 in §1b, #26 in §1, #46 in §8, #42 in §11, #27 in §12):
 - **§7:** emit the per-proof unaligned-access count from the proving path (TODO 1).
 - **§8:** have the PIL owners confirm the Type 1 argument (final pc bound to
   `END_PC_ADDR`).
-- Follow the open drafts above, the cost scopes (#36) first.
+- **§13:** give the coefficient tables of `zisk-estimate` a model version, reported with
+  the estimate (`ziskemu -X` already reports `ZISK_COSTS_VERSION`); add
+  `zkvm_cost_scope_start/end` to `zisklib_c` and `ziskos`, with inclusive attribution and
+  the four instrumentation errors in the emulator.
+- Follow the open draft above (#20).
 - Track the **`abort`** draft (eth-act PR #46) until it is merged.
 - Track the **host randomness** draft (eth-act PR #42) until it is merged, and revisit
   the generator if the standard ends up requiring an SP 800-90A DRBG.
