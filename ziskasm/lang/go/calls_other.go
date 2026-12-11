@@ -1,4 +1,4 @@
-//go:build !wasip1
+//go:build !wasip1 && !(zisk && riscv64 && !tinygo)
 
 package zkvm
 
@@ -9,7 +9,7 @@ package zkvm
 import "unsafe"
 
 func onlyOnZisk() int32 {
-	panic("zkvm: the ZisK functions only run on ZisK, in a wasip1 guest")
+	panic("zkvm: the ZisK functions only run on ZisK, in a wasip1 guest or a riscv64 one built with the zisk tag")
 }
 
 func keccak256(unsafe.Pointer, uintptr, unsafe.Pointer) int32 { return onlyOnZisk() }

@@ -1,6 +1,7 @@
-// Package zkvm gives Go guests compiled to wasm, with TinyGo (-target=wasip1) or
-// standard Go (GOOS=wasip1 GOARCH=wasm), the EF zkVM accelerators of
-// zkvm_accelerators.h, run by the ZisK library routines.
+// Package zkvm gives Go guests the EF zkVM accelerators of zkvm_accelerators.h,
+// run by the ZisK library routines. The guest is compiled to wasm, with TinyGo
+// (-target=wasip1) or standard Go (GOOS=wasip1 GOARCH=wasm), or to RISC-V, with
+// standard Go (GOARCH=riscv64) and the zisk build tag.
 //
 // It is the Go sibling of ziskasm/lang/c and ziskasm/lang/rust. Under TinyGo the
 // package calls the standard C header through cgo; TinyGo leaves each function
@@ -8,12 +9,17 @@
 // (env.zkvm_keccak256 and so on). Under standard Go, which has no cgo on wasm, the
 // same imports are declared with //go:wasmimport. wasm2rom implements every such
 // import with a call to the hand-written .zisk routine a RISC-V guest reaches
-// through the matching zkvmcall (see transpilers/wasm/src/zkvm.rs). The guest
-// therefore runs only under ZisK; on any other target the functions panic.
+// through the matching zkvmcall (see transpilers/wasm/src/zkvm.rs). On riscv64
+// the package issues that zkvmcall itself, each function being an assembly
+// stub. The guest therefore runs only under ZisK; on any other target the
+// functions panic.
 //
-// Buffers need no particular alignment. Every pointer range is bounds-checked
-// against the guest's linear memory, and an out-of-range one traps.
+// Buffers need no particular alignment. On wasm every pointer range is
+// bounds-checked against the guest's linear memory, and an out-of-range one
+// traps.
 package zkvm
+
+//go:generate go run gen_riscv64.go
 
 import (
 	"errors"
