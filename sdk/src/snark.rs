@@ -12,17 +12,10 @@ pub use zisk_common::SnarkProtocol;
 /// Errors unless `proof` is a final SNARK proof of `protocol`. For a remote client, which cannot
 /// see the worker's SNARK proving key, this checks the proof the worker returns instead.
 pub(crate) fn ensure_snark_proof(protocol: SnarkProtocol, proof: &Proof) -> Result<()> {
-    let found = match &proof.body {
-        ProofBody::Plonk { .. } => "a PLONK proof",
-        ProofBody::Pilfflonk { .. } => "a pilfflonk proof",
-        ProofBody::Vadcop { .. } => "a STARK proof",
-    };
     match (protocol, &proof.body) {
-        (SnarkProtocol::Plonk, ProofBody::Plonk { .. })
-        | (SnarkProtocol::Pilfflonk, ProofBody::Pilfflonk { .. }) => Ok(()),
-        _ => Err(SdkError::UnexpectedResponse(format!(
-            "a {} final SNARK was asked for, but the prover returned {found}: its SNARK proving key \
-             is set up for another protocol",
+        (SnarkProtocol::Pilfflonk, ProofBody::Pilfflonk { .. }) => Ok(()),
+        (_, ProofBody::Vadcop { .. }) => Err(SdkError::UnexpectedResponse(format!(
+            "a {} final SNARK was asked for, but the prover returned a STARK proof",
             protocol.name()
         ))),
     }
@@ -54,19 +47,6 @@ mod tests {
             std::fs::create_dir_all(dir.join("final")).unwrap();
             Self(dir)
         }
-
-        /// A PLONK `final.zkey`, as far as its section table: its header section names protocol 2.
-        fn with_plonk_zkey(tag: &str) -> Self {
-            let key = Self::new(tag);
-            let mut zkey = b"zkey".to_vec();
-            zkey.extend(1u32.to_le_bytes()); // version
-            zkey.extend(1u32.to_le_bytes()); // sections
-            zkey.extend(1u32.to_le_bytes());
-            zkey.extend(4u64.to_le_bytes());
-            zkey.extend(2u32.to_le_bytes());
-            std::fs::write(key.0.join("final").join("final.zkey"), zkey).unwrap();
-            key
-        }
     }
 
     impl Drop for SnarkKeyDir {
@@ -80,13 +60,6 @@ mod tests {
             Err(SdkError::InvalidConfig(message)) => message,
             other => panic!("expected InvalidConfig, got {other:?}"),
         }
-    }
-
-    #[test]
-    fn a_plonk_key_is_a_plonk_key_only() {
-        let key = SnarkKeyDir::with_plonk_zkey("plonk");
-        ensure_snark_key(SnarkProtocol::Plonk, &key.0).unwrap();
-        assert!(refusal(SnarkProtocol::Pilfflonk, &key).ends_with("is set up for PLONK"));
     }
 
     #[test]
@@ -113,13 +86,11 @@ mod tests {
     #[test]
     fn a_proof_is_of_its_protocol_only() {
         ensure_snark_proof(SnarkProtocol::Pilfflonk, &pilfflonk_proof()).unwrap();
-        match ensure_snark_proof(SnarkProtocol::Plonk, &pilfflonk_proof()) {
+        match ensure_snark_proof(SnarkProtocol::Pilfflonk, &Proof::default()) {
             Err(SdkError::UnexpectedResponse(message)) => {
-                assert!(message.contains("returned a pilfflonk proof"), "{message}")
+                assert!(message.contains("returned a STARK proof"), "{message}")
             }
             other => panic!("expected UnexpectedResponse, got {other:?}"),
         }
-        let stark = Proof::default();
-        assert!(ensure_snark_proof(SnarkProtocol::Pilfflonk, &stark).is_err());
     }
 }

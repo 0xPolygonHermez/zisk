@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 describe("ZiskVerifier", function () {
-  // ZISK_SOLIDITY_CONTRACT picks the family's pilfflonk verifier the fixture is for.
+  // ZISK_SOLIDITY_CONTRACT picks the pilfflonk verifier the fixture is for.
   const contract = process.env.ZISK_SOLIDITY_CONTRACT || "blake3/ZiskVerifier.sol:ZiskVerifier";
 
   it(`verifies a final SNARK proof on-chain (${contract})`, async function () {

@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn every_supported_arity_completes_in_any_order() {
-        // A wrong hold, or a node that never fills, hangs the job. Poseidon keys use arity 3.
+        // A wrong hold, or a node that never fills, hangs the job.
         let mut seed = 0xD1B54A32D192ED03u64;
         let mut next = move || {
             seed ^= seed << 13;

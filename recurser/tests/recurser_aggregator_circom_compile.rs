@@ -176,17 +176,46 @@ fn aggregator_circom_compiles_all_branches() {
     }
 }
 
-/// True if `cmd` can be spawned (snarkjs exits non-zero on `--version`).
+/// True if `cmd` can be spawned.
 fn tool_available(cmd: &str) -> bool {
     Command::new(cmd).arg("--version").output().is_ok()
+}
+
+/// The values of a circom `.wtns` file, as decimal strings: section 1 is the header (`n8`, the
+/// prime in `n8` bytes, the witness count), section 2 only the elements, `n8` bytes each,
+/// little-endian (snarkjs's `wtns_utils.write`). What `snarkjs wej` writes, without snarkjs.
+fn read_wtns(bytes: &[u8]) -> Vec<String> {
+    let u32_at = |o: usize| u32::from_le_bytes(bytes[o..o + 4].try_into().unwrap()) as usize;
+    let u64_at = |o: usize| u64::from_le_bytes(bytes[o..o + 8].try_into().unwrap()) as usize;
+    let le_u32 = |b: &[u8]| u32::from_le_bytes(b[..4].try_into().unwrap()) as usize;
+    assert_eq!(&bytes[..4], b"wtns", "not a .wtns file");
+    let (mut off, mut header, mut values) = (12, None, None);
+    for _ in 0..u32_at(8) {
+        let (id, size) = (u32_at(off), u64_at(off + 4));
+        let body = &bytes[off + 12..off + 12 + size];
+        match id {
+            1 => {
+                let n8 = le_u32(body);
+                header = Some((n8, le_u32(&body[4 + n8..])));
+            }
+            2 => values = Some(body),
+            _ => {}
+        }
+        off += 12 + size;
+    }
+    let (n8, n_witness) = header.expect("no header section");
+    assert_eq!(n8, 8, "a Goldilocks witness has 8-byte elements");
+    let values = values.expect("no witness section");
+    assert_eq!(values.len(), n_witness * n8, "the witness section holds the header's count");
+    values.chunks_exact(n8).map(|w| u64::from_le_bytes(w.try_into().unwrap()).to_string()).collect()
 }
 
 /// The leaf's allow-list position reaches NormalizePublics: the indexed normalize adds it to
 /// user public 0, and AggregatePublics passes A's normalized publics to the output.
 #[test]
 fn program_index_is_the_leafs_allow_list_position() {
-    if !circom_available() || !tool_available("node") || !tool_available("snarkjs") {
-        eprintln!("skipping: circom, node or snarkjs not found on PATH");
+    if !circom_available() || !tool_available("node") {
+        eprintln!("skipping: circom or node not found on PATH");
         return;
     }
     let vks: Vec<[String; 4]> = (0..3)
@@ -241,14 +270,7 @@ fn program_index_is_the_leafs_allow_list_position() {
             .output()
             .unwrap();
         assert!(witness.status.success(), "{}", String::from_utf8_lossy(&witness.stderr));
-        let export = Command::new("snarkjs")
-            .arg("wej")
-            .arg(dir.join("w.wtns"))
-            .arg(dir.join("w.json"))
-            .output()
-            .unwrap();
-        assert!(export.status.success());
-        serde_json::from_str(&fs::read_to_string(dir.join("w.json")).unwrap()).unwrap()
+        read_wtns(&fs::read(dir.join("w.wtns")).unwrap())
     };
 
     // A leaf's publics: flag 1, its program VK, user public 0 = 1000.

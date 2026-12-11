@@ -3,8 +3,8 @@
 Native verifiers for ZisK proofs, `no_std`: for hosts, the browser (WASM) and ZisK guests.
 
 A ZisK proof has one byte format, the one `cargo-zisk prove` saves: a leaf (`vadcop_final`) or
-a compressed (`--minimal`) proof of any hash family (Poseidon1, Poseidon2, blake3). The proof
-names its family and stage; the crate picks the verifier.
+a compressed (`--minimal`) proof, over blake3. The proof names its family and stage; the crate
+picks the verifier.
 
 The keys of this release's setup are compiled in, so a crate version verifies the proofs of
 the ZisK release of the same version. A proof is never verified under the key it carries.

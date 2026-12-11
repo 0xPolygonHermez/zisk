@@ -8,13 +8,13 @@ pub const VADCOP_VK_LEN_WORDS: usize = 4;
 /// Length, in u64 words, of the hash-family tag appended after the verification key.
 pub const HASH_TAG_LEN_WORDS: usize = 1;
 
-/// Hash families, indexed by the tag written into a serialized proof. Position is the
-/// wire value, so entries are append-only: renumbering reinterprets existing proofs.
-const HASH_TAGS: [&str; 3] = ["Poseidon1", "Poseidon2", "blake3"];
+/// Hash families and the tag written into a serialized proof. Tags are never reused: 0 and 1
+/// were Poseidon1 and Poseidon2, retired in 1.5.0.
+const HASH_TAGS: [(u64, &str); 1] = [(2, "blake3")];
 
 /// Tag for a hash family id, or `None` if the family has no wire encoding.
 pub fn hash_tag(hash_id: &str) -> Option<u64> {
-    HASH_TAGS.iter().position(|&f| f == hash_id).map(|i| i as u64)
+    HASH_TAGS.iter().find(|(_, f)| *f == hash_id).map(|(t, _)| *t)
 }
 
 /// Hash family id for a tag read off a serialized proof, or `None` if unrecognized.
@@ -23,7 +23,7 @@ pub fn hash_tag(hash_id: &str) -> Option<u64> {
 /// choice fails against the caller's expected verification key, whose const-tree root is
 /// computed under the real family's own hash.
 pub fn hash_id_from_tag(tag: u64) -> Option<&'static str> {
-    HASH_TAGS.get(usize::try_from(tag).ok()?).copied()
+    HASH_TAGS.iter().find(|(t, _)| *t == tag).map(|(_, f)| *f)
 }
 
 /// Number of public values in a Zisk proof.
@@ -168,18 +168,6 @@ fn stage_verifier(hash: &str, minimal: bool) -> Option<StageVerifier> {
         ("blake3", false) => stage!(crate::blake3::vadcop_final, VADCOP_FINAL_VK_BLAKE3),
         ("blake3", true) => {
             stage!(crate::blake3::vadcop_final_compressed, VADCOP_FINAL_COMPRESSED_VK_BLAKE3)
-        }
-        ("Poseidon1", false) => {
-            stage!(crate::poseidon1::vadcop_final, VADCOP_FINAL_VK_POSEIDON1)
-        }
-        ("Poseidon1", true) => {
-            stage!(crate::poseidon1::vadcop_final_compressed, VADCOP_FINAL_COMPRESSED_VK_POSEIDON1)
-        }
-        ("Poseidon2", false) => {
-            stage!(crate::poseidon2::vadcop_final, VADCOP_FINAL_VK_POSEIDON2)
-        }
-        ("Poseidon2", true) => {
-            stage!(crate::poseidon2::vadcop_final_compressed, VADCOP_FINAL_COMPRESSED_VK_POSEIDON2)
         }
         _ => return None,
     })
@@ -434,8 +422,6 @@ pub fn vadcop_vk(hash: &str, compressed: bool) -> Option<[u64; PROGRAM_VK_LEN]> 
 /// checks and absorbs into its transcript, so it pins the whole key.
 pub fn pilfflonk_vkey_digest(hash: &str) -> Option<&'static str> {
     match hash {
-        "Poseidon1" => crate::keys::PILFFLONK_VKEY_DIGEST_POSEIDON1,
-        "Poseidon2" => crate::keys::PILFFLONK_VKEY_DIGEST_POSEIDON2,
         "blake3" => crate::keys::PILFFLONK_VKEY_DIGEST_BLAKE3,
         _ => None,
     }
@@ -466,18 +452,19 @@ mod tests {
     /// Every family the enum knows must round-trip through its wire tag.
     #[test]
     fn every_tag_round_trips() {
-        for (i, f) in HASH_TAGS.iter().enumerate() {
-            assert_eq!(hash_tag(f), Some(i as u64));
-            assert_eq!(hash_id_from_tag(i as u64), Some(*f));
+        for &(t, f) in HASH_TAGS.iter() {
+            assert_eq!(hash_tag(f), Some(t));
+            assert_eq!(hash_id_from_tag(t), Some(f));
         }
-        assert_eq!(hash_id_from_tag(HASH_TAGS.len() as u64), None);
-        // Would truncate to tag 0 if cast to a 32-bit usize.
-        assert_eq!(hash_id_from_tag(1 << 32), None);
-        assert_eq!(hash_tag("poseidon3"), None);
+        // The retired Poseidon tags read as unknown.
+        assert_eq!(hash_id_from_tag(0), None);
+        assert_eq!(hash_id_from_tag(1), None);
+        assert_eq!(hash_id_from_tag(2 | (1 << 32)), None);
+        assert_eq!(hash_tag("Poseidon2"), None);
     }
 
     fn final_proof(publics: Vec<u64>, compressed: bool) -> VadcopFinalProof {
-        VadcopFinalProof::new(vec![0u64; 8], publics, compressed, "Poseidon2".to_string())
+        VadcopFinalProof::new(vec![0u64; 8], publics, compressed, "blake3".to_string())
     }
 
     /// `q_verify` indexes fixed public slots, so a short vector would panic rather than
@@ -511,21 +498,14 @@ mod tests {
     /// number of u64 words; pin that for every stage the keys actually build.
     #[test]
     fn every_built_stage_has_a_whole_word_proof_size() {
-        for (hash, minimal) in [
-            ("blake3", false),
-            ("blake3", true),
-            ("Poseidon1", false),
-            ("Poseidon1", true),
-            ("Poseidon2", false),
-            ("Poseidon2", true),
-        ] {
+        for (hash, minimal) in [("blake3", false), ("blake3", true)] {
             let bytes = proof_size(hash, minimal)
                 .unwrap_or_else(|| panic!("{hash} minimal={minimal} should have a stage"))
                 .max_bytes();
             assert_eq!(bytes % 8, 0, "{hash} minimal={minimal}");
             assert!(bytes > 0, "{hash} minimal={minimal}");
         }
-        assert_eq!(proof_size("poseidon3", false), None);
+        assert_eq!(proof_size("Poseidon2", false), None);
     }
 
     /// A flat stage admits its one length; a multiproof stage any length up to its bound.
@@ -554,14 +534,7 @@ mod tests {
     /// one (a copy-paste between stages would otherwise go unnoticed).
     #[test]
     fn every_published_key_is_canonical_and_distinct() {
-        let stages = [
-            ("blake3", false),
-            ("blake3", true),
-            ("Poseidon1", false),
-            ("Poseidon1", true),
-            ("Poseidon2", false),
-            ("Poseidon2", true),
-        ];
+        let stages = [("blake3", false), ("blake3", true)];
         let keys: Vec<_> = stages.iter().filter_map(|&(h, c)| vadcop_vk(h, c)).collect();
         assert!(!keys.is_empty());
         for (i, k) in keys.iter().enumerate() {

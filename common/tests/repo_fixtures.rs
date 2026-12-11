@@ -7,7 +7,7 @@ use zisk_common::{CommonError, Proof, ProofBody};
 /// a real proof whose claimed key is garbage still verifies, and a tampered one fails.
 #[test]
 fn verify_defaults_to_the_release_key_not_the_proofs_own() {
-    let bytes = include_bytes!("../../verifier/tests/fixtures/poseidon2_compressed.bin");
+    let bytes = include_bytes!("../../verifier/tests/fixtures/blake3_compressed.bin");
     let mut proof = Proof::from_bytes(bytes).unwrap();
     if let ProofBody::Vadcop { zisk_vk, .. } = &mut proof.body {
         *zisk_vk = vec![1, 2, 3, 4];

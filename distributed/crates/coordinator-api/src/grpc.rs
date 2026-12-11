@@ -188,7 +188,6 @@ impl TryFrom<i32> for DomainProofKind {
 impl From<zisk_common::SnarkProtocol> for SnarkProtocol {
     fn from(protocol: zisk_common::SnarkProtocol) -> Self {
         match protocol {
-            zisk_common::SnarkProtocol::Plonk => SnarkProtocol::Plonk,
             zisk_common::SnarkProtocol::Pilfflonk => SnarkProtocol::Pilfflonk,
         }
     }
@@ -206,7 +205,6 @@ fn snark_protocol_from_wire(
 ) -> std::result::Result<Option<zisk_common::SnarkProtocol>, String> {
     match protocol.map(SnarkProtocol::try_from) {
         None | Some(Ok(SnarkProtocol::Unspecified)) => Ok(None),
-        Some(Ok(SnarkProtocol::Plonk)) => Ok(Some(zisk_common::SnarkProtocol::Plonk)),
         Some(Ok(SnarkProtocol::Pilfflonk)) => Ok(Some(zisk_common::SnarkProtocol::Pilfflonk)),
         Some(Err(unknown)) => Err(format!("invalid snark_protocol {}", unknown.0)),
     }
@@ -927,11 +925,8 @@ mod tests {
         }
     }
 
-    const SNARK_PROTOCOLS: [Option<zisk_common::SnarkProtocol>; 3] = [
-        None,
-        Some(zisk_common::SnarkProtocol::Plonk),
-        Some(zisk_common::SnarkProtocol::Pilfflonk),
-    ];
+    const SNARK_PROTOCOLS: [Option<zisk_common::SnarkProtocol>; 2] =
+        [None, Some(zisk_common::SnarkProtocol::Pilfflonk)];
 
     #[test]
     fn prove_request_snark_protocol_round_trips() {

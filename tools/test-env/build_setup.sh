@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Build (and optionally install) the ZisK setup (proving key). build/ is cleared
-# first, so a rebuild with a different HASH_MODE never mixes two setups.
+# first, so a rebuild never mixes two setups.
 #
 # Env vars (loaded from .env / shell / Cargo.toml via load_env):
 #   USE_CACHE_SETUP              Reuse/populate a local provingKey cache under
@@ -16,15 +16,12 @@
 #   INSTALL_SETUP                Install the provingKey into $HOME/.zisk, plus the
 #                                provingKeySnark when the build produced one.
 #   INCLUDE_SNARK                After the proving key, also build the snark setup
-#                                (provingKeySnark/), pilfflonk for both hash modes
-#                                (FINAL_SNARK overrides). Needs
+#                                (provingKeySnark/), pilfflonk. Needs
 #                                state-machines/publics.json and the powers-of-tau
 #                                file (PTAU_PATH).
 #   DYLIB_INPUT_FILES            After the build, copy the inputs needed to compile
 #                                the macOS dylib files into build/dylib_input.
 #   RECURSIVE_JOBS / SETUP_JOBS  Setup pipeline concurrency.
-#   HASH_MODE                    Hash mode the setup is generated with
-#                                (default: blake3).
 #   PTAU_PATH                    Powers-of-tau file for the snark setup
 #                                (default: ../powersOfTau28_hez_final_24.ptau).
 
@@ -60,12 +57,8 @@ main() {
     info "Loading environment variables..."
     # Load environment variables from .env file (only the ones used by this script)
     load_env ZISK_REPO_DIR PIL2_COMPILER_BRANCH USE_CACHE_SETUP FORCE_SETUP_BUILD REMOTE_CACHE_SETUP \
-        DISABLE_RECURSIVE_SETUP INSTALL_SETUP HASH_MODE INCLUDE_SNARK DYLIB_INPUT_FILES \
-        HASH_MODE PTAU_PATH RECURSIVE_JOBS SETUP_JOBS || return 1
-
-    # Default the hash mode when neither the shell, .env, nor Cargo.toml set
-    # it. Exported so the setup_build.sh child process inherits it.
-    export HASH_MODE="${HASH_MODE:-blake3}"
+        DISABLE_RECURSIVE_SETUP INSTALL_SETUP INCLUDE_SNARK DYLIB_INPUT_FILES \
+        PTAU_PATH RECURSIVE_JOBS SETUP_JOBS || return 1
 
     current_step=1
     total_steps=2   # clearing build/ + building setup
@@ -80,7 +73,7 @@ main() {
     ensure cd "${ZISK_REPO}" || return 1
 
     # setup_build.sh only clears provingKey/, so the rest would survive from an
-    # earlier build and mix two hash modes in the same tree.
+    # earlier build and mix two setups in the same tree.
     step "Clearing previous setup output from ${build_dir}..."
     ensure rm -rf "${build_dir}/provingKey" "${build_dir}/provingKeySnark" \
         "${build_dir}/circom" "${build_dir}/build" "${build_dir}/pil" || return 1
@@ -100,7 +93,7 @@ main() {
     # stdout line. tee streams the build output to the terminal while we keep a
     # copy to read that last line from; PIPESTATUS[0] carries setup_build.sh's
     # real exit status (no pipefail here, so tail's status would otherwise mask it).
-    step "Building setup (hash mode: ${HASH_MODE})..."
+    step "Building setup..."
     local setup_log; setup_log="$(mktemp)"
     "${SCRIPT_DIR}/setup_build.sh" "${build_flags[@]}" | tee "$setup_log"
     if [[ "${PIPESTATUS[0]}" -ne 0 ]]; then

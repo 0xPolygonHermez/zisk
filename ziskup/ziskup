@@ -22,10 +22,6 @@ ASSUME_YES=false
 FORCE=false
 WITH_SNARK=false
 UNINSTALL=false
-# Bundle names in the bucket: the blake3 key, the default, has no suffix; the
-# Poseidon1 one carries "-poseidon1" after the version.
-HASH_MODE="blake3"
-HASH_SUFFIX=""
 
 # Bundle metadata file written into ${ZISK_DIR}. Single file, key=value
 # format, bash-parseable (no jq/yq dependency). Public contract for sibling
@@ -36,9 +32,9 @@ HASH_SUFFIX=""
 #                   match unless --force.
 #   variant       — "gpu" or "cpu". Which build of cargo-zisk/zisk-worker is
 #                   installed in ${ZISK_BIN_DIR}. Read by sibling installers.
-#   hash_mode     — hash mode of the installed key ("Poseidon1" or "blake3").
-#                   Written when a key lands. Missing means Poseidon1: every
-#                   bundle predating blake3 is one.
+#   snark_setup_version — setup version of the installed provingKeySnark. Written
+#                   when it lands; --with-snark reinstalls a key without it or of
+#                   another version (a pre-1.5 one may be PLONK, which 1.5 refuses).
 #   manifest      — space-separated list of subdirs ziskup created (bin, zisk,
 #                   provingKey, provingKeySnark, toolchains, ...). --uninstall
 #                   only removes what's listed, so operator-supplied files in
@@ -124,14 +120,6 @@ main() {
       ;;
     --with-snark)
       WITH_SNARK=true
-      ;;
-    --blake3)
-      HASH_MODE="blake3"
-      HASH_SUFFIX=""
-      ;;
-    --poseidon1)
-      HASH_MODE="Poseidon1"
-      HASH_SUFFIX="-poseidon1"
       ;;
     --uninstall)
       UNINSTALL=true
@@ -256,8 +244,15 @@ main() {
   # a previous run was --nokey), fall through with BUNDLE_PRESENT=true so the
   # tarball download is skipped but the key install still runs.
   BUNDLE_PRESENT=false
+  ZISKUP_REPO="0xPolygonHermez/zisk"
   if $SYSTEM_MODE && ! $FORCE; then
     installed=$(bundle_get version)
+    # Resolve "latest" first, so an older bundle (and its key) is upgraded rather than kept.
+    # Offline, an installed bundle stays as it is.
+    if [[ -n "$installed" && "${ZISK_VERSION}" == "latest" ]]; then
+      resolved=$(resolve_latest_tag "${ZISKUP_REPO}")
+      [[ -n "$resolved" ]] && ZISK_VERSION="$resolved"
+    fi
     requested="${ZISK_VERSION#v}"
     if [[ -n "$installed" ]] && \
        { [[ "$requested" == "latest" ]] || [[ "$requested" == "$installed" ]]; }; then
@@ -270,17 +265,17 @@ main() {
         verify)                          required_key_dir="${ZISK_DIR}/verifyKey" ;;
         none)                            ;;
       esac
-      # Missing from bundles predating blake3, which are all Poseidon1.
-      installed_hash="$(bundle_get hash_mode)"
-      installed_hash="${installed_hash:-Poseidon1}"
       if [[ -n "$required_key_dir" && ! -d "$required_key_dir" ]]; then
         step "Bundle present at ${installed}, but $(basename "$required_key_dir") missing — installing key only."
         BUNDLE_PRESENT=true
         ZISK_VERSION="${installed}"
-      elif [[ -n "$required_key_dir" && "$installed_hash" != "$HASH_MODE" ]]; then
-        step "Bundle present at ${installed} with the ${installed_hash} key — installing the ${HASH_MODE} key instead."
-        BUNDLE_PRESENT=true
-        ZISK_VERSION="${installed}"
+      elif $WITH_SNARK && ! snark_key_current "$(installed_setup_version "${installed}")"; then
+        step "Bundle present at ${installed}, but its SNARK key is missing or of another setup — installing it."
+        SETUP_VERSION="$(installed_setup_version "${installed}")"
+        install_setup_snark
+        manifest_add provingKeySnark
+        apply_ownership_and_perms
+        return 0
       else
         step "Bundle already installed at ${installed} (in ${ZISK_DIR})."
         say "Use --force to refresh, or --version <X> to install a different version."
@@ -292,7 +287,6 @@ main() {
     fi
   fi
 
-  ZISKUP_REPO="0xPolygonHermez/zisk"
   EXT="tar.gz"
 
   step "Installing ZisK ${ZISK_VERSION} version..."
@@ -552,9 +546,9 @@ EOF
   esac
 
   # SNARK proving key (system mode only — gated by --with-snark validation above).
-  # Skipped if already present unless --force was passed.
+  # Skipped if this setup version's key is already present, unless --force was passed.
   if $WITH_SNARK; then
-    if ! $FORCE && [[ -d "${ZISK_DIR}/provingKeySnark" ]]; then
+    if ! $FORCE && snark_key_current "${SETUP_VERSION}"; then
       step "SNARK proving key already installed at ${ZISK_DIR}/provingKeySnark."
       say "Use --force to refresh."
     else
@@ -648,12 +642,7 @@ OPTIONS:
                    short-circuit (avoids re-download when worker + coordinator
                    install on the same host).
     --with-snark   Only works with --system. Download and install the SNARK proving key
-                   (pilfflonk) of the same hash mode as the proving key.
-                   Skipped if already present unless --force is also given.
-    --poseidon1    Install the Poseidon1 proving/verify key instead of the default
-                   blake3 one. With --with-snark / setup_snark, the SNARK key is
-                   the Poseidon1 one.
-    --blake3       Install the blake3 proving/verify key (the default).
+                   (pilfflonk). Skipped if this setup's key is already present, unless --force.
     --uninstall    Remove the ZisK bundle. Only the subdirs ziskup tracked at install
                    time are deleted (operator-supplied files in the prefix survive).
                    Combine with --system for the system bundle. With --system also
@@ -877,15 +866,6 @@ ensure_silent() {
 }
 
 # Downloads $1 into $2
-# url_exists URL: whether the server has URL (a HEAD request, nothing downloaded).
-url_exists() {
-  if check_cmd curl; then
-    curl -fsIL -o /dev/null "$1"
-  else
-    wget -q --spider "$1"
-  fi
-}
-
 download() {
   say $1
   if check_cmd curl; then
@@ -918,9 +898,9 @@ resolve_latest_tag() {
 install_setup() {
     local KEY_TYPE=$1  # proving or verify
     local CONST_TREE=$2
-    local KEY_FILE="zisk-${KEY_TYPE}key-${SETUP_VERSION}${HASH_SUFFIX}.tar.gz"
+    local KEY_FILE="zisk-${KEY_TYPE}key-${SETUP_VERSION}.tar.gz"
 
-    step "Downloading ${KEY_TYPE} key (${HASH_MODE}) version ${SETUP_VERSION}..."
+    step "Downloading ${KEY_TYPE} key version ${SETUP_VERSION}..."
 
     ensure download "${BUCKET_URL}/${KEY_FILE}" "${KEY_FILE}"
     ensure download "${BUCKET_URL}/${KEY_FILE}.md5" "${KEY_FILE}.md5"
@@ -934,7 +914,7 @@ install_setup() {
     rm -rf "${ZISK_DIR}/cache"
 
     # Extract the key. --no-same-owner: see binary-tarball comment in main().
-    step "Installing ${HASH_MODE} ${KEY_TYPE} key version ${SETUP_VERSION}..."
+    step "Installing ${KEY_TYPE} key version ${SETUP_VERSION}..."
     if [ "${PLATFORM}" = "linux" ]; then
       ensure tar --no-same-owner --overwrite -xf "${KEY_FILE}" -C "${ZISK_DIR}"
     else
@@ -943,10 +923,7 @@ install_setup() {
 
     rm -f "${KEY_FILE}"
     rm -f "${KEY_FILE}.md5"
-    # Stamped here, where a key actually lands, so it always describes what is
-    # on disk (a --nokey run leaves the previous value alone, still true).
-    bundle_set hash_mode "${HASH_MODE}"
-    say "Installed ${HASH_MODE} ${KEY_TYPE} key version ${SETUP_VERSION}"
+    say "Installed ${KEY_TYPE} key version ${SETUP_VERSION}"
 
     # Generate constant tree files for proving key. Pass --proving-key
     # explicitly so we don't rely on cargo-zisk's ZiskPaths default ($HOME/.zisk,
@@ -968,13 +945,19 @@ install_setup() {
     fi
 }
 
+# installed_setup_version VERSION: the setup version of the installed bundle of ZisK VERSION.
+installed_setup_version() {
+  cat "${ZISK_DIR}/setup_version" 2>/dev/null || echo "${1#v}"
+}
+
+# snark_key_current SETUP_VERSION: whether provingKeySnark is installed and is that setup's.
+snark_key_current() {
+  [[ -d "${ZISK_DIR}/provingKeySnark" && "$(bundle_get snark_setup_version)" == "$1" ]]
+}
+
 # Install the SNARK proving key
 install_setup_snark() {
-    # The final SNARK is pilfflonk, published per hash mode like the proving key (HASH_SUFFIX).
-    local KEY_FILE="zisk-provingkey-pilfflonk-${SETUP_VERSION}${HASH_SUFFIX}.tar.gz"
-    if ! url_exists "${BUCKET_URL}/${KEY_FILE}" && [[ "${HASH_MODE}" != "blake3" ]]; then
-      KEY_FILE="zisk-provingkey-plonk-${SETUP_VERSION}.tar.gz"
-    fi
+    local KEY_FILE="zisk-provingkey-pilfflonk-${SETUP_VERSION}.tar.gz"
 
     step "Downloading SNARK proving key version ${SETUP_VERSION}. This may take a while..."
     ensure download "${BUCKET_URL}/${KEY_FILE}" "${KEY_FILE}"
@@ -996,6 +979,7 @@ install_setup_snark() {
 
     rm -f "${KEY_FILE}"
     rm -f "${KEY_FILE}.md5"
+    bundle_set snark_setup_version "${SETUP_VERSION}"
     say "Installed SNARK proving key version ${SETUP_VERSION}"
 }
 
@@ -1171,14 +1155,7 @@ setup_snark_command() {
   # Parse version to get setup version
   SETUP_VERSION="$(cat "${ZISK_DIR}/setup_version" 2>/dev/null || echo "${ZISK_VERSION#v}")"
 
-  # Args are not parsed on this path: the SNARK key is of the hash mode of the key installed
-  # (a bundle that records none is Poseidon1), whatever flag was passed.
-  HASH_MODE="$(bundle_get hash_mode)"
-  HASH_MODE="${HASH_MODE:-Poseidon1}"
-  HASH_SUFFIX=""
-  [[ "${HASH_MODE}" == "Poseidon1" ]] && HASH_SUFFIX="-poseidon1"
-
-  step "Installing SNARK proving key for ZisK version ${ZISK_VERSION} (${HASH_MODE})..."
+  step "Installing SNARK proving key for ZisK version ${ZISK_VERSION}..."
 
   # Install the SNARK proving key
   install_setup_snark

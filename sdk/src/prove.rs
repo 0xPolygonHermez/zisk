@@ -45,13 +45,6 @@ impl ProveResult {
         self
     }
 
-    /// The trusted PLONK key [`verify`](ProveOutput::verify) uses.
-    #[must_use]
-    pub fn with_plonk_vk(mut self, plonk_vk: zisk_common::PlonkVkey) -> Self {
-        self.output = self.output.with_plonk_vk(plonk_vk);
-        self
-    }
-
     /// The trusted pilfflonk key (the JSON of `pilfflonk.vkey.json`)
     /// [`verify`](ProveOutput::verify) uses.
     #[must_use]

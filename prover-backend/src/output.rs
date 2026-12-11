@@ -2,8 +2,8 @@ use anyhow::Result;
 use std::path::Path;
 use std::time::Duration;
 use zisk_common::{
-    CollectMemoryReport, PlonkVkey, ProgramVK, ProofBody, PublicValues, RandomSeed,
-    StatsCostPerType, ZiskExecutorSummary, ZiskExecutorTime, ZiskVerifyBuilder, ZISK_PUBLICS,
+    CollectMemoryReport, ProgramVK, ProofBody, PublicValues, RandomSeed, StatsCostPerType,
+    ZiskExecutorSummary, ZiskExecutorTime, ZiskVerifyBuilder, ZISK_PUBLICS,
 };
 use zisk_executor::{AirClassifier, PlanSummaryEntry};
 
@@ -214,8 +214,6 @@ pub struct ProveOutput {
     setup_vk: Option<Vec<u64>>,
     /// `setup_vk` is a setup's leaf key rather than a recurser's.
     leaf_setup_vk: bool,
-    /// Trusted PLONK key: the producing setup's, or one the caller supplied.
-    plonk_vk: Option<PlonkVkey>,
     /// Trusted pilfflonk key (its JSON): the producing setup's, or one the caller supplied.
     pilfflonk_vkey: Option<String>,
 }
@@ -231,14 +229,7 @@ impl ProveOutput {
     }
 
     fn with_summary(summary: ExecutionSummary, proof: Proof) -> Self {
-        Self {
-            summary,
-            proof,
-            setup_vk: None,
-            leaf_setup_vk: false,
-            plonk_vk: None,
-            pilfflonk_vkey: None,
-        }
+        Self { summary, proof, setup_vk: None, leaf_setup_vk: false, pilfflonk_vkey: None }
     }
 
     /// Set the key `verify` uses to the leaf key of the setup which produced the proof.
@@ -264,12 +255,6 @@ impl ProveOutput {
         self.with_produced_under(Some(setup_vk))
     }
 
-    /// Set the PLONK key `verify` uses, as for [`Proof::with_plonk_vk`].
-    pub fn with_plonk_vk(mut self, plonk_vk: PlonkVkey) -> Self {
-        self.plonk_vk = Some(plonk_vk);
-        self
-    }
-
     /// Set the pilfflonk key `verify` uses, as for [`Proof::with_pilfflonk_vkey`].
     pub fn with_pilfflonk_vkey(mut self, vkey_json: String) -> Self {
         self.pilfflonk_vkey = Some(vkey_json);
@@ -280,10 +265,6 @@ impl ProveOutput {
     /// own setup.
     pub(crate) fn with_produced_snark_vkey(self) -> Self {
         match &self.proof.body {
-            ProofBody::Plonk { plonk_vk, .. } => {
-                let vkey = plonk_vk.plonk_vkey.clone();
-                self.with_plonk_vk(vkey)
-            }
             ProofBody::Pilfflonk { vkey_json, .. } => {
                 let vkey = vkey_json.clone();
                 self.with_pilfflonk_vkey(vkey)
@@ -397,10 +378,6 @@ impl ProveOutput {
             Some(vk) => builder.with_setup_vk(vk),
             None => builder,
         };
-        let builder = match &self.plonk_vk {
-            Some(vkey) => builder.with_plonk_vk(vkey),
-            None => builder,
-        };
         match &self.pilfflonk_vkey {
             Some(vkey) => builder.with_pilfflonk_vkey(vkey),
             None => builder,
@@ -409,7 +386,7 @@ impl ProveOutput {
 }
 
 // ProveOutput's publics are derived from the proof body (the u32 view of a
-// Vadcop proof's full publics, or a Plonk proof's stored u32 publics), so
+// Vadcop or SNARK proof's full publics), so
 // `get_publics` returns an owned value rather than a borrow.
 impl ProveOutput {
     /// The public values, derived from the proof body (returned by value).

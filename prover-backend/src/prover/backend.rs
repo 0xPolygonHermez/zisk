@@ -25,8 +25,8 @@ use zisk_common::stats_mark;
 use zisk_common::ZiskExecutorTime;
 use zisk_common::{io::ZiskStdin, ExecutorStatsHandle, RandomSeed, ZiskExecutorSummary};
 use zisk_common::{
-    program_publics, HashMode, PlonkVkBlob, PlonkVkey, ProgramVK, Proof, ProofBody, ProofKind,
-    PublicValues, VadcopKind, PROGRAM_VK_LEN,
+    program_publics, HashMode, ProgramVK, Proof, ProofBody, ProofKind, PublicValues, VadcopKind,
+    PROGRAM_VK_LEN,
 };
 use zisk_executor::{AsmJob, AsmResources, EmulatorAsm, ZiskExecutor};
 use zisk_precomp_hints::HintsProcessor;
@@ -198,7 +198,7 @@ impl ProverBackend {
         Ok(self.proofman.get_wcm().get_pctx())
     }
 
-    /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
+    /// Hash family the loaded proving key was generated with (e.g. "blake3").
     pub fn hash(&self) -> Result<String> {
         Ok(self.get_pctx()?.global_info.hash.clone())
     }
@@ -651,8 +651,7 @@ impl ProverBackend {
             .with_produced_snark_vkey())
     }
 
-    /// The proof body of a final SNARK proof, by the protocol that proved it: the key sets the
-    /// protocol up, so the caller does not choose it. `rootc` is the key the recursivef verified
+    /// The proof body of a final SNARK proof. `rootc` is the key the recursivef verified
     /// under, which the SNARK's public digest commits to.
     fn snark_proof_body(
         &self,
@@ -669,19 +668,6 @@ impl ProverBackend {
         let publics_full = program_publics(vadcop_public_values).to_vec();
 
         match snark_proof.protocol_id {
-            id if id == SnarkProtocol::Plonk.protocol_id() => {
-                let verkey_path = proving_key_snark.join("final").join("final.verkey.json");
-                let plonk_vkey = PlonkVkey::load(&verkey_path)?;
-                Ok(ProofBody::Plonk {
-                    proof_bytes: snark_proof.proof_bytes,
-                    plonk_vk: Box::new(PlonkVkBlob { vadcop_vk: rootc.clone(), plonk_vkey }),
-                    publics,
-                    publics_full,
-                    // The key RecursiveF verified under, so `Proof::verify` reproduces the
-                    // circuit's `publicsHash` preimage.
-                    rootc,
-                })
-            }
             id if id == SnarkProtocol::Pilfflonk.protocol_id() => {
                 let vkey_path = pilfflonk_vkey_path(proving_key_snark)?;
                 let vkey_json = std::fs::read_to_string(&vkey_path).map_err(|e| {
@@ -911,7 +897,7 @@ impl ProverBackend {
     }
 }
 
-/// The `pilfflonk.vkey.json` of a key set up with `--final-snark pilfflonk`, in
+/// The `pilfflonk.vkey.json` of a SNARK key, in
 /// `provingKeySnark/final/provingKey/<name>/pilfflonk/`. There is one `<name>`, the setup's.
 fn pilfflonk_vkey_path(proving_key_snark: &std::path::Path) -> Result<PathBuf> {
     let dir = proving_key_snark.join("final").join("provingKey");
@@ -976,10 +962,9 @@ mod tests {
     }
 
     #[test]
-    fn a_plonk_key_has_no_pilfflonk_vkey() {
+    fn a_key_without_a_pilfflonk_vkey_is_refused() {
         let key = SnarkKeyDir::new("none");
         std::fs::create_dir_all(key.path().join("final")).unwrap();
-        std::fs::write(key.path().join("final").join("final.zkey"), "").unwrap();
         assert!(pilfflonk_vkey_path(key.path()).is_err());
     }
 

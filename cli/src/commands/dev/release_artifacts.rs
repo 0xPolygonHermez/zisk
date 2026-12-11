@@ -10,11 +10,7 @@ use zisk_build::ZISK_VERSION_MESSAGE;
 use zisk_common::{Proof, ProofBody, ProofKind};
 
 /// Hash tag, file stem, keys.rs suffix.
-const FAMILIES: [(&str, &str, &str); 3] = [
-    ("Poseidon1", "poseidon1", "POSEIDON1"),
-    ("Poseidon2", "poseidon2", "POSEIDON2"),
-    ("blake3", "blake3", "BLAKE3"),
-];
+const FAMILIES: [(&str, &str, &str); 1] = [("blake3", "blake3", "BLAKE3")];
 
 const GENERATED: &str =
     "// Written by `cargo-zisk-dev release-artifacts render` (tools/release-artifacts/regen.sh).";
@@ -47,7 +43,7 @@ enum ReleaseArtifactsCommand {
     /// Install a family's verifiers and pilfflonk contracts from its build directory, and write
     /// its keys to a manifest for `render`.
     Install {
-        /// Poseidon1, Poseidon2 or blake3.
+        /// The hash family: blake3.
         #[arg(long)]
         family: String,
         /// The family's build directory (provingKey/, provingKeySnark/).
@@ -67,7 +63,7 @@ enum ReleaseArtifactsCommand {
     /// Install `leaf.bin`, `compressed.bin` and, if present, `pilfflonk.bin` from `--proofs-dir`
     /// as the family's fixtures, with the guest's program VK.
     Fixtures {
-        /// Poseidon1, Poseidon2 or blake3.
+        /// The hash family: blake3.
         #[arg(long)]
         family: String,
         /// Where `prove` wrote the proofs.
@@ -118,9 +114,10 @@ impl ReleaseArtifactsCmd {
 }
 
 fn family(hash: &str) -> Result<(&'static str, &'static str, &'static str)> {
-    FAMILIES.into_iter().find(|(h, ..)| *h == hash).with_context(|| {
-        format!("unknown family {hash:?}; expected Poseidon1, Poseidon2 or blake3")
-    })
+    FAMILIES
+        .into_iter()
+        .find(|(h, ..)| *h == hash)
+        .with_context(|| format!("unknown family {hash:?}; expected blake3"))
 }
 
 fn read_json(path: &Path) -> Result<serde_json::Value> {
@@ -494,38 +491,18 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verifier/src/keys.rs");
         let Ok(committed) = std::fs::read_to_string(path) else { return };
         let built_in = built_in_manifests();
-        assert_eq!(built_in.len(), 3);
+        assert_eq!(built_in.len(), FAMILIES.len());
         assert_eq!(render_keys_rs(&merge_manifests(built_in, vec![]).unwrap()), committed);
     }
 
     #[test]
-    fn a_given_family_replaces_only_its_own_keys() {
-        let built_in = vec![
-            manifest("Poseidon1", 10, None),
-            manifest("Poseidon2", 20, None),
-            manifest("blake3", 30, Some("0xcc")),
-        ];
-        let merged = merge_manifests(
-            built_in.clone(),
-            vec![manifest(
-                "Poseidon2",
-                99,
-                Some("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
-            )],
-        )
-        .unwrap();
-        assert_eq!(
-            merged,
-            vec![
-                built_in[0].clone(),
-                manifest(
-                    "Poseidon2",
-                    99,
-                    Some("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
-                ),
-                built_in[2].clone()
-            ]
-        );
+    fn a_given_family_replaces_its_built_in_keys() {
+        let digest = format!("0x{}", "bb".repeat(32));
+        let given = manifest("blake3", 99, Some(&digest));
+        let merged =
+            merge_manifests(vec![manifest("blake3", 30, Some("0xcc"))], vec![given.clone()])
+                .unwrap();
+        assert_eq!(merged, vec![given]);
     }
 
     #[test]
@@ -551,12 +528,12 @@ mod tests {
 
     #[test]
     fn keys_rs_carries_each_digest_or_none() {
-        let out =
-            render_keys_rs(&[manifest("Poseidon1", 1, None), manifest("blake3", 2, Some("0xcc"))]);
+        let out = render_keys_rs(&[manifest("blake3", 1, None)]);
         assert!(
-            out.contains("pub const PILFFLONK_VKEY_DIGEST_POSEIDON1: Option<&str> = None;"),
+            out.contains("pub const PILFFLONK_VKEY_DIGEST_BLAKE3: Option<&str> = None;"),
             "{out}"
         );
+        let out = render_keys_rs(&[manifest("blake3", 2, Some("0xcc"))]);
         assert!(
             out.contains(
                 "pub const PILFFLONK_VKEY_DIGEST_BLAKE3: Option<&str> =\n    Some(\"0xcc\");"
@@ -567,7 +544,7 @@ mod tests {
 
     #[test]
     fn a_manifest_round_trips() {
-        let m = manifest("Poseidon2", 7, Some("0xdd"));
+        let m = manifest("blake3", 7, Some("0xdd"));
         let json = serde_json::to_string(&m).unwrap();
         assert!(json.contains("\"vadcopFinalCompressedVk\""), "{json}");
         assert_eq!(serde_json::from_str::<ReleaseManifest>(&json).unwrap(), m);
@@ -672,36 +649,33 @@ mod tests {
     fn install_writes_the_family_and_render_its_keys() {
         let tmp = tempfile::tempdir().unwrap();
         let (build, repo) = (tmp.path().join("build"), tmp.path().join("repo"));
-        let manifest_out = tmp.path().join("poseidon2.json");
-        fake_build(&build, "Poseidon2", true);
+        let manifest_out = tmp.path().join("blake3.json");
+        fake_build(&build, "blake3", true);
         std::fs::create_dir_all(repo.join("verifier/src")).unwrap();
 
-        install("Poseidon2", &build, &manifest_out, true, &repo).unwrap();
+        install("blake3", &build, &manifest_out, true, &repo).unwrap();
         let verifier =
-            std::fs::read_to_string(repo.join("verifier/src/poseidon2/vadcop_final.rs")).unwrap();
+            std::fs::read_to_string(repo.join("verifier/src/blake3/vadcop_final.rs")).unwrap();
         assert!(verifier.starts_with("use proofman_verifier::stark_verify;\n"), "{verifier}");
         assert!(verifier.ends_with("ProofSize::Exact(expected_proof_bytes())\n}\n"), "{verifier}");
         let compressed =
-            std::fs::read_to_string(repo.join("verifier/src/poseidon2/vadcop_final_compressed.rs"))
+            std::fs::read_to_string(repo.join("verifier/src/blake3/vadcop_final_compressed.rs"))
                 .unwrap();
         assert!(compressed.ends_with("ProofSize::AtMost(max_proof_bytes())\n}\n"), "{compressed}");
-        let sol = std::fs::read_to_string(repo.join("zisk-contracts/poseidon2/ZiskVerifier.sol"))
-            .unwrap();
+        let sol =
+            std::fs::read_to_string(repo.join("zisk-contracts/blake3/ZiskVerifier.sol")).unwrap();
         assert!(sol.contains("\"./PilfflonkVerifier.sol\""), "{sol}");
-        assert!(repo.join("zisk-contracts/poseidon2/PilfflonkVerifier.sol").exists());
+        assert!(repo.join("zisk-contracts/blake3/PilfflonkVerifier.sol").exists());
 
         render(&[manifest_out], &repo).unwrap();
         let keys = std::fs::read_to_string(repo.join("verifier/src/keys.rs")).unwrap();
-        assert!(keys.contains("VADCOP_FINAL_COMPRESSED_VK_POSEIDON2: [u64; VADCOP_VK_LEN_WORDS] =\n    [5, 6, 7, 8];"), "{keys}");
+        assert!(keys.contains("VADCOP_FINAL_COMPRESSED_VK_BLAKE3: [u64; VADCOP_VK_LEN_WORDS] =\n    [5, 6, 7, 8];"), "{keys}");
         assert!(
             keys.contains(
                 "Some(\"0xabababababababababababababababababababababababababababababababab\")"
             ),
             "{keys}"
         );
-        let p1 =
-            zisk_verifier::vadcop_vk("Poseidon1", false).unwrap().map(|l| l.to_string()).join(", ");
-        assert!(keys.contains(&p1), "{keys}");
     }
 
     #[test]
@@ -734,8 +708,8 @@ mod tests {
     #[test]
     fn a_build_of_another_family_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        fake_build(tmp.path(), "blake3", true);
-        let err = manifest_from_build("Poseidon2", tmp.path(), true).unwrap_err().to_string();
+        fake_build(tmp.path(), "Poseidon2", true);
+        let err = manifest_from_build("blake3", tmp.path(), true).unwrap_err().to_string();
         assert!(err.contains("blake3") && err.contains("Poseidon2"), "{err}");
     }
 
@@ -743,11 +717,11 @@ mod tests {
     fn install_writes_nothing_when_a_check_fails() {
         let tmp = tempfile::tempdir().unwrap();
         let (build, repo) = (tmp.path().join("build"), tmp.path().join("repo"));
-        let manifest_out = tmp.path().join("poseidon1.json");
-        fake_build(&build, "Poseidon1", false);
+        let manifest_out = tmp.path().join("blake3.json");
+        fake_build(&build, "blake3", false);
         std::fs::create_dir_all(&repo).unwrap();
 
-        let err = install("Poseidon1", &build, &manifest_out, true, &repo).unwrap_err().to_string();
+        let err = install("blake3", &build, &manifest_out, true, &repo).unwrap_err().to_string();
         assert!(err.contains("pilfflonk"), "{err}");
         assert!(!manifest_out.exists());
         assert!(!repo.join("verifier").exists());

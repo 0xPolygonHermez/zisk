@@ -2050,10 +2050,10 @@ mod tests {
                 proof: vec![0u64; 8],
                 zisk_vk: vec![0u64; PROGRAM_VK_LEN],
                 kind: VadcopKind::Final,
-                hash: "Poseidon2".to_string(),
+                hash: "blake3".to_string(),
                 publics_full,
             },
-            ProgramVK::new_from_publics_with_mode(&[0u64; PROGRAM_VK_LEN], HashMode::Poseidon2),
+            ProgramVK::new_from_publics_with_mode(&[0u64; PROGRAM_VK_LEN], HashMode::Blake3),
         )
     }
 
@@ -3392,7 +3392,7 @@ mod tests {
             ActiveSetup {
                 program_name: "p".into(),
                 vk: cached_vk.clone(),
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             },
         );
 
@@ -3710,7 +3710,7 @@ mod tests {
         let proven = "proven-hash".to_string();
         coordinator.active_setups.write().await.insert(
             SetupKey::new(proven.clone(), false, false),
-            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "blake3".into() },
         );
 
         let coord_a = coordinator.clone();
@@ -4393,7 +4393,7 @@ mod tests {
                 success: true,
                 error_message: None,
                 vk: vec![1, 2, 3],
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             })
             .await
             .unwrap();
@@ -4468,7 +4468,7 @@ mod tests {
             success,
             error_message: (!success).then(|| "'make' failed with exit code: Some(2)".to_string()),
             vk: if success { vec![1, 2, 3] } else { Vec::new() },
-            hash_mode: if success { "Poseidon1".into() } else { String::new() },
+            hash_mode: if success { "blake3".into() } else { String::new() },
         };
 
         // w1's build failed — it must be parked out of the dispatchable pool.
@@ -4533,7 +4533,7 @@ mod tests {
                     success: true,
                     error_message: None,
                     vk: vec![1, 2, 3, 4],
-                    hash_mode: "Poseidon1".to_string(),
+                    hash_mode: "blake3".to_string(),
                 },
             )
             .await
@@ -4794,7 +4794,7 @@ mod tests {
                 success: true,
                 error_message: None,
                 vk: vec![0xFF, 0xFF],
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             })
             .await
             .unwrap();
@@ -4808,7 +4808,7 @@ mod tests {
                 success: true,
                 error_message: None,
                 vk: vec![1, 2, 3],
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             })
             .await
             .unwrap();
@@ -4899,7 +4899,7 @@ mod tests {
                 &setup_job,
                 CoordinatorJobEvent::Completed(crate::job_events::CoordinatorJobResult::Setup {
                     vk: vec![0xAB],
-                    hash_mode: "Poseidon1".into(),
+                    hash_mode: "blake3".into(),
                 }),
             )
             .await;
@@ -5075,7 +5075,7 @@ mod tests {
             success: true,
             error_message: None,
             vk: vec![1u8; 32],
-            hash_mode: "Poseidon1".to_string(),
+            hash_mode: "blake3".to_string(),
         };
         coordinator.handle_stream_setup_aggregation_program_ack(ack).await.unwrap();
 
@@ -5110,7 +5110,7 @@ mod tests {
             success: true,
             error_message: None,
             vk: vec![1u8; 32],
-            hash_mode: "Poseidon1".to_string(),
+            hash_mode: "blake3".to_string(),
         };
         coordinator.handle_stream_setup_aggregation_program_ack(ack).await.unwrap();
 
@@ -5144,7 +5144,7 @@ mod tests {
             success: true,
             error_message: None,
             vk: vec![0u8; 32],
-            hash_mode: "Poseidon1".to_string(),
+            hash_mode: "blake3".to_string(),
         };
         let ack1 = SetupAggregationProgramAckDto {
             job_id: job_id.as_string(),
@@ -5153,7 +5153,7 @@ mod tests {
             success: true,
             error_message: None,
             vk: vec![1u8; 32], // different
-            hash_mode: "Poseidon1".to_string(),
+            hash_mode: "blake3".to_string(),
         };
         coordinator.handle_stream_setup_aggregation_program_ack(ack0).await.unwrap();
         coordinator.handle_stream_setup_aggregation_program_ack(ack1).await.unwrap();
@@ -5285,7 +5285,7 @@ mod tests {
             success: true,
             error_message: None,
             vk: vec![1u8; 32],
-            hash_mode: "Poseidon1".to_string(),
+            hash_mode: "blake3".to_string(),
         };
         coordinator.handle_stream_setup_aggregation_program_ack(ack).await.unwrap();
 
@@ -5395,7 +5395,7 @@ mod tests {
                 success: true,
                 error_message: None,
                 vk: vec![1, 2, 3],
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             })
             .await
             .unwrap();
@@ -5513,7 +5513,7 @@ mod tests {
                 success: true,
                 error_message: None,
                 vk: vec![1, 2, 3],
-                hash_mode: "Poseidon1".into(),
+                hash_mode: "blake3".into(),
             })
             .await
             .unwrap();
@@ -5783,7 +5783,7 @@ mod tests {
         add_worker(&coordinator, "w0", 1, WorkerState::Ready).await;
         coordinator.active_setups.write().await.insert(
             SetupKey::new("another-program".to_string(), false, false),
-            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "blake3".into() },
         );
 
         let result = coordinator.launch_proof(capacity_request(None, None)).await;
@@ -5796,7 +5796,6 @@ mod tests {
 
     // --- SNARK protocol -------------------------------------------------------
 
-    const PLONK: Option<SnarkProtocol> = Some(SnarkProtocol::Plonk);
     const PILFFLONK: Option<SnarkProtocol> = Some(SnarkProtocol::Pilfflonk);
 
     /// Register worker `id`, with a SNARK proving key of `snark_protocol`, as its stream does.
@@ -5823,19 +5822,9 @@ mod tests {
     #[tokio::test]
     async fn workers_must_share_a_snark_proving_key() {
         let coordinator = Coordinator::new(test_config_with(|_| {}));
-        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
-        assert!(register_with_snark(&coordinator, "w1", PLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w0", PILFFLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w1", PILFFLONK).await.0);
 
-        let (accepted, message) = register_with_snark(&coordinator, "w2", PILFFLONK).await;
-        assert!(!accepted);
-        assert!(message.contains("w2"), "{message}");
-        assert!(
-            message.contains(
-                "has a pilfflonk SNARK proving key but the cluster's workers have a PLONK SNARK \
-                 proving key; workers must share a SNARK proving key"
-            ),
-            "{message}"
-        );
         let (accepted, message) = register_with_snark(&coordinator, "w3", None).await;
         assert!(!accepted);
         assert!(message.contains("w3"), "{message}");
@@ -5856,14 +5845,14 @@ mod tests {
             compute_capacity: 1u32.into(),
             last_known_job_id: None,
             aggregation_arity: 2,
-            snark_protocol: PLONK,
+            snark_protocol: PILFFLONK,
         };
         let (accepted, message, _directive, _setup, _generation) =
             coordinator.handle_stream_reconnection(req, Box::new(sender)).await;
 
         assert!(!accepted);
         assert!(
-            message.contains("has a PLONK SNARK proving key but the cluster's workers have no"),
+            message.contains("has a pilfflonk SNARK proving key but the cluster's workers have no"),
             "{message}"
         );
     }
@@ -5873,7 +5862,7 @@ mod tests {
     #[tokio::test]
     async fn an_emptied_pool_adopts_the_next_snark_proving_key() {
         let coordinator = Coordinator::new(test_config_with(|_| {}));
-        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w0", PILFFLONK).await.0);
         coordinator
             .workers_pool
             .unregister_worker(&WorkerId::from("w0".to_string()))
@@ -5881,7 +5870,7 @@ mod tests {
             .unwrap();
 
         assert!(register_with_snark(&coordinator, "w1", None).await.0);
-        let (accepted, message) = register_with_snark(&coordinator, "w2", PLONK).await;
+        let (accepted, message) = register_with_snark(&coordinator, "w2", PILFFLONK).await;
         assert!(!accepted);
         assert!(message.contains("the cluster's workers have no SNARK proving key"), "{message}");
     }
@@ -5909,8 +5898,8 @@ mod tests {
     #[tokio::test]
     async fn a_connected_worker_keeps_the_snark_key_for_a_restarted_one() {
         let coordinator = Coordinator::new(test_config_with(|_| {}));
-        assert!(register_with_snark(&coordinator, "w0", PLONK).await.0);
-        assert!(register_with_snark(&coordinator, "w1", PLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w0", PILFFLONK).await.0);
+        assert!(register_with_snark(&coordinator, "w1", PILFFLONK).await.0);
         coordinator
             .workers_pool
             .disconnect_worker(&WorkerId::from("w0".to_string()))
@@ -5920,7 +5909,7 @@ mod tests {
         let (accepted, message) = register_with_snark(&coordinator, "w0", None).await;
         assert!(!accepted);
         assert!(
-            message.contains("the cluster's workers have a PLONK SNARK proving key"),
+            message.contains("the cluster's workers have a pilfflonk SNARK proving key"),
             "{message}"
         );
     }
@@ -6004,7 +5993,7 @@ mod tests {
     async fn a_registration_refused_by_the_limit_sets_no_cluster_key() {
         let coordinator =
             Coordinator::new(test_config_with(|c| c.coordinator.max_total_workers = 0));
-        let (accepted, message) = register_with_snark(&coordinator, "w0", PLONK).await;
+        let (accepted, message) = register_with_snark(&coordinator, "w0", PILFFLONK).await;
         assert!(!accepted);
         assert!(message.contains("Maximum concurrent connections"), "{message}");
         assert_eq!(*coordinator.snark_protocol.lock().await, None);
@@ -6018,7 +6007,7 @@ mod tests {
         add_worker(&coordinator, "w0", 1, WorkerState::Ready).await;
         coordinator.active_setups.write().await.insert(
             SetupKey::new("hash".to_string(), false, false),
-            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "Poseidon1".into() },
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "blake3".into() },
         );
         *coordinator.snark_protocol.lock().await = Some(cluster);
         coordinator
@@ -6030,13 +6019,7 @@ mod tests {
     async fn launch_proof_refuses_a_snark_the_workers_cannot_prove_before_reserving_workers() {
         for (cluster, asked, refusal) in [
             (None, None, "the workers have no SNARK proving key"),
-            (None, PLONK, "the workers have no SNARK proving key"),
-            (
-                PLONK,
-                PILFFLONK,
-                "a pilfflonk final SNARK was asked for, but the workers' SNARK proving key is \
-                 set up for PLONK",
-            ),
+            (None, PILFFLONK, "the workers have no SNARK proving key"),
         ] {
             let coordinator = coordinator_with_snark(cluster).await;
             let mut request = capacity_request(None, None);
@@ -6060,7 +6043,7 @@ mod tests {
     async fn launch_wrap_refuses_a_snark_the_workers_cannot_prove_before_reserving_workers() {
         use zisk_cluster_common::LaunchWrapRequestDto;
 
-        for (cluster, asked) in [(None, None), (PILFFLONK, PLONK)] {
+        for (cluster, asked) in [(None, None), (None, PILFFLONK)] {
             let coordinator = coordinator_with_snark(cluster).await;
             let request = LaunchWrapRequestDto {
                 proof_data: vec![],
@@ -6088,7 +6071,7 @@ mod tests {
 
         for (cluster, proof_dest, asked) in [
             (None, ProofKind::VadcopFinalMinimal, None),
-            (PLONK, ProofKind::Snark, PLONK),
+            (PILFFLONK, ProofKind::Snark, PILFFLONK),
             (PILFFLONK, ProofKind::Snark, None),
         ] {
             let coordinator = coordinator_with_snark(cluster).await;

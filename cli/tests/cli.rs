@@ -53,7 +53,7 @@ fn unknown_command_fails() {
 #[test]
 fn conflicting_proof_flags_fail_with_message() {
     cargo_zisk()
-        .args(["prove", "--minimal", "--plonk"])
+        .args(["prove", "--minimal", "--pilfflonk"])
         .assert()
         .failure()
         .stderr(predicate::str::contains("cannot be used with"));

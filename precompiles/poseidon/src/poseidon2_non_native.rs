@@ -13,7 +13,7 @@
 //!   `precompiles/poseidon/pil/poseidon2_<instance>.pil` and a constants block + entry point in
 //!   `lib-c/c/src/poseidon2/poseidon2_non_native.{cpp,hpp}`.
 //! - Air: `Poseidon2NonNative(...)` alias in `pil/zisk.pil`, `OP_*` in `pil/operations.pil`, cost
-//!   in `pil/src/air_costs.rs`, compressor in `setup/starkstructs.poseidon.json`, then regenerate
+//!   in `pil/src/air_costs.rs`, compressor in `setup/starkstructs.blake3.json`, then regenerate
 //!   `pil/src/pil_helpers/traces.rs`.
 //! - State machine: a `poseidon2_non_native_sm!(Name, PARAMS)` invocation below, a `zisk_precompile!` in
 //!   `lib.rs` and a line in `executor/src/sm/precompiles.rs`.
