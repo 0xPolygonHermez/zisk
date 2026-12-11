@@ -269,6 +269,13 @@ main() {
         step "Bundle present at ${installed}, but $(basename "$required_key_dir") missing — installing key only."
         BUNDLE_PRESENT=true
         ZISK_VERSION="${installed}"
+      elif $WITH_SNARK && ! snark_key_current "$(installed_setup_version "${installed}")"; then
+        step "Bundle present at ${installed}, but its SNARK key is missing or of another setup — installing it."
+        SETUP_VERSION="$(installed_setup_version "${installed}")"
+        install_setup_snark
+        manifest_add provingKeySnark
+        apply_ownership_and_perms
+        return 0
       else
         step "Bundle already installed at ${installed} (in ${ZISK_DIR})."
         say "Use --force to refresh, or --version <X> to install a different version."
@@ -541,8 +548,7 @@ EOF
   # SNARK proving key (system mode only — gated by --with-snark validation above).
   # Skipped if this setup version's key is already present, unless --force was passed.
   if $WITH_SNARK; then
-    if ! $FORCE && [[ -d "${ZISK_DIR}/provingKeySnark" ]] \
-       && [[ "$(bundle_get snark_setup_version)" == "${SETUP_VERSION}" ]]; then
+    if ! $FORCE && snark_key_current "${SETUP_VERSION}"; then
       step "SNARK proving key already installed at ${ZISK_DIR}/provingKeySnark."
       say "Use --force to refresh."
     else
@@ -636,7 +642,7 @@ OPTIONS:
                    short-circuit (avoids re-download when worker + coordinator
                    install on the same host).
     --with-snark   Only works with --system. Download and install the SNARK proving key
-                   (pilfflonk). Skipped if already present unless --force is also given.
+                   (pilfflonk). Skipped if this setup's key is already present, unless --force.
     --uninstall    Remove the ZisK bundle. Only the subdirs ziskup tracked at install
                    time are deleted (operator-supplied files in the prefix survive).
                    Combine with --system for the system bundle. With --system also
@@ -937,6 +943,16 @@ install_setup() {
       ensure_silent "${check_bin}" check-setup "${check_args[@]}"
       say "Constant tree files generated successfully."
     fi
+}
+
+# installed_setup_version VERSION: the setup version of the installed bundle of ZisK VERSION.
+installed_setup_version() {
+  cat "${ZISK_DIR}/setup_version" 2>/dev/null || echo "${1#v}"
+}
+
+# snark_key_current SETUP_VERSION: whether provingKeySnark is installed and is that setup's.
+snark_key_current() {
+  [[ -d "${ZISK_DIR}/provingKeySnark" && "$(bundle_get snark_setup_version)" == "$1" ]]
 }
 
 # Install the SNARK proving key
