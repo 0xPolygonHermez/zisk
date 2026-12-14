@@ -1,6 +1,8 @@
 use proofman_fields::{Goldilocks, PrimeField64};
-use zisk_precomp_helpers::poseidon_goldilocks::{poseidon1_hash, poseidon2_hash, Poseidon1_16, Poseidon2_16};
 use zisk_precomp_common::{MemBusHelpers, MemProcessor, PrecompileMemInputs};
+use zisk_precomp_helpers::poseidon_goldilocks::{
+    poseidon1_hash, poseidon2_hash, Poseidon1_16, Poseidon2_16,
+};
 
 use zisk_common::{OP, OPERATION_PRECOMPILED_BUS_DATA_SIZE};
 use zisk_core::zisk_ops::ZiskOp;

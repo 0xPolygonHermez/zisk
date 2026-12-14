@@ -146,7 +146,9 @@ main() {
       remote_hash="$(gcloud storage cat "${BUCKET}/${HASH_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
       if [[ "${remote_hash}" == "${SETUP_HASH}" ]]; then
         # The gate is the proving key's: a SNARK key built since must still be published.
-        if [[ -d build/provingKeySnark ]] && ! gcloud storage ls "${BUCKET}/${SNARK_FILE}.md5" >/dev/null 2>&1; then
+        # Both objects: a partial upload can leave the .md5 without its tarball.
+        if [[ -d build/provingKeySnark ]] && ! { gcloud storage ls "${BUCKET}/${SNARK_FILE}" >/dev/null 2>&1 &&
+          gcloud storage ls "${BUCKET}/${SNARK_FILE}.md5" >/dev/null 2>&1; }; then
           info "${PROVINGKEY_FILE} already in ${BUCKET}, but ${SNARK_FILE} is not: uploading."
         else
           success "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches), nothing to do."

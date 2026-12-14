@@ -1155,6 +1155,17 @@ setup_snark_command() {
   # Parse version to get setup version
   SETUP_VERSION="$(cat "${ZISK_DIR}/setup_version" 2>/dev/null || echo "${ZISK_VERSION#v}")"
 
+  # The pilfflonk key wraps blake3 proofs only: a pre-1.5 Poseidon bundle must be upgraded first.
+  local key_info="${ZISK_DIR}/provingKey/pilout.globalInfo.json"
+  if [[ -f "${key_info}" ]]; then
+    local key_hash
+    key_hash="$(grep -o '"hash"[[:space:]]*:[[:space:]]*"[^"]*"' "${key_info}" | head -n1 | sed 's/.*"\([^"]*\)"$/\1/')"
+    if [[ "$(tolower "${key_hash}")" != "blake3" ]]; then
+      err "the installed proving key is not blake3 (hash: '${key_hash:-none}'): upgrade ZisK with 'ziskup' first"
+      exit 1
+    fi
+  fi
+
   step "Installing SNARK proving key for ZisK version ${ZISK_VERSION}..."
 
   # Install the SNARK proving key

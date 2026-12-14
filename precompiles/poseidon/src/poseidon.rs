@@ -2,11 +2,11 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use proofman_fields::PrimeField64;
+use rayon::prelude::*;
 use zisk_precomp_helpers::poseidon_goldilocks::{
     add, matmul_external, pow7, pow7add, prodadd, Poseidon1Constants, Poseidon1_16,
     Poseidon2Constants, Poseidon2_16,
 };
-use rayon::prelude::*;
 
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
