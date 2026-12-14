@@ -706,6 +706,15 @@ airtemplate Main(int N = 2**21, int RC = 2, int stack_enabled = 0,
         }
     }
 
+    // The public outputs are read from memory at slot 2 of main step MAX_STEPS - 1
+    // (global_mem_load_at_end in mem.pil). That step can only be the last step (last lane of the
+    // last row) of the last segment. Forbidding a store, an external operation or a precompile
+    // there leaves slots 2 and 3 of that step free, so no access of the execution shares a mem step
+    // with the public reads, and they see the final value of each output word.
+    main_last_segment * SEGMENT_LAST * store_mem[LAST_LANE] === 0;
+    main_last_segment * SEGMENT_LAST * store_ind[LAST_LANE] === 0;
+    main_last_segment * SEGMENT_LAST * is_external_op[LAST_LANE] === 0;
+    main_last_segment * SEGMENT_LAST * is_precompiled[LAST_LANE] === 0;
 
     // Main Segment constraint
     range_check(main_segment, min: 0, max: ((2**MAIN_STEP_BITS)/STEPS) - 1);

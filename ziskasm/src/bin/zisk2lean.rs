@@ -52,7 +52,6 @@ const SUPPORTED_OPS: &[&str] = &[
     "signextend_b",
     "signextend_h",
     "signextend_w",
-    "pubout",
     "mulu",
     "muluh",
     "mulsuh",

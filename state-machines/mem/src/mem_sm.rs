@@ -24,7 +24,8 @@ use zisk_core::{RAM_ADDR, RAM_WINDOW_SIZE};
 
 use crate::mem_witness_split::{split_mem_slots, MemFillRange};
 use zisk_sm_mem_common::{
-    MemHelpers, MemLanes, MemModuleSegmentCheckPoint, RAM_W_ADDR_END, RAM_W_ADDR_INIT,
+    MemHelpers, MemLanes, MemModuleSegmentCheckPoint, PUBLIC_OUTPUTS_MEM_STEP, RAM_W_ADDR_END,
+    RAM_W_ADDR_INIT,
 };
 
 const OFFSET_DUAL_FLAG: u32 = 0x8000_0000;
@@ -1020,18 +1021,19 @@ pub(crate) fn split_padding_size(padding_size: u32, max_padding: u32) -> ([u16; 
 }
 
 /// Largest mem step a memory operation can carry (@[max_mem_step] in `mem.pil`). A main step
-/// `s` puts its accesses at `RESERVED_MEM_STEPS + MAX_MEM_STEPS_PER_MAIN_STEP * s + {0, 1, 2, 3}`,
-/// and the last main step, `2^MAIN_STEP_BITS - 1` at most, is always the END instruction, which
-/// makes no memory access. So the largest one is `1 + 4 * (2^36 - 2) + 3 = 2^38 - 4`, and it
-/// fits the 38 bits of the `step` column.
-const MAX_MEM_STEP: u64 = 1 + 4 * ((1 << 36) - 2) + 3;
+/// `s` puts its accesses at `RESERVED_MEM_STEPS + MAX_MEM_STEPS_PER_MAIN_STEP * s + {0, 1, 2, 3}`.
+/// The largest one is the public output reads, slot 2 of main step `2^36 - 1`
+/// (`PUBLIC_OUTPUTS_MEM_STEP`): `1 + 4 * (2^36 - 1) + 2 = 2^38 - 1`, which still fits the 38 bits
+/// of the `step` column.
+const MAX_MEM_STEP: u64 = PUBLIC_OUTPUTS_MEM_STEP;
+const _: () = assert!(MAX_MEM_STEP < 1 << 38);
 
 /// Splits the step a segment hands to the next one the way @[last_step_bound] in `mem.pil`
 /// wants it: `step = chunks[0] + 2^22 * chunks[1]`, with `chunks[0] < 2^22` and
 /// `chunks[1] < 2^16`. The bound is what stops a prover from wrapping the step clock around the
 /// field over several segments, so both chunks are range checked.
 pub(crate) fn split_last_step(last_step: u64) -> [u32; 2] {
-    assert!(last_step <= MAX_MEM_STEP, "MemSM: last step {last_step} exceeds 2^38 - 4");
+    assert!(last_step <= MAX_MEM_STEP, "MemSM: last step {last_step} exceeds 2^38 - 1");
     [(last_step & ((1 << 22) - 1)) as u32, (last_step >> 22) as u32]
 }
 

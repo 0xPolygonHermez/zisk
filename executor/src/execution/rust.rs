@@ -50,7 +50,8 @@ impl EmulatorRust {
         let steps = min_traces.iter().map(|trace| trace.steps).sum::<u64>();
 
         timer_start_info!(COUNT);
-        let (counters, pub_outs) = self.count::<F>(zisk_rom, &min_traces)?;
+        let counters = self.count::<F>(zisk_rom, &min_traces)?;
+        let pub_outs = PubOutsCollector::from_min_traces(&min_traces)?;
         timer_stop_and_log_info!(COUNT);
 
         // There is no ROM-histogram assembly on this path, so the reference the collectors are
@@ -138,7 +139,7 @@ impl EmulatorRust {
         &self,
         zisk_rom: &ZiskRom,
         min_traces: &[EmuTrace],
-    ) -> ExecutorResult<(CountersChunkMetrics, PubOutsCollector)> {
+    ) -> ExecutorResult<CountersChunkMetrics> {
         let metrics_slices: Vec<_> = min_traces
             .par_iter()
             .map(|minimal_trace| {
@@ -157,7 +158,6 @@ impl EmulatorRust {
                     true,
                 );
 
-                let pub_outs_chunk = data_bus.take_pub_outs();
                 let databus_counters = data_bus.into_devices(true);
 
                 let mut counters = Vec::new();
@@ -165,21 +165,19 @@ impl EmulatorRust {
                     counters.push(counter);
                 }
 
-                Ok((counters, pub_outs_chunk))
+                Ok(counters)
             })
             .collect::<ExecutorResult<Vec<_>>>()?;
 
         let mut counters = HashMap::new();
-        let mut pub_outs = PubOutsCollector::new();
 
-        for (chunk_id, (counter_slice, pub_outs_chunk)) in metrics_slices.into_iter().enumerate() {
-            pub_outs.0.extend(pub_outs_chunk.0);
+        for (chunk_id, counter_slice) in metrics_slices.into_iter().enumerate() {
             for (idx, counter) in counter_slice.into_iter() {
                 counters.entry(idx).or_insert_with(Vec::new).push((ChunkId(chunk_id), counter));
             }
         }
 
-        Ok((counters, pub_outs))
+        Ok(counters)
     }
 }
 

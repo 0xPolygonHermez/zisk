@@ -161,6 +161,11 @@ void MemAlignCounter::execute_chunk(uint32_t chunk_id, const MemCountersBusData 
                 break;
             case MOPS_READ_8_VALUE:   // the free-input word: an aligned read
                 break;
+            case MOPS_PUBLIC_OUTPUTS_READ + 0x00:   // aligned reads of the output words
+            case MOPS_PUBLIC_OUTPUTS_READ + 0x10:
+            case MOPS_PUBLIC_OUTPUTS_READ + 0x20:
+            case MOPS_PUBLIC_OUTPUTS_READ + 0x30:
+                break;
             default:
                 printf("MemAlignCounter: Unknown flags: 0x%X\n", rec.flags);
                 assert(false && "Unknown flags in MemAlignCounter");

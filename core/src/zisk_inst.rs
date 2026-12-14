@@ -97,8 +97,8 @@ pub enum ZiskOperationType {
     Sha256,
     Poseidon,
     Blake2b,
-    PubOut,
-    ArithEq,
+    // 9 was PubOut: the public outputs are read from memory at the end of the execution
+    ArithEq = 10,
     ArithEq384,
     BigInt,
     TwistedEdwards,
@@ -125,7 +125,6 @@ pub const BINARY_E_OP_TYPE_ID: u32 = ZiskOperationType::BinaryE as u32;
 pub const KECCAK_OP_TYPE_ID: u32 = ZiskOperationType::Keccak as u32;
 pub const SHA256_OP_TYPE_ID: u32 = ZiskOperationType::Sha256 as u32;
 pub const POSEIDON_OP_TYPE_ID: u32 = ZiskOperationType::Poseidon as u32;
-pub const PUB_OUT_OP_TYPE_ID: u32 = ZiskOperationType::PubOut as u32;
 pub const ARITH_EQ_OP_TYPE_ID: u32 = ZiskOperationType::ArithEq as u32;
 pub const ARITH_EQ_384_OP_TYPE_ID: u32 = ZiskOperationType::ArithEq384 as u32;
 pub const BIG_INT_OP_TYPE_ID: u32 = ZiskOperationType::BigInt as u32;

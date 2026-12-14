@@ -438,7 +438,7 @@ fn build_entry_routine(module: &WasmModule, func_addr: &[u64], entry_calls: &[u3
         emit_entry_call(&mut code, func_index);
     }
 
-    wasi::emit_pubout_exit(&mut code);
+    wasi::emit_exit(&mut code);
 
     code
 }

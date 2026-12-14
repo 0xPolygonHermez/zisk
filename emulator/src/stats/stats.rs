@@ -1763,7 +1763,7 @@ impl Stats {
     /// per-opcode category counters collected in `on_op`.
     ///
     /// Only arithmetic and binary opcodes are considered: the operand shape of the rest (fcalls,
-    /// pubout, profile, internal and precompiled opcodes) says nothing about how they are proven.
+    /// profile, internal and precompiled opcodes) says nothing about how they are proven.
     /// Patterns that are true by definition rather than by data are dropped too — see
     /// `B_ONLY_OPS`, whose `a` operand is always zero.
     ///
@@ -1793,7 +1793,7 @@ impl Stats {
                 Err(_) => continue,
             };
             // Only the ALU opcodes: categories are not collected for precompiled opcodes, and for
-            // the remaining types (fcall, pubout, profile, internal, evm, dma) the operand shape
+            // the remaining types (fcall, profile, internal, evm, dma) the operand shape
             // is meaningless.
             if !matches!(
                 inst.op_type(),

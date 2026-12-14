@@ -576,9 +576,9 @@ airtemplate Mem(const int N = 2**21, const int id = MEMORY_ID, const int RC = 2,
         // the mutable memory orders by step, so only it needs this.
         //
         // 22 + 16 bits hold every step a memory operation can carry @[max_mem_step]. A main step s
-        // puts its accesses at mem steps 1 + 4 * s + {0, 1, 2, 3}, and the last main step, 2^36 - 1
-        // at most, is always the END instruction, which makes no memory access. So the largest mem
-        // step is 1 + 4 * (2^36 - 2) + 3 = 2^38 - 4 < 2^38.
+        // puts its accesses at mem steps 1 + 4 * s + {0, 1, 2, 3}. The largest one is the public
+        // output reads of global_mem_load_at_end, slot 2 of main step MAX_STEPS - 1 = 2^36 - 1:
+        // 1 + 4 * (2^36 - 1) + 2 = 2^38 - 1 < 2^38.
 
         assert(N * lanes_x_row <= 2**24);
 
@@ -781,6 +781,18 @@ function reg_pre_store(int id = MEMORY_ID, expr addr, expr prev_mem_step, expr v
 // Function to send the register operation cycle initialization to the bus.
 function global_init_mem(int id = MEMORY_ID, expr addr, expr value[], expr sel = 1, int name = PIOP_NAME_DEFAULT) {
     direct_global_update_assumes(id, [MEMORY_REG_OP, addr, 0, 8, ...value], sel: sel, name: name);
+}
+
+// Global 8-byte load of addr, placed after every access of the execution. Its mem step is slot 2
+// (the precompiled slot) of main step MAX_STEPS - 1, the largest mem step a memory operation can
+// carry (2^38 - 1, see @[max_mem_step]). It is used for the public outputs, so they are the final
+// content of memory. The witness has to treat this read as a special case: it lives in the last
+// chunk of the execution, but its step does not belong to that chunk, so it never pairs as dual
+// with the previous access to the same address.
+function global_mem_load_at_end(int id = MEMORY_ID, expr addr, expr value[], expr sel = 1, int name = PIOP_NAME_DEFAULT) {
+    direct_global_update_assumes(id, [MEMORY_LOAD_OP, addr,
+                                      main_step_to_precompiled_mem_step(MAX_STEPS-1), 8, ...value],
+                                    sel: sel, name: name);
 }
 
 // Functions to translate from main step to memory step (used by main)

@@ -19,8 +19,8 @@ use zisk_core::{
     frops::{frops_regions, is_frop},
     zisk_ops::{OpType, ZiskOp},
     EmulationMode, InstContext, ZiskInst, ZiskRom, BLAKE2B_RD_CHAIN, BLAKE2B_WR_CHAIN, CHUNK_SIZE,
-    CHUNK_SIZE_BITS, EXTRA_PARAMS_ADDR, FREE_INPUT_ADDR, KECCAKF_XOR_LANES, RAM_ADDR, RAM_SIZE,
-    ROM_ADDR, SRC_IMM, SRC_IND, SRC_MEM, STORE_IND, STORE_MEM, UART_ADDR,
+    CHUNK_SIZE_BITS, EXTRA_PARAMS_ADDR, FREE_INPUT_ADDR, KECCAKF_XOR_LANES, PUBLIC_OUTPUT_WORDS,
+    RAM_ADDR, RAM_SIZE, ROM_ADDR, SRC_IMM, SRC_IND, SRC_MEM, STORE_IND, STORE_MEM, UART_ADDR,
 };
 use zisk_precomp_dma::DmaCounterInputGen;
 use zisk_precomp_evm::jump_dest_rows;
@@ -267,7 +267,6 @@ impl InstCounts {
                             | OpType::ArithAm32
                             | OpType::Binary
                             | OpType::BinaryE
-                            | OpType::PubOut
                             | OpType::Fcall
                             | OpType::Profile
                     ),
@@ -793,6 +792,9 @@ impl RustOpCounts {
                 emu.ctx.inst_ctx.step += 1;
             }
         }
+        // The public output reads of the END instruction: past every access of the execution,
+        // they share no dual row, so each takes a RAM row of its own
+        counting.counts[OC_MEM_RAM_ROWS] += PUBLIC_OUTPUT_WORDS;
 
         let ctx = &emu.ctx.inst_ctx;
         ensure!(

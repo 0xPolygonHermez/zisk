@@ -246,7 +246,8 @@ impl EmulatorAsm {
         self.asm_execution_info.lock_or_poison("asm_execution_info")?.replace(asm_execution_info);
 
         // Kept as `Arc`s: the progressive main-witness store shares them.
-        let (counters, pub_outs) = processor.finalize()?;
+        let counters = processor.finalize()?;
+        let pub_outs = PubOutsCollector::from_min_traces(emu_traces.iter().map(|t| t.as_ref()))?;
 
         stats_end!(stats, &_mt_scope);
         Ok((emu_traces, counters, pub_outs))

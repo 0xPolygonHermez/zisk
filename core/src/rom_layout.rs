@@ -29,8 +29,9 @@ const ENTRY_EXIT_JMP_ADDR: u64 = ROM_ENTRY + 4 * 68;
 #[cfg(not(feature = "float"))]
 const ENTRY_EXIT_JMP_ADDR: u64 = ROM_ENTRY + 4 * 2;
 
-/// ROM address of the ecall trap handler that [`add_entry_exit_jmp`] stores in MTVEC: after the 13
-/// setup and output instructions and the jump to the end.
+/// ROM address of the ecall trap handler that [`add_entry_exit_jmp`] stores in MTVEC: after the 5
+/// setup instructions and the jump to the end. The public outputs need no instruction: the END
+/// instruction reads them from memory (`PUBLIC_OUTPUT_WORDS` words at `OUTPUT_ADDR`).
 ///
 /// The BIOS does not read the input: the InputData air checks the distance between consecutive
 /// input addresses as two 16-bit chunks (state-machines/mem/pil/mem.pil), so however sparsely
@@ -39,7 +40,7 @@ const ENTRY_EXIT_JMP_ADDR: u64 = ROM_ENTRY + 4 * 2;
 ///
 /// It depends on this crate's `float` feature, which selects the BIOS layout, so code that jumps
 /// to the handler directly must use this constant rather than derive it from its own features.
-pub const ECALL_HANDLER_ADDR: u64 = ENTRY_EXIT_JMP_ADDR + 4 * (13 + 1);
+pub const ECALL_HANDLER_ADDR: u64 = ENTRY_EXIT_JMP_ADDR + 4 * (5 + 1);
 
 /// A library routine's body for an inline zkvmcall (see `ZiskLibrary::inline_body`),
 /// as a small control-flow graph: the instructions, entry first, and for each one
@@ -124,118 +125,6 @@ pub fn add_entry_exit_jmp(rom: &mut ZiskRom, addr: u64) {
     // :0014
     // Returns from the program execution.
     let output_addr = rom.next_init_inst_addr;
-    // Reads output data using the specific pubout operation in 32 chunks of 64 bits:
-    //
-    // loadw: c(reg11) = b(32), a=0
-    // copyb: c(reg12)=b=0, a=0
-    // copyb: c(reg13)=b=OUTPUT_ADDR, a=0
-    //
-    // eq: if reg12==reg11 jump to end
-    // pubout: c=b.mem(reg13), a = reg12
-    // add: reg13 = reg13 + 8 // Increment memory address
-    // add: reg12 = reg12 + 1, jump -12 // Increment index, goto eq
-    //
-    // end
-    //
-    // Copy output data address into register #1
-    // copyb: reg11 = c = b = mem(OUTPUT_ADDR,4), a=0
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("imm", 0, false);
-    zib.src_b("imm", 32, false);
-    zib.ind_width(4);
-    zib.op("copyb").unwrap();
-    zib.store("reg", 11, false, false);
-    zib.j(0, 4);
-    zib.verbose("Set reg11 to output data length = 32");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :0018 -> copyb: copyb: c(reg12)=b=0, a=0
-    // Set register #12 to zero
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("imm", 0, false);
-    zib.src_b("imm", 0, false);
-    zib.op("copyb").unwrap();
-    zib.store("reg", 12, false, false);
-    zib.j(0, 4);
-    zib.verbose("Set reg12 to 0");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :001c -> copyb: c(reg13)=b=OUTPUT_ADDR, a=0
-    // Set register #13 to OUTPUT_ADDR, i.e. to the beginning of the actual data after skipping
-    // the data length value
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("imm", 0, false);
-    zib.src_b("imm", OUTPUT_ADDR, false);
-    zib.op("copyb").unwrap();
-    zib.store("reg", 13, false, false);
-    zib.j(0, 4);
-    zib.verbose("Set reg13 to OUTPUT_ADDR");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :0020 -> eq: if reg12==reg11 jump to end
-    // Jump to end if registers #11 and #12 are equal, to break the data copy loop
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("reg", 11, false);
-    zib.src_b("reg", 12, false);
-    zib.op("eq").unwrap();
-    zib.store("none", 0, false, false);
-    zib.j(20, 4);
-    zib.verbose("If reg11==reg12 jump to end");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :0024 -> copyb: c = b = mem(reg13, 8)
-    // Copy the contents of memory at address set by register #13 into c, i.e. copy output data chunk
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("reg", 13, false);
-    zib.src_b("ind", 0, false);
-    zib.ind_width(8);
-    zib.op("copyb").unwrap();
-    zib.store("none", 0, false, false);
-    zib.j(0, 4);
-    zib.verbose("Set c to mem(output_data[index]), a=index");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :0028 -> pubout: c = last_c = mem(reg13, 8), a = reg12 = index
-    // Call the special operation pubout with this data, being a the data chunk index
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("reg", 12, false);
-    zib.src_b("lastc", 0, false);
-    zib.op("pubout").unwrap();
-    zib.store("none", 0, false, false);
-    zib.j(0, 4);
-    zib.verbose("Public output, set c to output_data[index], a=index");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :002c -> add: reg13 = reg13 + 8
-    // Increase the register #13, i.e. the data address, in 8 units
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("reg", 13, false);
-    zib.src_b("imm", 8, false);
-    zib.op("add").unwrap();
-    zib.store("reg", 13, false, false);
-    zib.j(0, 4);
-    zib.verbose("Set reg13 to reg13 + 8");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
-
-    // :0030 -> add: reg12 = reg12 + 1, jump -16
-    // Increase the register #12, i.e. the data chunk index, in 1 unit.
-    // Jump to the beginning of the output data read loop
-    let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
-    zib.src_a("reg", 12, false);
-    zib.src_b("imm", 1, false);
-    zib.op("add").unwrap();
-    zib.store("reg", 12, false, false);
-    zib.j(4, -16);
-    zib.verbose("Set reg12 to reg12 + 1");
-    zib.build(rom);
-    rom.next_init_inst_addr += 4;
 
     // jump to end (success)
     // Jump to the last instruction (ROM_EXIT) to properly finish the program execution

@@ -106,9 +106,8 @@ impl OpsCosts {
         if let Some((index, _)) = TABLE.table[op_code as usize] {
             // Some opcodes have a cost of 0 but must still be counted, so that the aggregate counts
             // (total_count()) stay consistent with the per-opcode count_and_cost table below and
-            // they remain visible in the report: PubOut and the free-input calls (fcall*).
+            // they remain visible in the report: the free-input calls (fcall*).
             let counted = cost > 0
-                || op_code == ZiskOp::PUBOUT
                 || op_code == ZiskOp::FCALL
                 || op_code == ZiskOp::FCALL_GET
                 || op_code == ZiskOp::FCALL_PARAM;

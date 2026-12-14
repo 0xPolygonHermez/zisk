@@ -35,6 +35,9 @@ const MOPS_ALIGNED_BLOCK_READ: u32 = 0x0E;
 const MOPS_ALIGNED_BLOCK_WRITE: u32 = 0x0F;
 /// Stream layout: state-machines/mem-cpp/cpp/mops_format.hpp.
 const MOPS_BLOCK_VALUES: u32 = 0x07;
+/// The public output reads of the END instruction: a header-only block read whose step is past
+/// the execution, so its reads never pair as dual with the chunk's accesses.
+const MOPS_PUBLIC_OUTPUTS_READ: u32 = 0x09;
 /// Light form: a single write with this bit carries no value; a block record with the payload bit
 /// carries no step word.
 const MOPS_NO_VALUE_BIT: u64 = 59;
@@ -50,7 +53,9 @@ fn mops_record_len(hdr: u64) -> usize {
     let mode = ((hdr >> MOPS_MODE_SHIFT) & 0x3F) as u32;
     let low = mode & 0x0F;
     let single = matches!(low, 1 | 2 | 4 | 8);
-    if low == MOPS_ALIGNED_READ || (mode != MOPS_READ_8_VALUE && single && (mode & MOPS_WRITE_FLAG) == 0) {
+    if low == MOPS_ALIGNED_READ
+        || low == MOPS_PUBLIC_OUTPUTS_READ
+        || (mode != MOPS_READ_8_VALUE && single && (mode & MOPS_WRITE_FLAG) == 0) {
         1
     } else if single || low == MOPS_ALIGNED_WRITE {
         if (hdr >> MOPS_NO_VALUE_BIT) & 1 == 1 { 1 } else { 2 }
@@ -255,6 +260,15 @@ impl MopsExpander {
                     let count = flags >> MOPS_BLOCK_COUNT_SBITS;
                     for i in 0..count {
                         self.add_aligned_read(addr + i as u64 * 8, &mut output);
+                    }
+                }
+                // Public output reads: each one a row of its own, after the pending one closes
+                m if (m & 0x0F) == MOPS_PUBLIC_OUTPUTS_READ => {
+                    let count = flags >> MOPS_BLOCK_COUNT_SBITS;
+                    for i in 0..count {
+                        let word = addr + i as u64 * 8;
+                        self.free_read_available.insert(word, false);
+                        self.add_aligned_read(word, &mut output);
                     }
                 }
                 // Block write / Aligned block write

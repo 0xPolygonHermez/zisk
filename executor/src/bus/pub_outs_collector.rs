@@ -1,15 +1,17 @@
-//! The `PubOutsCollector` module defines a collector to accumulate public output operations
-//! (`PubOut`) sent over the execution data bus. It maintains a vector of public outputs,
-//! where each output is represented as a tuple of an index and a 32-bit value.
+//! The `PubOutsCollector` module reads the public outputs of an execution. The global constraint
+//! of `zisk.pil` reads them from memory after the whole execution: the `PUBLIC_OUTPUT_WORDS`
+//! words at `OUTPUT_ADDR`. The END instruction appends those reads to the minimal trace of the
+//! last chunk, so the public outputs are its last words, each one split into two 32-bit halves.
 
-use zisk_common::{A, B, OP_TYPE};
-use zisk_core::ZiskOperationType;
+use zisk_common::EmuTrace;
+use zisk_core::PUBLIC_OUTPUT_WORDS;
 
 use crate::error::{ExecutorError, ExecutorResult};
 
-const MAX_PUBOUTS: usize = 64; // Maximum number of public outputs.
+/// Number of 32-bit public outputs.
+const MAX_PUBOUTS: usize = 2 * PUBLIC_OUTPUT_WORDS as usize;
 
-/// Public outputs accumulated, one `(index, value32)` pair per low/high half of each `PubOut`.
+/// Public outputs, one `(index, value32)` pair per low/high half of each output word.
 pub struct PubOutsCollector(pub Vec<(u64, u32)>);
 
 impl Default for PubOutsCollector {
@@ -24,126 +26,79 @@ impl PubOutsCollector {
         Self::default()
     }
 
-    /// Stores a `PubOut` operation, appending its low and high 32-bit halves to the inner vector.
-    ///
-    /// # Arguments
-    /// * `data` - The data received from the execution bus.
-    #[inline(always)]
-    pub fn process_data(&mut self, data: &[u64]) {
-        const PUBOUT: u64 = ZiskOperationType::PubOut as u64;
-
-        if data[OP_TYPE] != PUBOUT {
-            return;
-        }
-
-        // Saturating: a guest index that overflows must stay out of range for `check_indexes`.
-        let pub_index = data[A].saturating_mul(2);
-        let pub_value = data[B];
-
-        self.0.push((pub_index, (pub_value & 0xFFFFFFFF) as u32));
-        self.0.push((pub_index.saturating_add(1), ((pub_value >> 32) & 0xFFFFFFFF) as u32));
+    /// Reads the public outputs from the minimal traces of an execution: the last
+    /// `PUBLIC_OUTPUT_WORDS` words of the chunk that ran the END instruction.
+    pub fn from_min_traces<'a>(
+        min_traces: impl IntoIterator<Item = &'a EmuTrace>,
+    ) -> ExecutorResult<Self> {
+        let last = min_traces.into_iter().find(|trace| trace.end).ok_or_else(|| {
+            ExecutorError::Internal("no minimal trace ends the execution".to_string())
+        })?;
+        Self::from_last_min_trace(last)
     }
 
-    /// Fails on an index past the public inputs: the index comes from the guest.
-    pub fn check_indexes(&self) -> ExecutorResult<()> {
-        match self.0.iter().find(|&&(index, _)| index >= MAX_PUBOUTS as u64) {
-            Some(&(index, _)) => Err(ExecutorError::Internal(format!(
-                "public output index {index} past the {MAX_PUBOUTS} public inputs"
-            ))),
-            None => Ok(()),
+    /// Reads the public outputs from the minimal trace of the chunk that ran the END instruction.
+    pub fn from_last_min_trace(last: &EmuTrace) -> ExecutorResult<Self> {
+        let words = PUBLIC_OUTPUT_WORDS as usize;
+        let mem_reads = &last.mem_reads;
+        if !last.end || mem_reads.len() < words {
+            return Err(ExecutorError::Internal(format!(
+                "the last minimal trace (end={}) holds {} words, fewer than the {words} public \
+                 output words",
+                last.end,
+                mem_reads.len()
+            )));
         }
+        let mut pub_outs = Self::new();
+        for (index, &value) in mem_reads[mem_reads.len() - words..].iter().enumerate() {
+            let index = 2 * index as u64;
+            pub_outs.0.push((index, value as u32));
+            pub_outs.0.push((index + 1, (value >> 32) as u32));
+        }
+        Ok(pub_outs)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::borrow::Cow;
 
-    /// Builds a 4-element data array carrying a `PubOut` op with the given
-    /// `a` (pub_index source) and `b` (pub_value).
-    fn pubout_data(a: u64, b: u64) -> [u64; 4] {
-        let mut data = [0u64; 4];
-        data[OP_TYPE] = ZiskOperationType::PubOut as u64;
-        data[A] = a;
-        data[B] = b;
-        data
+    fn trace(end: bool, mem_reads: Vec<u64>) -> EmuTrace {
+        EmuTrace { end, mem_reads: Cow::Owned(mem_reads), ..Default::default() }
     }
 
     #[test]
     fn new_is_empty() {
-        let coll = PubOutsCollector::new();
-        assert!(coll.0.is_empty());
+        assert!(PubOutsCollector::new().0.is_empty());
     }
 
     #[test]
-    fn non_pubout_op_is_ignored() {
-        let mut data = [0u64; 4];
-        data[OP_TYPE] = ZiskOperationType::Arith as u64;
-        data[A] = 5;
-        data[B] = u64::MAX;
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&data);
-        assert!(coll.0.is_empty());
+    fn the_public_outputs_are_the_tail_of_the_last_trace() {
+        let words = PUBLIC_OUTPUT_WORDS as usize;
+        let mut mem_reads = vec![0xDEAD, 0xBEEF];
+        mem_reads.extend((0..words as u64).map(|i| (i << 32) | (0x100 + i)));
+        let pub_outs = PubOutsCollector::from_last_min_trace(&trace(true, mem_reads)).unwrap();
+        assert_eq!(pub_outs.0.len(), 2 * words);
+        for i in 0..words {
+            assert_eq!(pub_outs.0[2 * i], (2 * i as u64, 0x100 + i as u32));
+            assert_eq!(pub_outs.0[2 * i + 1], (2 * i as u64 + 1, i as u32));
+        }
     }
 
     #[test]
-    fn pubout_appends_lo_and_hi_halves() {
-        let data = pubout_data(5, 0x1234_5678_9ABC_DEF0);
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&data);
-        assert_eq!(coll.0.len(), 2);
-        // pub_index = a << 1 = 10. Low 32 bits go first, then index + 1 with high 32.
-        assert_eq!(coll.0[0], (10, 0x9ABC_DEF0));
-        assert_eq!(coll.0[1], (11, 0x1234_5678));
+    fn the_trace_that_ends_is_the_one_read() {
+        let words = PUBLIC_OUTPUT_WORDS as usize;
+        let first = trace(false, vec![7; words]);
+        let last = trace(true, vec![u64::MAX; words]);
+        let pub_outs = PubOutsCollector::from_min_traces([&first, &last]).unwrap();
+        assert!(pub_outs.0.iter().all(|&(_, value)| value == u32::MAX));
     }
 
     #[test]
-    fn pubout_index_is_left_shifted_by_one() {
-        let data = pubout_data(3, 0);
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&data);
-        assert_eq!(coll.0[0].0, 6);
-        assert_eq!(coll.0[1].0, 7);
-    }
-
-    #[test]
-    fn pubout_handles_zero_value() {
-        let data = pubout_data(0, 0);
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&data);
-        assert_eq!(coll.0, vec![(0, 0), (1, 0)]);
-    }
-
-    #[test]
-    fn pubout_handles_max_value() {
-        let data = pubout_data(0, u64::MAX);
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&data);
-        assert_eq!(coll.0, vec![(0, u32::MAX), (1, u32::MAX)]);
-    }
-
-    #[test]
-    fn multiple_pubouts_accumulate_in_order() {
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&pubout_data(0, 0xAA));
-        coll.process_data(&pubout_data(1, 0xBB << 32));
-        assert_eq!(coll.0.len(), 4);
-        assert_eq!(coll.0[0], (0, 0xAA));
-        assert_eq!(coll.0[1], (1, 0));
-        assert_eq!(coll.0[2], (2, 0));
-        assert_eq!(coll.0[3], (3, 0xBB));
-    }
-
-    #[test]
-    fn check_indexes_rejects_an_index_past_the_public_inputs() {
-        let mut coll = PubOutsCollector::new();
-        coll.process_data(&pubout_data(31, 0)); // indexes 62, 63: the last two
-        assert!(coll.check_indexes().is_ok());
-        coll.process_data(&pubout_data(32, 0)); // indexes 64, 65
-        assert!(coll.check_indexes().is_err());
-
-        let mut wrapping = PubOutsCollector::new();
-        wrapping.process_data(&pubout_data(1 << 63, 0)); // would wrap to 0 with a plain shift
-        assert!(wrapping.check_indexes().is_err());
+    fn an_execution_that_does_not_end_has_no_public_outputs() {
+        let words = PUBLIC_OUTPUT_WORDS as usize;
+        assert!(PubOutsCollector::from_min_traces([&trace(false, vec![0; words])]).is_err());
+        assert!(PubOutsCollector::from_last_min_trace(&trace(true, vec![0; words - 1])).is_err());
     }
 }

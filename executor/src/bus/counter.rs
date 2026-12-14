@@ -4,13 +4,13 @@
 //! send data, route it to the appropriate subscribers, and manage device connections.
 use std::collections::VecDeque;
 
-use crate::{pub_outs_collector::PubOutsCollector, BuiltinCounters, PrecompileCounters};
+use crate::{BuiltinCounters, PrecompileCounters};
 use proofman_fields::PrimeField64;
 use zisk_common::DataBusTrait;
 use zisk_common::{BusDeviceMetrics, BusId, PayloadType, MEM_BUS_ID, OPERATION_BUS_ID, OP_TYPE};
 use zisk_core::{
     MemDataSection, ARITH_OP_TYPE_ID, BINARY_E_OP_TYPE_ID, BINARY_OP_TYPE_ID, DMA_OP_TYPE_ID,
-    EVM_OP_TYPE_ID, KECCAK_OP_TYPE_ID, PUB_OUT_OP_TYPE_ID,
+    EVM_OP_TYPE_ID, KECCAK_OP_TYPE_ID,
 };
 use zisk_precomp_common::MemCounterProcessor;
 use zisk_precomp_dma::DmaCounterInputGen;
@@ -31,9 +31,6 @@ use zisk_sm_mem_common::MemCounters;
 pub struct StaticDataBus<D, F: PrimeField64> {
     /// Flag indicating whether the bus should only process operation bus related data.
     process_only_operation_bus: bool,
-
-    /// List of devices connected to the bus.
-    pub_outs_collector: PubOutsCollector,
 
     /// Memory-related counter.
     mem_counter: (usize, Option<MemCounters>),
@@ -66,7 +63,6 @@ impl<F: PrimeField64> StaticDataBus<PayloadType, F> {
 
         Self {
             process_only_operation_bus: is_asm_emulator,
-            pub_outs_collector: PubOutsCollector::new(),
             mem_counter: builtins.mem,
             arith_counter: builtins.arith,
             binary_counter: builtins.binary,
@@ -75,14 +71,6 @@ impl<F: PrimeField64> StaticDataBus<PayloadType, F> {
             precompiles,
             pending_transfers: VecDeque::new(),
         }
-    }
-
-    /// Drains the accumulated public outputs from the embedded `PubOutsCollector`,
-    /// leaving the collector with an empty Vec. Must be called BEFORE
-    /// `into_devices`, which consumes the bus.
-    #[inline]
-    pub fn take_pub_outs(&mut self) -> PubOutsCollector {
-        std::mem::take(&mut self.pub_outs_collector)
     }
 
     /// Routes data to the devices subscribed to a specific bus ID or global devices.
@@ -114,10 +102,6 @@ impl<F: PrimeField64> StaticDataBus<PayloadType, F> {
                 _continue
             }
             OPERATION_BUS_ID => match data[OP_TYPE] as u32 {
-                PUB_OUT_OP_TYPE_ID => {
-                    self.pub_outs_collector.process_data(data);
-                    true
-                }
                 BINARY_OP_TYPE_ID | BINARY_E_OP_TYPE_ID => {
                     self.binary_counter.1.process_data(&bus_id, data)
                 }

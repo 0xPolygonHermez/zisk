@@ -1,9 +1,9 @@
 use crate::{
     MEMORY_LOAD_OP, MEMORY_STORE_OP, MEM_ADDR_ALIGN_MASK, MEM_BYTES_BITS, MEM_STEPS_BY_MAIN_STEP,
-    MEM_STEPS_BY_MAIN_STEP_BITS, MEM_STEP_BASE,
+    MEM_STEPS_BY_MAIN_STEP_BITS, MEM_STEP_BASE, PUBLIC_OUTPUTS_MEM_STEP,
 };
 use zisk_common::ChunkId;
-use zisk_core::{CHUNK_SIZE_BITS, RAM_ADDR, RAM_WINDOW_SIZE};
+use zisk_core::{CHUNK_SIZE_BITS, OUTPUT_ADDR, RAM_ADDR, RAM_WINDOW_SIZE};
 
 const CHUNK_MEM_STEP_BITS: u64 = CHUNK_SIZE_BITS as u64 + MEM_STEPS_BY_MAIN_STEP_BITS;
 const CHUNK_MEM_STEPS: u64 = 1 << CHUNK_MEM_STEP_BITS;
@@ -176,6 +176,18 @@ impl MemHelpers {
             mem_values[1],
             0,
         ]
+    }
+    /// Bus payload of the read of public output word `index`: an aligned 8-byte load of
+    /// `OUTPUT_ADDR + 8 * index` at `PUBLIC_OUTPUTS_MEM_STEP`.
+    #[inline(always)]
+    pub fn public_output_load(index: u64, value: u64) -> [u64; 7] {
+        [MEMORY_LOAD_OP as u64, OUTPUT_ADDR + 8 * index, PUBLIC_OUTPUTS_MEM_STEP, 8, value, 0, 0]
+    }
+    /// True if `mem_step` is the step of the public output reads, the only accesses that must
+    /// not be paired as dual with an earlier access of their chunk.
+    #[inline(always)]
+    pub fn is_public_output_step(mem_step: u64) -> bool {
+        mem_step == PUBLIC_OUTPUTS_MEM_STEP
     }
     #[inline(always)]
     pub fn mem_write(

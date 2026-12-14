@@ -59,7 +59,6 @@ pub enum OpType {
     Keccak,
     Sha256,
     Poseidon,
-    PubOut,
     ArithEq,
     Fcall,
     ArithEq384,
@@ -86,7 +85,6 @@ impl From<OpType> for ZiskOperationType {
             OpType::Keccak => ZiskOperationType::Keccak,
             OpType::Sha256 => ZiskOperationType::Sha256,
             OpType::Poseidon => ZiskOperationType::Poseidon,
-            OpType::PubOut => ZiskOperationType::PubOut,
             OpType::ArithEq => ZiskOperationType::ArithEq,
             OpType::Fcall => ZiskOperationType::Fcall,
             OpType::ArithEq384 => ZiskOperationType::ArithEq384,
@@ -117,7 +115,6 @@ impl Display for OpType {
             Self::Keccak => write!(f, "Keccak"),
             Self::Sha256 => write!(f, "Sha256"),
             Self::Poseidon => write!(f, "Poseidon"),
-            Self::PubOut => write!(f, "PubOut"),
             Self::ArithEq => write!(f, "Arith256"),
             Self::Fcall => write!(f, "Fcall"),
             Self::ArithEq384 => write!(f, "Arith384"),
@@ -553,8 +550,6 @@ define_ops! {
     (CzeroNez, "czero_nez", BinaryE, BINARY_E_COST, 0x9b, 0, 0, opc_czero_nez, op_czero_nez, ops_none),
 
     // Opcodes 0x9c-0x9f are reserved for "software" opcodes
-
-    (PubOut, "pubout", PubOut, 0, 0xa0, 0, 0, opc_pubout, op_pubout, ops_none),
 
     (Mulu, "mulu", ArithAm32, ARITHAM32_COST, 0xb0, 0, 0, opc_mulu, op_mulu, ops_none),
     (Muluh, "muluh", ArithAm32, ARITHAM32_COST, 0xb1, 0, 0, opc_muluh, op_muluh, ops_none),
@@ -2343,20 +2338,6 @@ impl From<ZiskRequiredOperation> for ZiskOp {
     fn from(value: ZiskRequiredOperation) -> Self {
         ZiskOp::try_from_code(value.opcode).unwrap()
     }
-}
-
-/// Copies register b into c as a public output data record, where a contains the data index (and
-/// sets flag to false)
-#[inline(always)]
-pub const fn op_pubout(a: u64, b: u64) -> (u64, bool) {
-    (b, false)
-}
-
-/// InstContext-based wrapper over op_pubout()
-#[inline(always)]
-pub fn opc_pubout(ctx: &mut InstContext) {
-    (ctx.c, ctx.flag) = op_pubout(ctx.a, ctx.b);
-    //println!("public ${} = {:#018x}", ctx.a, ctx.b);
 }
 
 /// Implements fcall_param, free input data call parameter
