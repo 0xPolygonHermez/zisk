@@ -28,7 +28,8 @@ fn big(v: &[u64]) -> BigUint {
 /// Calls zisklib_modexp_u64_c(base, exp, modulus) with a sentinel in every callee-saved
 /// register and a result buffer full of garbage, and checks that the registers survive, that
 /// r10 is the number of significant words, and that the whole width holds the result.
-fn check(name: &str, base: &[u64], exp: &[u64], modulus: &[u64]) {
+/// Returns (significant words, width): the zeroing tail runs when the first is smaller.
+fn check(name: &str, base: &[u64], exp: &[u64], modulus: &[u64]) -> (usize, usize) {
     let width = modulus.len().div_ceil(4).max(1) * 4;
     let expected = big(base).modpow(&big(exp), &big(modulus));
     let mut want = expected.to_u64_digits();
@@ -79,6 +80,7 @@ fn check(name: &str, base: &[u64], exp: &[u64], modulus: &[u64]) {
         assert_eq!(got[1 + i], sentinel(*r), "{name}: r{r} not preserved");
     }
     assert_eq!(got[1 + CALLEE_SAVED.len()..], want[..], "{name}: result over the whole width");
+    (significant, width)
 }
 
 #[test]
@@ -91,8 +93,12 @@ fn modexp_u64_c_preserves_callee_saved_registers() {
     check("modexp_exp0_m5", &[5], &[0], &m5);
     check("modexp_small_m5", &[2], &[10], &m5);
     check("modexp_mod1", &[5], &[3], &[1]);
-    // a full-width result: no tail
-    check("modexp_full_m5", &[0xFFFF_FFFF_FFFF_FFFF, 3, 0, 0, 0], &[0x1_0001], &m5);
+    // a full-width result: no tail. Below m5 that needs a result in [2^256, m5), so use an
+    // 8-word modulus (2^512 - 59) and an 8-word base below it.
+    let m8 = [0xFFFF_FFFF_FFFF_FFC5, !0, !0, !0, !0, !0, !0, !0];
+    let b8 = [0x0123_4567_89AB_CDEF, 0xFEDC_BA98_7654_3210].repeat(4);
+    let (significant, width) = check("modexp_full_m8", &b8, &[0x1_0001], &m8);
+    assert_eq!(significant, width, "modexp_full_m8: the result must fill the width");
 }
 
 /// Callee-saved register `n`, as `rn` (r2 is moved only by push/pop).
