@@ -91,9 +91,13 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
             // Build the full 32-bits instruction
             let inst: u32 = (inst as u32) | ((interleaved_inst as u32) << 16);
 
+            // RISC-V reserves the all-ones word as an illegal instruction, as it is what erased
+            // memory (flash, ROM) reads as: running it must stop.
             if inst == 0xFFFFFFFF {
-                // This is a 32-bits invalid instruction, so we must HALT
-                insts.push(RiscvInst::c_halt(0, rom_address + (instruction_code_index * 2) as u64));
+                insts.push(RiscvInst::reserved(
+                    inst,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
                 continue;
             }
 
@@ -624,8 +628,8 @@ mod tests {
     /// illegal encodings:
     /// * `Reserved`  — a reserved 32-bit encoding,
     /// * `CReserved` — a reserved 16-bit (compressed) encoding,
-    /// * `CHalt`     — the all-zeros (16-bit) and all-ones (32-bit) sentinels,
-    ///   which are permanently-reserved illegal encodings the toolchain emits to
+    /// * `CHalt`     — the all-zeros (16-bit) sentinel, with the `compressed`
+    ///   feature, a permanently-reserved illegal encoding the toolchain emits to
     ///   halt (see `riscv_interpreter`).
     ///
     /// `chunks` is the little-endian 16-bit parcel stream: one parcel for a
@@ -700,7 +704,7 @@ mod tests {
     #[test]
     fn reserved_32bit_encodings_are_reserved() {
         // The all-ones word is a permanently-reserved illegal instruction;
-        // the interpreter maps it to CHalt.
+        // the interpreter maps it to Reserved.
         assert_reserved(&[0xFFFF, 0xFFFF], "all-ones word");
         // MISC-MEM (opcode 0b0001111) with funct3=0b010: reserved.
         assert_reserved(&[0x200F, 0x0000], "misc-mem funct3=0b010");
