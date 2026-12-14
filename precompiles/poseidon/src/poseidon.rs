@@ -1,9 +1,10 @@
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use proofman_fields::{
+use proofman_fields::PrimeField64;
+use zisk_precomp_helpers::poseidon_goldilocks::{
     add, matmul_external, pow7, pow7add, prodadd, Poseidon1Constants, Poseidon1_16,
-    Poseidon2Constants, Poseidon2_16, PrimeField64,
+    Poseidon2Constants, Poseidon2_16,
 };
 use rayon::prelude::*;
 
