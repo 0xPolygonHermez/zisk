@@ -41,12 +41,20 @@ jobs:
   # (each one clones the repository and starts its own container) so they run in
   # parallel, and both share the steps through the test_install_bin_variant
   # reusable workflow.
+  #
+  # TEMPORARY (rocket is reserved for other use): the CPU variant runs on the
+  # zisk-gpu group as well. It still runs on CPU only: its container gets no
+  # --gpus (RUNNER_WITH_GPU=0), installs the CPU bundle (--cpu) and no CUDA
+  # toolkit. The container is --privileged, so it can see the host's
+  # /dev/nvidia* devices, but without the NVIDIA libraries it cannot use them.
+  # To revert: set install-from-binaries-cpu's runner back to '"rocket"' and
+  # delete this comment.
   install-from-binaries-cpu:
     name: Install ZisK from binaries (CPU)
     needs: check-latest-release
     uses: ./.github/workflows/test_install_bin_variant.yml
     with:
-      runner: '"rocket"'
+      runner: '{"group":"zisk-gpu"}'
       variant: cpu
 
   install-from-binaries-gpu:
