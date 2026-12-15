@@ -1,7 +1,7 @@
 use anyhow::Result;
 use colored::Colorize;
 use zisk_build::ZISK_VERSION_MESSAGE;
-use zisk_common::{PlonkVkey, ProgramVK, Proof};
+use zisk_common::{ProgramVK, Proof};
 use zisk_prover_backend::setup_logger;
 
 #[derive(clap::Args)]
@@ -11,11 +11,6 @@ pub(crate) struct VerifyCmd {
     /// Path to the proof file
     #[clap(short = 'p', long)]
     proof: String,
-
-    /// Trusted PLONK circuit key (`final.verkey.json`), required for a PLONK proof: the release
-    /// publishes none, and the key the proof carries is never used.
-    #[clap(short = 'k', long = "plonk-vk")]
-    plonk_vk: Option<String>,
 
     /// Trusted pilfflonk key (`pilfflonk.vkey.json`). If omitted, the key the proof carries is
     /// used only if it is this release's for the proof's family.
@@ -60,14 +55,6 @@ impl VerifyCmd {
 
         let proof_type = crate::proof::verify_kind_label(&proof);
 
-        let trusted_plonk_vk =
-            match &self.plonk_vk {
-                Some(path) => Some(PlonkVkey::load(path).map_err(|e| {
-                    anyhow::anyhow!("Error loading PLONK vkey from {}: {}", path, e)
-                })?),
-                None => None,
-            };
-
         let trusted_pilfflonk_vk: Option<String> = match &self.pilfflonk_vk {
             Some(path) => Some(std::fs::read_to_string(path).map_err(|e| {
                 anyhow::anyhow!("Error reading pilfflonk vkey from {}: {}", path, e)
@@ -102,9 +89,6 @@ impl VerifyCmd {
         let mut builder = proof.verify_builder();
         if let Some(vk) = &program_vk {
             builder = builder.with_program_vk(vk);
-        }
-        if let Some(vkey) = &trusted_plonk_vk {
-            builder = builder.with_plonk_vk(vkey);
         }
         if let Some(vkey) = &trusted_pilfflonk_vk {
             builder = builder.with_pilfflonk_vkey(vkey);

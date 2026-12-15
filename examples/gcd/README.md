@@ -1,6 +1,6 @@
 # GCD Example
 
-A guest program computes the greatest common divisor of two 64-bit integers using the Euclidean algorithm. The host side covers multiple prover-client configurations (embedded, remote) and proof formats (STARK, minimal, PLONK).
+A guest program computes the greatest common divisor of two 64-bit integers using the Euclidean algorithm. The host side covers multiple prover-client configurations (embedded, remote) and proof formats (STARK, minimal, pilfflonk).
 
 ## Overview
 
