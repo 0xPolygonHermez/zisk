@@ -5,6 +5,8 @@
 //! * [`ComponentBuilder`] — instance-level. Used at witness time when
 //!   `build_instance` / `configure_instances` need the constructed SM.
 
+use std::sync::Arc;
+
 use crate::{BusDeviceMetrics, Instance, InstanceCtx, Plan, Planner};
 use proofman_common::ProofCtx;
 use proofman_fields::PrimeField64;
@@ -38,5 +40,5 @@ pub trait ComponentBuilder<F: PrimeField64>: Send + Sync {
     ///
     /// # Arguments
     /// * `ictx` - The instance context used to create the instance.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>>;
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>>;
 }

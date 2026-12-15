@@ -91,36 +91,36 @@ impl<F: PrimeField64> ComponentBuilder<F> for DmaManager<F> {
     ///
     /// # Panics
     /// Panics if the provided `air_id` is not supported.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match ictx.plan.air_id {
             // DMA controller instances
-            DmaTrace::<()>::AIR_ID => Box::new(DmaInstance::new(self.dma_sm.clone(), ictx)),
+            DmaTrace::<()>::AIR_ID => Arc::new(DmaInstance::new(self.dma_sm.clone(), ictx)),
             // DMA pre post instances
             DmaPrePostTrace::<()>::AIR_ID => {
-                Box::new(DmaPrePostInstance::new(self.dma_pre_post_sm.clone(), ictx))
+                Arc::new(DmaPrePostInstance::new(self.dma_pre_post_sm.clone(), ictx))
             }
             // DMA 64 aligned instances
             Dma64AlignedTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_sm.clone(), ictx))
             }
             Dma64AlignedLargeTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_large_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_large_sm.clone(), ictx))
             }
             Dma64AlignedMemCpyTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_memcpy_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_memcpy_sm.clone(), ictx))
             }
             Dma64AlignedMemSetTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_memset_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_memset_sm.clone(), ictx))
             }
             Dma64AlignedMemTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_mem_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_mem_sm.clone(), ictx))
             }
             Dma64AlignedMemLargeTrace::<()>::AIR_ID => {
-                Box::new(Dma64AlignedInstance::new(self.dma_64_aligned_mem_large_sm.clone(), ictx))
+                Arc::new(Dma64AlignedInstance::new(self.dma_64_aligned_mem_large_sm.clone(), ictx))
             }
             // DMA unaligned instances
             DmaUnalignedTrace::<()>::AIR_ID => {
-                Box::new(DmaUnalignedInstance::new(self.dma_unaligned_sm.clone(), ictx))
+                Arc::new(DmaUnalignedInstance::new(self.dma_unaligned_sm.clone(), ictx))
             }
             _ => {
                 panic!("DmaBuilder::get_instance() Unsupported air_id: {:?}", ictx.plan.air_id)

@@ -48,15 +48,15 @@ pub(crate) mod tests {
 
     /// A ROM instance in either backend, built the way `RomSM::build_instance` builds
     /// it. Shared with the parent module's tests — the only other place that needs one.
-    pub(crate) fn make_rom_instance(rh_data: Option<AsmRunnerRH>) -> Box<dyn Instance<F>> {
+    pub(crate) fn make_rom_instance(rh_data: Option<AsmRunnerRH>) -> Arc<dyn Instance<F>> {
         let plan =
             Plan::new(AIRGROUP_ID, AIR_ID, None, InstanceType::Instance, CheckPoint::None, None);
         let ictx = InstanceCtx::new(GID, plan);
         if let Some(rh_data) = rh_data {
             let cell = Arc::new(LateValue::ready(zisk_sm_rom::RH_LABEL, rh_data));
-            Box::new(RomInstance::new_asm(Arc::new(ZiskRom::default()), ictx, cell))
+            Arc::new(RomInstance::new_asm(Arc::new(ZiskRom::default()), ictx, cell))
         } else {
-            Box::new(RomInstance::new_rust(
+            Arc::new(RomInstance::new_rust(
                 Arc::new(ZiskRom::default()),
                 ictx,
                 Arc::new(Vec::<AtomicU64>::new()),
@@ -74,7 +74,7 @@ pub(crate) mod tests {
     #[test]
     fn pre_calculate_enqueues_a_rust_backend_instance() {
         let mut secn_instances: SecnInstanceMap<F> = HashMap::new();
-        secn_instances.insert(GID, make_rom_instance(None).into());
+        secn_instances.insert(GID, make_rom_instance(None));
         let mut instances_to_collect: SecnInstanceMapRef<'_, F> = HashMap::new();
 
         run_pre_calculate(&secn_instances, &mut instances_to_collect)
@@ -88,7 +88,7 @@ pub(crate) mod tests {
         // What a previous job's histogram, never drained, makes `RomSM` build.
         let rh_data = AsmRunnerRH::new(AsmRHData::new(0, Vec::new(), Vec::new()));
         let mut secn_instances: SecnInstanceMap<F> = HashMap::new();
-        secn_instances.insert(GID, make_rom_instance(Some(rh_data)).into());
+        secn_instances.insert(GID, make_rom_instance(Some(rh_data)));
         let mut instances_to_collect: SecnInstanceMapRef<'_, F> = HashMap::new();
 
         let err = run_pre_calculate(&secn_instances, &mut instances_to_collect)

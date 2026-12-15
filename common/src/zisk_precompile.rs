@@ -198,10 +198,10 @@ macro_rules! zisk_precompile_explicit {
                 fn build_instance(
                     &self,
                     ictx: $crate::InstanceCtx,
-                ) -> ::std::boxed::Box<dyn $crate::Instance<F>> {
+                ) -> ::std::sync::Arc<dyn $crate::Instance<F>> {
                     let air_id = ictx.plan.air_id;
                     if [ $( $air_id_path ),+ ].contains(&air_id) {
-                        return ::std::boxed::Box::new(
+                        return ::std::sync::Arc::new(
                             [<$name Instance>]::new(self.[<$name:snake _sm>].clone(), ictx),
                         );
                     }

@@ -93,7 +93,7 @@ macro_rules! register_precompiles {
             pub fn build_instance(
                 &self,
                 ictx: ::zisk_common::InstanceCtx,
-            ) -> ::std::boxed::Box<dyn ::zisk_common::Instance<F>> {
+            ) -> ::std::sync::Arc<dyn ::zisk_common::Instance<F>> {
                 match self {
                     $( Self::$variant(sm) => (**sm).build_instance(ictx), )*
                 }

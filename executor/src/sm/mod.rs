@@ -46,7 +46,7 @@ impl<F: PrimeField64> StateMachines<F> {
         }
     }
 
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match self {
             Self::Builtin(b) => b.build_instance(ictx),
             Self::Precompile(p) => p.build_instance(ictx),
@@ -204,7 +204,7 @@ impl<F: PrimeField64> StaticSMBundle<F> {
     }
 
     /// Builds an instance of the SM in the bundle matching the given `InstanceCtx`.
-    pub fn build_instance(&self, ictx: InstanceCtx) -> ExecutorResult<Box<dyn Instance<F>>> {
+    pub fn build_instance(&self, ictx: InstanceCtx) -> ExecutorResult<Arc<dyn Instance<F>>> {
         let airgroup_id = ictx.plan.airgroup_id;
         let air_id = ictx.plan.air_id;
 

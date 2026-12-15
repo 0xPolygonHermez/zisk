@@ -66,10 +66,10 @@ impl<F: PrimeField64> ComponentBuilder<F> for ArithSM<F> {
     ///
     /// # Returns
     /// A boxed implementation of `StdInstance`.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match ictx.plan.air_id {
             ArithTrace::<()>::AIR_ID => {
-                Box::new(ArithFullInstance::new(self.arith_full_sm.clone(), ictx, self.std.clone()))
+                Arc::new(ArithFullInstance::new(self.arith_full_sm.clone(), ictx, self.std.clone()))
             }
             _ => panic!("BinarySM::get_instance() Unsupported air_id: {:?}", ictx.plan.air_id),
         }

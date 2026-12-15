@@ -539,8 +539,8 @@ impl<F: PrimeField64> ComponentPlanBuilder<F> for ArithEqManager<F> {
 }
 
 impl<F: PrimeField64> ComponentBuilder<F> for ArithEqManager<F> {
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
-        Box::new(ArithEqInstance::new(self.arith_eq_sm.clone(), ictx))
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
+        Arc::new(ArithEqInstance::new(self.arith_eq_sm.clone(), ictx))
     }
 }
 
