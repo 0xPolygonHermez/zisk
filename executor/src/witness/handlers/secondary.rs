@@ -2,11 +2,12 @@
 //! secondary state machines.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use proofman_common::{BufferPool, ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 
+use super::SecnInstanceMap;
 use crate::error::{ExecutorError, ExecutorResult, MutexExt, RwLockExt};
 use crate::state::ExecutionState;
 use crate::{AirClassifier, ChunkDataCollector, WitnessGenerator};
@@ -153,7 +154,7 @@ impl SecondaryWitnessHandler {
         if state.collector_store.inner.read_or_poison("collector_store")?.contains_key(&global_id) {
             return Ok(());
         }
-        let pending = (|| -> ExecutorResult<HashMap<usize, &dyn Instance<F>>> {
+        let pending = (|| -> ExecutorResult<SecnInstanceMap<F>> {
             let store = state.collector_store.inner.read_or_poison("collector_store")?;
             let mut pending = HashMap::new();
             for (&gid, instance) in secn_instances.iter() {
@@ -169,16 +170,19 @@ impl SecondaryWitnessHandler {
                 if !needed || store.contains_key(&gid) || !pctx.dctx_is_my_process_instance(gid)? {
                     continue;
                 }
-                pending.insert(gid, &**instance);
+                pending.insert(gid, Arc::clone(instance));
             }
             Ok(pending)
         })();
+        // The pass holds `MEM_FALLBACK` throughout, not the instances: they are cloned out.
+        drop(secn_instances);
         match pending {
             Ok(pending) => {
                 tracing::info!(
                     "collecting {} memory instances on the CPU in one pass",
                     pending.len()
                 );
+                let pending = pending.iter().map(|(&gid, instance)| (gid, &**instance)).collect();
                 collector.collect(pctx, state, pending)
             }
             Err(e) => {

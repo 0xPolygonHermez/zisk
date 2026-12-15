@@ -376,10 +376,16 @@ impl<F: PrimeField64> WitnessPhase<F> {
         air_id: usize,
         stats_scope_id: u64,
     ) -> ExecutorResult<()> {
-        let secn_instances =
-            ctx.state.instance_set.secn_instances.read_or_poison("secn_instances")?;
-        let secn_instance =
-            secn_instances.get(&global_id).ok_or(ExecutorError::InstanceNotFound { global_id })?;
+        // Cloned out so the guard drops before the collect and the witness, as for the other
+        // secondary instances.
+        let secn_instance = ctx
+            .state
+            .instance_set
+            .secn_instances
+            .read_or_poison("secn_instances")?
+            .get(&global_id)
+            .cloned()
+            .ok_or(ExecutorError::InstanceNotFound { global_id })?;
 
         let needs_collection = !ctx
             .state
@@ -388,7 +394,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
             .read_or_poison("collector_store")?
             .contains_key(&global_id);
 
-        let instance = &**secn_instance;
+        let instance = &*secn_instance;
 
         // The ROM backend is picked when the instance is built; this is where an
         // ASM execution finds out it got the wrong one. See `require_asm_rom_mode`.
@@ -652,18 +658,23 @@ impl<F: PrimeField64> WitnessPhase<F> {
             let take = collect_budget::next_wave(rest, budget.saturating_sub(held.bytes()));
             let (wave, tail) = rest.split_at(take);
             {
-                let secn_instances =
-                    state.instance_set.secn_instances.read_or_poison("secn_instances")?;
-                let wave_instances = wave
-                    .iter()
-                    .map(|p| {
-                        secn_instances
-                            .get(&p.global_id)
-                            .map(|instance| (p.global_id, &**instance))
-                            .ok_or(ExecutorError::InstanceNotFound { global_id: p.global_id })
-                    })
-                    .collect::<ExecutorResult<HashMap<_, _>>>()?;
-                self.collector.collect(pctx, state, wave_instances)?;
+                // Cloned out and the guard dropped before the collect, as for every other
+                // collect and witness of the secondary instances.
+                let wave_instances: handlers::SecnInstanceMap<F> = {
+                    let secn_instances =
+                        state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+                    wave.iter()
+                        .map(|p| {
+                            secn_instances
+                                .get(&p.global_id)
+                                .map(|instance| (p.global_id, Arc::clone(instance)))
+                                .ok_or(ExecutorError::InstanceNotFound { global_id: p.global_id })
+                        })
+                        .collect::<ExecutorResult<_>>()?
+                };
+                let wave_refs =
+                    wave_instances.iter().map(|(&gid, instance)| (gid, &**instance)).collect();
+                self.collector.collect(pctx, state, wave_refs)?;
             }
             held.add(wave);
             waves += 1;
