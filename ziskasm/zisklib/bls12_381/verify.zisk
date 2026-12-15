@@ -398,8 +398,15 @@ lv_dg2_err:
 	ret
 
 ; void zisklib_pairing_bls12_381(const u64* p12, const u64* q24, u64* dest72)
+;   e(P, O) = e(O, Q) = 1, as the Rust reference (pairing.rs): the Miller loop cannot take
+;   the identity (no tangent at y = 0, its hint has no inverse and the loop halts), and the
+;   verifier hands it the canonical infinity signature, which decompresses to G2_IDENTITY.
 zisklib_pairing_bls12_381:
 	push r1
+	dma_xmemcmp(r10, BLS_G1_IDENTITY) -> r5, j(96, 4)
+	eq(r5, 0), j(lv_pr_one)
+	dma_xmemcmp(r11, BLS_G2_IDENTITY) -> r5, j(192, 4)
+	eq(r5, 0), j(lv_pr_one)
 	copyb(0, r12) -> [BLS_V_DEST]
 	copyb(0, BLS_V_DEST) -> r5
 	copyb(0, BLS_V_MILL) -> r12
@@ -407,6 +414,10 @@ zisklib_pairing_bls12_381:
 	copyb(0, BLS_V_MILL) -> r10
 	copyb(0, [BLS_V_DEST]) -> r11
 	call zisklib_final_exp_bls12_381
+	pop r1
+	ret
+lv_pr_one:
+	dma_xmemcpy(r12, BMLB_ONE) -> r5, j(576, 4)
 	pop r1
 	ret
 

@@ -24,8 +24,8 @@ pub(crate) struct ZiskRemoteWrap {
     #[arg(short = 'o', long)]
     output: Option<PathBuf>,
 
-    /// Smaller STARK proof with reduced size. Mutually exclusive with --plonk and --pilfflonk
-    #[arg(short = 'c', long, conflicts_with_all = ["plonk", "pilfflonk"])]
+    /// Smaller STARK proof with reduced size. Mutually exclusive with --pilfflonk
+    #[arg(short = 'c', long, conflicts_with = "pilfflonk")]
     minimal: bool,
 
     #[command(flatten)]

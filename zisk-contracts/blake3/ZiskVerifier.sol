@@ -51,7 +51,7 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     ) external view {
         uint256 publicValuesDigest = hashPublicValues(programVK, rootCVadcopFinal, publicValues);
 
-        bytes32[211] memory proofDecoded = abi.decode(proofBytes, (bytes32[211]));
+        bytes32[222] memory proofDecoded = abi.decode(proofBytes, (bytes32[222]));
 
         bool success = this.verifyProof(proofDecoded, [publicValuesDigest]);
 

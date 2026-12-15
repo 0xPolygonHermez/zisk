@@ -31,11 +31,10 @@ gRPC Service definition: [`coordinator_api.proto`](../../distributed/crates/coor
 enum ProofKind {
     Stark,
     StarkMinimal,
-    Snark, // the final SNARK, of the protocol of the workers' SNARK proving key (PROOF_KIND_PLONK in the proto)
+    Snark, // the final SNARK, pilfflonk (PROOF_KIND_PLONK in the proto)
 }
 
 enum SnarkProtocol {
-    Plonk,
     Pilfflonk,
 }
 
@@ -369,7 +368,7 @@ struct WrapResponse {
 ### Final SNARK protocol
 
 A `Snark` proof is the final SNARK of the workers' SNARK proving key, which is set up for one
-protocol (`setup-snark --final-snark`): PLONK or pilfflonk. Any worker may wrap a job's SNARK, so
+protocol (`setup-snark`): pilfflonk, the only one since 1.5.0. Any worker may wrap a job's SNARK, so
 the coordinator accepts a worker only with the same SNARK proving key protocol as the others, or
 none when they have none. A prove or wrap request for a `Snark` proof is rejected with
 `SNARK_UNAVAILABLE`, before it runs, when the workers have no SNARK proving key, or when it sets
