@@ -50,10 +50,11 @@ mod tests {
 
     #[test]
     fn user_cli_rejects_conflicting_proof_flags() {
-        // --minimal and --plonk are mutually exclusive.
-        assert!(
-            ZiskCliCmd::try_parse_from(["cargo-zisk", "prove", "--minimal", "--plonk"]).is_err()
-        );
+        // --minimal and --pilfflonk are mutually exclusive.
+        assert!(ZiskCliCmd::try_parse_from(["cargo-zisk", "prove", "--minimal", "--pilfflonk"])
+            .is_err());
+        // PLONK was retired in 1.5.0.
+        assert!(ZiskCliCmd::try_parse_from(["cargo-zisk", "prove", "--plonk"]).is_err());
     }
 
     /// `-m`/`--minimal-memory` is deprecated and does nothing: still accepted, so scripts keep
@@ -107,12 +108,12 @@ mod tests {
             ZiskCliDevCmd::try_parse_from([&["cargo-zisk-dev"], args].concat()).is_ok()
         };
         assert!(parses(&["prove", "--pilfflonk"]));
-        assert!(parses(&["prove", "--plonk", "--preload"]));
-        assert!(!parses(&["prove", "--plonk", "--pilfflonk"]));
+        assert!(parses(&["prove", "--pilfflonk", "--preload"]));
+        assert!(!parses(&["prove", "--plonk"]));
         assert!(!parses(&["prove", "--pilfflonk", "--minimal"]));
         assert!(!parses(&["prove", "--preload"]));
         assert!(parses(&["wrap-proof", "-p", "p.bin", "--pilfflonk"]));
-        assert!(!parses(&["wrap-proof", "-p", "p.bin", "--plonk", "--minimal"]));
+        assert!(!parses(&["wrap-proof", "-p", "p.bin", "--pilfflonk", "--minimal"]));
         assert!(parses(&["check-setup", "--snark", "--proving-key-snark", "k"]));
         assert!(parses(&["prove", "--proving-key-plonk", "k"]));
         assert!(parses(&["check-setup", "--plonk"]));

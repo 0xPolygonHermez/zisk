@@ -27,9 +27,7 @@ use crate::{
 };
 use crate::{BLAKE2B_GAP_SHIFT, BLAKE2B_RD_CHAIN, BLAKE2B_WR_CHAIN};
 use paste::paste;
-use proofman_fields::{
-    poseidon1_hash, poseidon2_hash, Goldilocks, Poseidon1_16, Poseidon2_16, PrimeField64,
-};
+use proofman_fields::{Goldilocks, PrimeField64};
 use std::{
     collections::HashMap,
     fmt::{Debug, Display},
@@ -37,6 +35,9 @@ use std::{
     str::FromStr,
 };
 use tiny_keccak::keccakf;
+use zisk_precomp_helpers::poseidon_goldilocks::{
+    poseidon1_hash, poseidon2_hash, Poseidon1_16, Poseidon2_16,
+};
 use ziskos::zisklib::{FCALL_INPUT_READY_ID, FCALL_RANDOM_SEED_ID, RANDOM_SEED_WORDS};
 
 use crate::ops_core::*;
