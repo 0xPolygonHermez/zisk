@@ -234,14 +234,34 @@ impl<F: PrimeField64> WitnessPhase<F> {
         state: &ExecutionState<F>,
         plans: Vec<Plan>,
     ) -> ExecutorResult<()> {
+        // Built before the write lock, which only inserts them: every reader waits while it is
+        // held, and building takes milliseconds when the collects keep every core busy. Both
+        // registration rounds run on this thread, the only writer, so the check still holds at
+        // the insert.
+        let missing = {
+            let secn_instances =
+                state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+            let mut missing = Vec::with_capacity(plans.len());
+            for plan in plans {
+                let global_id =
+                    plan.global_id.ok_or(ExecutorError::SecnPlanMissing { phase: "populate" })?;
+                if !secn_instances.contains_key(&global_id) {
+                    missing.push((global_id, plan));
+                }
+            }
+            missing
+        };
+        let mut built: Vec<(usize, Arc<dyn Instance<F>>)> = Vec::with_capacity(missing.len());
+        for (global_id, plan) in missing {
+            let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
+            built.push((global_id, Arc::from(instance)));
+        }
+
         let mut secn_instances =
             state.instance_set.secn_instances.write_or_poison("secn_instances")?;
-        for plan in plans {
-            let global_id =
-                plan.global_id.ok_or(ExecutorError::SecnPlanMissing { phase: "populate" })?;
+        for (global_id, instance) in built {
             if let Entry::Vacant(e) = secn_instances.entry(global_id) {
-                let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
-                e.insert(Arc::from(instance));
+                e.insert(instance);
             }
         }
         Ok(())
