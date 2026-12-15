@@ -11,14 +11,9 @@ pub(crate) struct ZiskProofmanSetupSnark {
     #[arg(short = 'b', long)]
     build_dir: String,
 
-    /// Powers-of-tau (.ptau) file for snarkjs setup
+    /// Powers-of-tau (.ptau) file for the pilfflonk setup
     #[arg(long)]
     powers_of_tau: Option<String>,
-
-    /// Final SNARK type: pilfflonk (default), plonk or fflonk. PLONK and FFLONK take a key of a
-    /// poseidon family only (setup --hash Poseidon1 or Poseidon2); a blake3 key takes pilfflonk
-    #[arg(long, default_value = "pilfflonk")]
-    final_snark: String,
 
     /// Path to publics hash info JSON (optional)
     #[arg(long)]
@@ -49,7 +44,7 @@ impl ZiskProofmanSetupSnark {
         let opts = SetupSnarkOptions {
             build_dir: self.build_dir.clone(),
             powers_of_tau: self.powers_of_tau.clone(),
-            final_snark: self.final_snark.clone(),
+            final_snark: "pilfflonk".to_string(),
             publics_info: self.publics_info.clone(),
             only_recursive_final: self.only_recursive_final,
             extra_muls: self.extra_muls,

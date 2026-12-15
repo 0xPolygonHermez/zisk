@@ -12,11 +12,7 @@ use std::path::Path;
 /// verify time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum HashMode {
-    /// Poseidon1 hashing.
-    Poseidon1,
-    /// Poseidon2 hashing.
-    Poseidon2,
-    /// Blake3 hashing.
+    /// Blake3 hashing. Poseidon1 and Poseidon2 were retired in 1.5.0.
     // The default tracks proofman's `hash_family::DEFAULT_HASH_ID`; a test below pins the two
     // together, since an enum variant cannot be derived from that const.
     #[default]
@@ -26,14 +22,11 @@ pub enum HashMode {
 impl HashMode {
     /// Every mode, for callers that enumerate or probe them. Pinned to proofman's family
     /// list by `the_modes_match_proofmans_family_list`.
-    pub const ALL: [HashMode; 3] = [HashMode::Poseidon1, HashMode::Poseidon2, HashMode::Blake3];
+    pub const ALL: [HashMode; 1] = [HashMode::Blake3];
 
-    /// Merkle-tree arity for this mode. Currently equal across modes, but kept
-    /// per-mode so they can diverge without touching call sites.
+    /// Merkle-tree arity for this mode.
     pub fn merkle_tree_arity(&self) -> u64 {
         match self {
-            HashMode::Poseidon1 => 4,
-            HashMode::Poseidon2 => 4,
             HashMode::Blake3 => 2,
         }
     }
@@ -41,38 +34,22 @@ impl HashMode {
     /// Trace blowup factor for this mode.
     pub fn blowup_factor(&self) -> u64 {
         match self {
-            HashMode::Poseidon1 => 2,
-            HashMode::Poseidon2 => 2,
             HashMode::Blake3 => 2,
         }
-    }
-
-    /// Whether this mode's recursivef is a BN128 circuit (proofman's `recursivef` verifier and its
-    /// circom templates), which every final SNARK takes: PLONK, FFLONK and pilfflonk.
-    ///
-    /// Only the poseidon families have one. A Blake3 key still wraps in a SNARK, but with pilfflonk
-    /// alone: its recursivef is a Goldilocks STARK that pilfflonk's circuit verifies with blake3
-    /// custom gates, and `setup-snark` refuses PLONK and FFLONK for it.
-    pub fn has_bn128_recursivef(&self) -> bool {
-        !matches!(self, HashMode::Blake3)
     }
 
     /// Short, lowercase tag embedded in cache/verkey filenames so the two modes'
     /// artifacts are distinct on disk.
     pub fn file_tag(&self) -> &'static str {
         match self {
-            HashMode::Poseidon1 => "poseidon1",
-            HashMode::Poseidon2 => "poseidon2",
             HashMode::Blake3 => "blake3",
         }
     }
 
-    /// Canonical name (`"Poseidon1"`/`"Poseidon2"`/`"blake3"`), matching the
+    /// Canonical name (`"blake3"`), matching the
     /// hash family string carried in proofs and DTOs.
     pub fn as_str(&self) -> &'static str {
         match self {
-            HashMode::Poseidon1 => "Poseidon1",
-            HashMode::Poseidon2 => "Poseidon2",
             HashMode::Blake3 => "blake3",
         }
     }
@@ -125,12 +102,20 @@ impl std::str::FromStr for HashMode {
     type Err = CommonError;
 
     fn from_str(s: &str) -> Result<Self> {
-        match s.to_ascii_lowercase().as_str() {
-            "poseidon1" => Ok(HashMode::Poseidon1),
-            "poseidon2" => Ok(HashMode::Poseidon2),
-            "blake3" => Ok(HashMode::Blake3),
-            other => Err(CommonError::Invalid(format!("unrecognized HashMode: {other:?}"))),
+        let lower = s.to_ascii_lowercase();
+        if lower == "blake3" {
+            return Ok(HashMode::Blake3);
         }
+        // proofman names the deprecated families (Poseidon1/Poseidon2) case-sensitively.
+        let canonical = proofman_common::hash_family::DEPRECATED_FAMILIES
+            .iter()
+            .find(|f| f.eq_ignore_ascii_case(&lower))
+            .copied()
+            .unwrap_or(s);
+        Err(CommonError::Invalid(
+            proofman_common::hash_family::family_refusal(canonical)
+                .unwrap_or_else(|| format!("unrecognized HashMode: {s:?}")),
+        ))
     }
 }
 
@@ -141,21 +126,22 @@ mod tests {
     use std::str::FromStr;
 
     #[test]
-    fn hash_mode_from_str_roundtrip() {
-        assert_eq!(HashMode::from_str("Poseidon1").unwrap(), HashMode::Poseidon1);
-        assert_eq!(HashMode::from_str("Poseidon2").unwrap(), HashMode::Poseidon2);
-    }
-
-    #[test]
     fn hash_mode_from_str_case_insensitive() {
-        assert_eq!(HashMode::from_str("poseidon1").unwrap(), HashMode::Poseidon1);
-        assert_eq!(HashMode::from_str("POSEIDON2").unwrap(), HashMode::Poseidon2);
+        assert_eq!(HashMode::from_str("BLAKE3").unwrap(), HashMode::Blake3);
     }
 
     #[test]
     fn hash_mode_from_str_rejects_garbage() {
         assert!(HashMode::from_str("poseidon3").is_err());
         assert!(HashMode::from_str("").is_err());
+    }
+
+    #[test]
+    fn the_poseidon_modes_are_refused_as_deprecated() {
+        for s in ["Poseidon1", "Poseidon2", "poseidon1", "POSEIDON2"] {
+            let err = HashMode::from_str(s).unwrap_err();
+            assert!(err.to_string().contains("deprecated"), "{s}: {err}");
+        }
     }
 
     /// Writes `contents` (when `Some`) as a proving key's globalInfo.json, then runs
@@ -200,7 +186,7 @@ mod tests {
     }
 
     /// The whole point of this function: never guess a mode. A missing key, a missing
-    /// `hash`, or an unrecognized one must fail rather than fall back to Poseidon1,
+    /// `hash`, or an unrecognized one must fail rather than fall back to the default,
     /// which would produce a verkey silently invalid against that key's proofs.
     #[test]
     fn from_proving_key_never_falls_back_to_the_default() {
@@ -212,15 +198,6 @@ mod tests {
             assert!(HashMode::from_proving_key(d).is_err())
         });
         with_proving_key(Some("not json"), |d| assert!(HashMode::from_proving_key(d).is_err()));
-    }
-
-    /// Only the poseidon families have a BN128 recursivef; this must track proofman's
-    /// `hash_family::has_bn128_recursivef`.
-    #[test]
-    fn only_the_poseidon_modes_have_a_bn128_recursivef() {
-        assert!(!HashMode::Blake3.has_bn128_recursivef());
-        assert!(HashMode::Poseidon1.has_bn128_recursivef());
-        assert!(HashMode::Poseidon2.has_bn128_recursivef());
     }
 
     /// One default, defined in proofman. This enum cannot derive its `#[default]` from that const,
