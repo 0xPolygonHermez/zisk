@@ -12,7 +12,7 @@ use zisk_precomp_evm::JumpDestManager;
 use zisk_sm_arith::ArithSM;
 use zisk_sm_binary::BinarySM;
 use zisk_sm_mem::Mem;
-use zisk_sm_rom::RomSM;
+use zisk_sm_rom::{RomSM, SharedRom};
 
 use zisk_common::{ComponentBuilder, ComponentPlanBuilder, Instance, InstanceCtx, Plan, Planner};
 use zisk_pil::{
@@ -105,10 +105,11 @@ pub enum BuiltinSMs<F: PrimeField64> {
 }
 
 impl<F: PrimeField64> BuiltinSMs<F> {
-    /// Constructs every built-in SM paired with its AIR-id coverage.
-    pub(crate) fn all(std: Arc<Std<F>>) -> Vec<(SMAirType, Self)> {
+    /// Constructs every built-in SM paired with its AIR-id coverage. The ROM SM reads the ROM
+    /// from `zisk_rom`.
+    pub(crate) fn all(std: Arc<Std<F>>, zisk_rom: SharedRom) -> Vec<(SMAirType, Self)> {
         vec![
-            (Cow::Borrowed(ROM_AIR_IDS_MAP), Self::RomSM(RomSM::new::<F>())),
+            (Cow::Borrowed(ROM_AIR_IDS_MAP), Self::RomSM(RomSM::new::<F>(zisk_rom))),
             (Cow::Borrowed(MEM_AIR_IDS_MAP), Self::MemSM(Mem::new())),
             (Cow::Borrowed(BINARY_AIR_IDS_MAP), Self::BinarySM(BinarySM::new(std.clone()))),
             (Cow::Borrowed(ARITH_AIR_IDS_MAP), Self::ArithSM(ArithSM::new(std.clone()))),
