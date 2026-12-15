@@ -70,28 +70,28 @@ impl<F: PrimeField64> ComponentBuilder<F> for Mem<F> {
     ///
     /// # Returns
     /// A boxed implementation of a Memory Instance.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match ictx.plan.air_id {
-            MemTrace::<()>::AIR_ID => Box::new(MemModuleInstance::new(self.mem_sm.clone(), ictx)),
+            MemTrace::<()>::AIR_ID => Arc::new(MemModuleInstance::new(self.mem_sm.clone(), ictx)),
             RomDataTrace::<()>::AIR_ID => {
-                Box::new(MemModuleInstance::new(self.rom_data_sm.clone(), ictx))
+                Arc::new(MemModuleInstance::new(self.rom_data_sm.clone(), ictx))
             }
             InputDataTrace::<()>::AIR_ID => {
-                Box::new(MemModuleInstance::new(self.input_data_sm.clone(), ictx))
+                Arc::new(MemModuleInstance::new(self.input_data_sm.clone(), ictx))
             }
             // Each air and its `Large` sibling share one instance type, which picks the trace —
             // and with it the height and air id — from `ictx.plan.air_id`.
             MemAlignTrace::<()>::AIR_ID | MemAlignLargeTrace::<()>::AIR_ID => {
-                Box::new(MemAlignInstance::new(self.mem_align_sm.clone(), ictx))
+                Arc::new(MemAlignInstance::new(self.mem_align_sm.clone(), ictx))
             }
             MemAlignByteTrace::<()>::AIR_ID | MemAlignByteLargeTrace::<()>::AIR_ID => {
-                Box::new(MemAlignByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
+                Arc::new(MemAlignByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
             }
             MemAlignReadByteTrace::<()>::AIR_ID | MemAlignReadByteLargeTrace::<()>::AIR_ID => {
-                Box::new(MemAlignReadByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
+                Arc::new(MemAlignReadByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
             }
             MemAlignWriteByteTrace::<()>::AIR_ID => {
-                Box::new(MemAlignWriteByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
+                Arc::new(MemAlignWriteByteInstance::new(self.mem_align_byte_sm.clone(), ictx))
             }
             _ => panic!("Memory::get_instance() Unsupported air_id: {:?}", ictx.plan.air_id),
         }

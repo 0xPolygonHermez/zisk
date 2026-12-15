@@ -73,7 +73,7 @@ impl<F: PrimeField64> ComponentBuilder<F> for RomSM {
     ///
     /// # Returns
     /// A boxed implementation of `RomInstance`.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         let zisk_rom = self
             .zisk_rom
             .lock()
@@ -87,9 +87,9 @@ impl<F: PrimeField64> ComponentBuilder<F> for RomSM {
         // The cell is shared, not consumed: an instance rebuilt within the same
         // execution still gets the ASM backend.
         if self.rh.is_armed() {
-            Box::new(RomInstance::new_asm(zisk_rom, ictx, self.rh.clone()))
+            Arc::new(RomInstance::new_asm(zisk_rom, ictx, self.rh.clone()))
         } else {
-            Box::new(RomInstance::new_rust(zisk_rom, ictx, self.inst_count.clone()))
+            Arc::new(RomInstance::new_rust(zisk_rom, ictx, self.inst_count.clone()))
         }
     }
 }

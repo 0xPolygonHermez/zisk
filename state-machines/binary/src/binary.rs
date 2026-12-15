@@ -91,17 +91,17 @@ impl<F: PrimeField64> ComponentBuilder<F> for BinarySM<F> {
     /// The three sizes of an air share one instance type, which picks the trace — and with it the
     /// row layout and the air id — from `ictx.plan.air_id`. Every air the planner can open must be
     /// listed here, or the plan names an air nothing knows how to build.
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match ictx.plan.air_id {
             BinaryTrace::<()>::AIR_ID
             | BinaryLargeTrace::<()>::AIR_ID
-            | BinaryHugeTrace::<()>::AIR_ID => Box::new(BinaryBasicInstance::new(
+            | BinaryHugeTrace::<()>::AIR_ID => Arc::new(BinaryBasicInstance::new(
                 self.binary_basic_sm.clone(),
                 ictx,
                 self.std.clone(),
             )),
             BinaryExtensionTrace::<()>::AIR_ID | BinaryExtensionLargeTrace::<()>::AIR_ID => {
-                Box::new(BinaryExtensionInstance::new(
+                Arc::new(BinaryExtensionInstance::new(
                     self.binary_extension_sm.clone(),
                     ictx,
                     self.std.clone(),
@@ -110,11 +110,11 @@ impl<F: PrimeField64> ComponentBuilder<F> for BinarySM<F> {
             BinaryAddTrace::<()>::AIR_ID
             | BinaryAddLargeTrace::<()>::AIR_ID
             | BinaryAddHugeTrace::<()>::AIR_ID => {
-                Box::new(BinaryAddInstance::new(self.binary_add_sm.clone(), ictx, self.std.clone()))
+                Arc::new(BinaryAddInstance::new(self.binary_add_sm.clone(), ictx, self.std.clone()))
             }
             BinaryAddHiTrace::<()>::AIR_ID
             | BinaryAddHiLargeTrace::<()>::AIR_ID
-            | BinaryAddHiHugeTrace::<()>::AIR_ID => Box::new(BinaryAddHiInstance::new(
+            | BinaryAddHiHugeTrace::<()>::AIR_ID => Arc::new(BinaryAddHiInstance::new(
                 self.binary_add_hi_sm.clone(),
                 ictx,
                 self.std.clone(),

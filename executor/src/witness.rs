@@ -253,8 +253,10 @@ impl<F: PrimeField64> WitnessPhase<F> {
         };
         let mut built: Vec<(usize, Arc<dyn Instance<F>>)> = Vec::with_capacity(missing.len());
         for (global_id, plan) in missing {
-            let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
-            built.push((global_id, Arc::from(instance)));
+            built.push((
+                global_id,
+                self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?,
+            ));
         }
 
         let mut secn_instances =
@@ -760,7 +762,7 @@ mod tests {
     type F = Goldilocks;
 
     /// An ASM-backend ROM instance, i.e. one built while a histogram runner was parked.
-    fn asm_rom_instance() -> Box<dyn Instance<F>> {
+    fn asm_rom_instance() -> Arc<dyn Instance<F>> {
         make_rom_instance(Some(AsmRunnerRH::new(AsmRHData::new(0, Vec::new(), Vec::new()))))
     }
 

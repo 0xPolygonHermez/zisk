@@ -147,7 +147,7 @@ impl<F: PrimeField64> BuiltinSMs<F> {
     }
 
     /// Builds an instance of this built-in for the given instance context.
-    pub(crate) fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    pub(crate) fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match self {
             Self::RomSM(sm) => <RomSM as ComponentBuilder<F>>::build_instance(sm, ictx),
             Self::MemSM(sm) => (**sm).build_instance(ictx),

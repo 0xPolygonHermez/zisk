@@ -489,8 +489,8 @@ impl<F: PrimeField64> ComponentPlanBuilder<F> for KeccakfManager<F> {
 }
 
 impl<F: PrimeField64> ComponentBuilder<F> for KeccakfManager<F> {
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
-        Box::new(KeccakfInstance::new(self.keccakf_sm.clone(), self.keccakf_proxy_sm.clone(), ictx))
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
+        Arc::new(KeccakfInstance::new(self.keccakf_sm.clone(), self.keccakf_proxy_sm.clone(), ictx))
     }
 }
 

@@ -39,10 +39,10 @@ impl<F: PrimeField64> ComponentPlanBuilder<F> for JumpDestManager<F> {
 }
 
 impl<F: PrimeField64> ComponentBuilder<F> for JumpDestManager<F> {
-    fn build_instance(&self, ictx: InstanceCtx) -> Box<dyn Instance<F>> {
+    fn build_instance(&self, ictx: InstanceCtx) -> Arc<dyn Instance<F>> {
         match ictx.plan.air_id {
             JumpDestTrace::<()>::AIR_ID => {
-                Box::new(JumpDestInstance::new(self.jump_dest_sm.clone(), ictx))
+                Arc::new(JumpDestInstance::new(self.jump_dest_sm.clone(), ictx))
             }
             _ => panic!(
                 "JumpDestManager::build_instance() unsupported air_id: {:?}",
