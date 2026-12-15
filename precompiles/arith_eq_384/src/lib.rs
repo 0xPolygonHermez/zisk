@@ -33,12 +33,12 @@ zisk_precompile! {
         ),
     ],
     ops = [
-        (OperationArith384ModData         => Arith384Mod,         Arith384ModInput),
-        (OperationBls12_381CurveAddData   => Bls12_381CurveAdd,   Bls12_381CurveAddInput),
-        (OperationBls12_381CurveDblData   => Bls12_381CurveDbl,   Bls12_381CurveDblInput),
-        (OperationBls12_381ComplexAddData => Bls12_381ComplexAdd, Bls12_381ComplexAddInput),
-        (OperationBls12_381ComplexSubData => Bls12_381ComplexSub, Bls12_381ComplexSubInput),
-        (OperationBls12_381ComplexMulData => Bls12_381ComplexMul, Bls12_381ComplexMulInput),
+        (ARITH384_MOD          => Arith384Mod,         Arith384ModInput),
+        (BLS12_381_CURVE_ADD   => Bls12_381CurveAdd,   Bls12_381CurveAddInput),
+        (BLS12_381_CURVE_DBL   => Bls12_381CurveDbl,   Bls12_381CurveDblInput),
+        (BLS12_381_COMPLEX_ADD => Bls12_381ComplexAdd, Bls12_381ComplexAddInput),
+        (BLS12_381_COMPLEX_SUB => Bls12_381ComplexSub, Bls12_381ComplexSubInput),
+        (BLS12_381_COMPLEX_MUL => Bls12_381ComplexMul, Bls12_381ComplexMulInput),
     ],
 }
 

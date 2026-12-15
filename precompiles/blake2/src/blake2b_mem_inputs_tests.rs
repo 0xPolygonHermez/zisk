@@ -4,7 +4,7 @@
 //! memory for the index or the addresses.
 
 use proofman_fields::Goldilocks;
-use zisk_common::{ExtOperationData, A, B, OPERATION_BUS_BLAKE2B_DATA_SIZE, STEP};
+use zisk_common::{A, B, OPERATION_BUS_BLAKE2B_DATA_SIZE, STEP};
 use zisk_core::blake2br;
 use zisk_core::zisk_ops::ZiskOp;
 use zisk_core::ZiskOperationType;
@@ -68,11 +68,7 @@ fn blake2b_mem_inputs_take_the_operands_from_a_and_b_and_the_index_from_the_payl
     assert_eq!(recorder.rows, expected.rows);
 
     // The witness input decodes the addresses from a and b, and the index from the payload.
-    let ext: ExtOperationData<u64> = data.as_slice().try_into().unwrap();
-    let ExtOperationData::OperationBlake2bData(values) = ext else {
-        panic!("unexpected bus payload variant");
-    };
-    let decoded = Blake2bInput::from(&values);
+    let decoded = Blake2bInput::from(data.as_slice().try_into().unwrap());
     assert_eq!((decoded.state_addr, decoded.input_addr), (data[A], data[B]));
     assert_eq!((decoded.index, decoded.step_main), (index, step));
     assert_eq!((decoded.state, decoded.input), (state, input));

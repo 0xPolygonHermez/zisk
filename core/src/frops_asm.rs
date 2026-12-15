@@ -191,8 +191,9 @@ pub fn emit_call(
     code: &mut String,
 ) -> FropsCallSite {
     // `m32` instructions reach the operation bus with their operands zero-extended from 32 bits
-    // (`OperationBusData::from_instruction`), and that is the form the FROPS table is keyed by. The
-    // flag is a property of the opcode, so the mask is known here and costs nothing for a constant.
+    // (`OperationBusData::write_instruction_payload`), and that is the form the FROPS table is
+    // keyed by. The flag is a property of the opcode, so the mask is known here and costs nothing
+    // for a constant.
     let mask = |v: u64| if m32 { v & 0xFFFF_FFFF } else { v };
     let known = FropsSpec { a: a.constant().map(mask), b: b.constant().map(mask) };
     if reachable_boxes(op, &known).is_empty() {
@@ -777,8 +778,8 @@ mod tests {
     }
 
     /// An `m32` call site counts the row of the zero-extended operands, which is the form the
-    /// operation bus delivers them in (`OperationBusData::from_instruction`) and the one the FROPS
-    /// table is keyed by.
+    /// operation bus delivers them in (`OperationBusData::write_instruction_payload`) and the one
+    /// the FROPS table is keyed by.
     #[test]
     fn m32_call_sites_count_the_zero_extended_row() {
         let nop = |_: &str| String::new();

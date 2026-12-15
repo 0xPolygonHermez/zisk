@@ -4,7 +4,7 @@
 
 use proofman_fields::Goldilocks;
 use zisk_common::{
-    ExtOperationData, A, B, OPERATION_BUS_BLS12_381_COMPLEX_SUB_DATA_SIZE,
+    A, B, OPERATION_BUS_BLS12_381_COMPLEX_SUB_DATA_SIZE,
     OPERATION_BUS_BLS12_381_CURVE_ADD_DATA_SIZE, STEP,
 };
 use zisk_core::zisk_ops::ZiskOp;
@@ -82,11 +82,7 @@ fn bls12_381_curve_add_mem_inputs_take_the_operands_from_a_and_b() {
     assert_eq!(recorder.rows, expected_rows(a, b, step, &p1, &p2, &p3));
 
     // The witness input decodes the addresses from a and b too.
-    let ext: ExtOperationData<u64> = data.as_slice().try_into().unwrap();
-    let ExtOperationData::OperationBls12_381CurveAddData(values) = ext else {
-        panic!("unexpected bus payload variant");
-    };
-    let input = Bls12_381CurveAddInput::from(&values);
+    let input = Bls12_381CurveAddInput::from(data.as_slice().try_into().unwrap());
     assert_eq!((input.p1_addr, input.p2_addr, input.step), (data[A], data[B], step));
     assert_eq!((input.p1, input.p2), (p1, p2));
 }
@@ -112,11 +108,7 @@ fn bls12_381_complex_sub_mem_inputs_take_the_operands_from_a_and_b() {
     );
     assert_eq!(recorder.rows, expected_rows(a, b, step, &f1, &f2, &f3));
 
-    let ext: ExtOperationData<u64> = data.as_slice().try_into().unwrap();
-    let ExtOperationData::OperationBls12_381ComplexSubData(values) = ext else {
-        panic!("unexpected bus payload variant");
-    };
-    let input = Bls12_381ComplexSubInput::from(&values);
+    let input = Bls12_381ComplexSubInput::from(data.as_slice().try_into().unwrap());
     assert_eq!((input.f1_addr, input.f2_addr), (a, b));
     assert_eq!((input.f1, input.f2), (f1, f2));
 }

@@ -2,7 +2,7 @@
 //! receives the result) lives at `a`, the input block at `b`, and there is no parameter struct.
 
 use proofman_fields::Goldilocks;
-use zisk_common::{ExtOperationData, A, B, OPERATION_BUS_SHA256F_DATA_SIZE, STEP};
+use zisk_common::{A, B, OPERATION_BUS_SHA256F_DATA_SIZE, STEP};
 use zisk_core::sha256f;
 use zisk_core::zisk_ops::ZiskOp;
 use zisk_core::ZiskOperationType;
@@ -65,11 +65,7 @@ fn sha256f_mem_inputs_take_the_operands_from_a_and_b() {
     assert_eq!(recorder.rows, expected.rows);
 
     // The witness input decodes the addresses from a and b too.
-    let ext: ExtOperationData<u64> = data.as_slice().try_into().unwrap();
-    let ExtOperationData::OperationSha256Data(values) = ext else {
-        panic!("unexpected bus payload variant");
-    };
-    let decoded = Sha256fInput::from(&values);
+    let decoded = Sha256fInput::from(data.as_slice().try_into().unwrap());
     assert_eq!((decoded.state_addr, decoded.input_addr), (data[A], data[B]));
     assert_eq!((decoded.state, decoded.input, decoded.step_main), (state, input, step));
 }

@@ -4,8 +4,7 @@
 
 use proofman_fields::Goldilocks;
 use zisk_common::{
-    ExtOperationData, A, B, OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE,
-    OPERATION_BUS_ED25519_ADD_DATA_SIZE, STEP,
+    A, B, OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE, OPERATION_BUS_ED25519_ADD_DATA_SIZE, STEP,
 };
 use zisk_core::zisk_ops::ZiskOp;
 use zisk_core::ZiskOperationType;
@@ -67,19 +66,7 @@ fn check_add_mem_inputs(op: u8, curve: TwistedEdwardsCurve, data_size: usize) {
     assert_eq!(recorder.rows, expected.rows);
 
     // The witness input decodes the addresses from a and b too.
-    let ext: ExtOperationData<u64> = data.as_slice().try_into().unwrap();
-    let values = match ext {
-        ExtOperationData::OperationBabyJubJubAddData(values) => {
-            assert_eq!(curve, TwistedEdwardsCurve::BabyJubJub);
-            values
-        }
-        ExtOperationData::OperationEd25519AddData(values) => {
-            assert_eq!(curve, TwistedEdwardsCurve::Ed25519);
-            values
-        }
-        _ => panic!("unexpected bus payload variant"),
-    };
-    let input = TwistedEdwardsAddInput::from(&values);
+    let input = TwistedEdwardsAddInput::from(data.as_slice().try_into().unwrap());
     assert_eq!((input.p1_addr as u64, input.p2_addr as u64, input.step), (data[A], data[B], step));
     assert_eq!((input.p1, input.p2), (p1, p2));
 }

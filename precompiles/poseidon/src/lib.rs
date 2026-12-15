@@ -14,7 +14,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::POSEIDON_INSTANCE_COST,
     ops = [
-        (OperationPoseidonData, PoseidonInput),
+        (POSEIDON2 | POSEIDON1, PoseidonInput),
     ],
 }
 
@@ -29,7 +29,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::POSEIDON_2_KOALA_BEAR_INSTANCE_COST,
     ops = [
-        (OperationPoseidon2KoalaBearData, Poseidon2KoalaBearInput),
+        (POSEIDON2_KOALABEAR, Poseidon2KoalaBearInput),
     ],
 }
 

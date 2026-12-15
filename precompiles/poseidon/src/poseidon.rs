@@ -9,7 +9,7 @@ use rayon::prelude::*;
 
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
-use zisk_common::{OperationPoseidonData, OP};
+use zisk_common::{OP, OPERATION_BUS_POSEIDON_DATA_SIZE};
 use zisk_core::zisk_ops::ZiskOp;
 use zisk_pil::{PoseidonTraceRowOps, ZISK_AIRGROUP_ID};
 
@@ -29,7 +29,7 @@ pub struct PoseidonInput {
 }
 
 impl PoseidonInput {
-    pub fn from(values: &OperationPoseidonData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_POSEIDON_DATA_SIZE]) -> Self {
         Self {
             step_main: values[4],
             addr_main: values[3],

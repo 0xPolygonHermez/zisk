@@ -9,8 +9,8 @@ use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
 use super::{keccakf_constants::*, KeccakfChiTableSM};
 use std::collections::VecDeque;
 use zisk_common::{
-    BusId, OperationBusData, OperationKeccakData, A, B, OP, OPERATION_PRECOMPILED_BUS_DATA_SIZE,
-    STEP,
+    BusId, OperationBusData, A, B, OP, OPERATION_BUS_KECCAKF_DATA_SIZE,
+    OPERATION_PRECOMPILED_BUS_DATA_SIZE, STEP,
 };
 use zisk_core::{zisk_ops::ZiskOp, ZiskOperationType, KECCAKF_XOR_LANES};
 use zisk_pil::{KeccakfTraceRow, KeccakfTraceRowOps, KeccakfTraceRowPacked, ZISK_AIRGROUP_ID};
@@ -37,7 +37,7 @@ pub struct KeccakfInput {
 }
 
 impl KeccakfInput {
-    pub fn from(values: &OperationKeccakData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_KECCAKF_DATA_SIZE]) -> Self {
         let is_xor = keccakf_is_xor(values);
         let (addr_main, block_addr) = keccakf_addresses(values);
         Self {
@@ -76,7 +76,7 @@ impl KeccakfInput {
     }
 }
 
-/// Bus payload of a Keccak-f operation (`OperationKeccakData`), the same for `keccak` and
+/// Bus payload of a Keccak-f operation ([`OPERATION_BUS_KECCAKF_DATA_SIZE`] words), the same for `keccak` and
 /// `keccak_xor`: after the common header, the state read from memory, the block (zeros for
 /// `keccak`) and the dedup word.
 pub const KECCAKF_PAYLOAD_STATE: usize = OPERATION_PRECOMPILED_BUS_DATA_SIZE;
