@@ -43,11 +43,17 @@ impl SecondaryWitnessHandler {
         stats_scope_id: u64,
         collect: bool,
     ) -> ExecutorResult<()> {
-        let secn_instances = state.instance_set.secn_instances.read_or_poison("secn_instances")?;
-        let secn_instance =
-            secn_instances.get(&global_id).ok_or(ExecutorError::InstanceNotFound { global_id })?;
+        // Cloned out so the guard drops before the collect and the witness: held across them, it
+        // kept the second registration round's write waiting for every secondary witness in flight.
+        let secn_instance = state
+            .instance_set
+            .secn_instances
+            .read_or_poison("secn_instances")?
+            .get(&global_id)
+            .cloned()
+            .ok_or(ExecutorError::InstanceNotFound { global_id })?;
 
-        let instance = &**secn_instance;
+        let instance = &*secn_instance;
         let has_collectors = |global_id: usize| -> ExecutorResult<bool> {
             Ok(state
                 .collector_store
@@ -85,14 +91,7 @@ impl SecondaryWitnessHandler {
         let collect_inputs = || -> ExecutorResult<Collectors> {
             let (_, air_id) = pctx.dctx_get_instance_info(global_id)?;
             if AirClassifier::is_memory_related(air_id) || AirClassifier::is_mem_align(air_id) {
-                Self::collect_mem_pass(
-                    collector,
-                    state,
-                    pctx,
-                    &secn_instances,
-                    global_id,
-                    instance,
-                )?;
+                Self::collect_mem_pass(collector, state, pctx, global_id, instance)?;
             } else if !has_collectors(global_id)? {
                 collector.collect_single(pctx, state, global_id, instance)?;
             }
@@ -145,10 +144,11 @@ impl SecondaryWitnessHandler {
         collector: &ChunkDataCollector<F>,
         state: &ExecutionState<F>,
         pctx: &ProofCtx<F>,
-        secn_instances: &HashMap<usize, Box<dyn Instance<F>>>,
         global_id: usize,
         instance: &dyn Instance<F>,
     ) -> ExecutorResult<()> {
+        // Before `MEM_FALLBACK`, as the dispatch took it until now: the lock order stays the same.
+        let secn_instances = state.instance_set.secn_instances.read_or_poison("secn_instances")?;
         let fallback = MEM_FALLBACK.lock_or_poison("mem_fallback")?;
         if state.collector_store.inner.read_or_poison("collector_store")?.contains_key(&global_id) {
             return Ok(());

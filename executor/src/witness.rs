@@ -241,7 +241,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 plan.global_id.ok_or(ExecutorError::SecnPlanMissing { phase: "populate" })?;
             if let Entry::Vacant(e) = secn_instances.entry(global_id) {
                 let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
-                e.insert(instance);
+                e.insert(Arc::from(instance));
             }
         }
         Ok(())
@@ -428,8 +428,15 @@ impl<F: PrimeField64> WitnessPhase<F> {
         is_asm_emulator: bool,
         mode: CollectMode,
     ) -> ExecutorResult<()> {
-        let secn_instances_guard =
-            state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+        // Cloned out and the guard dropped at once: the collect below is long, and the second
+        // registration round's write waits for every reader in flight.
+        let secn_instances: handlers::SecnInstanceMap<F> = {
+            let guard = state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+            global_ids
+                .iter()
+                .filter_map(|gid| guard.get(gid).map(|instance| (*gid, Arc::clone(instance))))
+                .collect()
+        };
 
         let mut instances_to_collect = HashMap::new();
 
@@ -449,7 +456,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
                     registry.announce_witness_ready(GlobalId(global_id));
                 } else {
                     handlers::rom_rust::pre_calculate(
-                        &secn_instances_guard,
+                        &secn_instances,
                         &mut instances_to_collect,
                         global_id,
                         info.air_id,
@@ -459,7 +466,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 self.handle_secondary_pre_calculate(
                     registry,
                     state,
-                    &secn_instances_guard,
+                    &secn_instances,
                     &mut instances_to_collect,
                     global_id,
                 )?;
@@ -499,7 +506,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
         // The waves wait for proofman's witness threads, which read the instances too: hold the
         // instances only while each wave is collected, never across a wait.
         drop(instances_to_collect);
-        drop(secn_instances_guard);
+        drop(secn_instances);
         self.collect_waves(pctx, state, plan)
     }
 
