@@ -7,7 +7,9 @@ use core::arch::asm;
 use crate::ziskos_syscall;
 
 #[cfg(not(zisk_guest))]
-use proofman_fields::{poseidon1_hash, Goldilocks, Poseidon1_16, PrimeField64};
+use proofman_fields::{Goldilocks, PrimeField64};
+#[cfg(not(zisk_guest))]
+use zisk_precomp_helpers::poseidon_goldilocks::{poseidon1_hash, Poseidon1_16};
 
 /// Executes the Poseidon1 permutation on the given state.
 ///

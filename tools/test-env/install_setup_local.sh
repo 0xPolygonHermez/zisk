@@ -28,13 +28,11 @@ default_setup_file() {
         echo "$1"
         return 0
     fi
-    local setup_version hash_mode sfx="" f
+    local setup_version f
     setup_version="$(sed -nE 's/^setup_version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$(get_zisk_repo_dir)/setup/Cargo.toml")"
     [[ -n "$setup_version" ]] || { err "could not read setup_version from setup/Cargo.toml" true; return 1; }
-    hash_mode="$(tolower "${HASH_MODE:-blake3}")"
-    [[ "${hash_mode}" == "blake3" ]] || sfx="-${hash_mode}"
-    f="$2-${setup_version}${sfx}.tar.gz"
-    [[ -f "${OUTPUT_DIR}/${f}" ]] || f="$2-pre-${setup_version}${sfx}.tar.gz"
+    f="$2-${setup_version}.tar.gz"
+    [[ -f "${OUTPUT_DIR}/${f}" ]] || f="$2-pre-${setup_version}.tar.gz"
     echo "$f"
 }
 
@@ -43,10 +41,9 @@ main() {
 
     info "Loading environment variables..."
     # Load environment variables from .env file (only the ones used by this script)
-    load_env ZISK_REPO_DIR ZISK_SETUP_FILE ZISK_PILFFLONK_SETUP_FILE HASH_MODE INCLUDE_SNARK || return 1
+    load_env ZISK_REPO_DIR ZISK_SETUP_FILE ZISK_PILFFLONK_SETUP_FILE INCLUDE_SNARK || return 1
 
-    # A setup file left empty is named from setup_version in setup/Cargo.toml and HASH_MODE
-    # (blake3 has no suffix, any other mode adds -<mode>). upload_setup.yml publishes
+    # A setup file left empty is named from setup_version in setup/Cargo.toml. upload_setup.yml publishes
     # "pre-$SETUP_VERSION" outside develop, so that name is used when the release one is missing.
     ZISK_SETUP_FILE="$(default_setup_file "${ZISK_SETUP_FILE}" "zisk-provingkey")" || return 1
 

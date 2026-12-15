@@ -4,9 +4,8 @@
 //!
 //! Run: `cargo run --release -p recurser-l2-host`
 //!
-//! Set `ZISK_L2_PLONK=1` (a PLONK SNARK proving key) or `ZISK_L2_PILFFLONK=1` (a
-//! pilfflonk one, the default) to also wrap the final folded proof into that SNARK
-//! and verify it (heavy — needs the `provingKeySnark` artifacts).
+//! Set `ZISK_L2_PILFFLONK=1` to also wrap the final folded proof into the pilfflonk
+//! SNARK and verify it (heavy — needs the `provingKeySnark` artifacts).
 
 use std::error::Error;
 
@@ -39,13 +38,7 @@ async fn prove_segment(
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
     // The final SNARK must be enabled at client-build time, so opt in up front.
-    let snark = if std::env::var_os("ZISK_L2_PLONK").is_some() {
-        Some(SnarkProtocol::Plonk)
-    } else if std::env::var_os("ZISK_L2_PILFFLONK").is_some() {
-        Some(SnarkProtocol::Pilfflonk)
-    } else {
-        None
-    };
+    let snark = std::env::var_os("ZISK_L2_PILFFLONK").is_some().then_some(SnarkProtocol::Pilfflonk);
     let mut builder = ProverClient::embedded();
     if let Some(protocol) = snark {
         builder = builder.snark(protocol);
@@ -109,7 +102,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     assert!(rejected.is_err(), "folding a non-allow-listed leaf must be rejected");
     println!("Foreign programVK correctly rejected by the allow-list.");
 
-    // Optional (ZISK_L2_PLONK=1 or ZISK_L2_PILFFLONK=1): wrap the folded proof into that SNARK.
+    // Optional (ZISK_L2_PILFFLONK=1): wrap the folded proof into the SNARK.
     if let Some(protocol) = snark {
         timer_start_info!(WRAP_SNARK);
         let wrapped = client.wrap_proof(&abc, ProofKind::Snark).run()?.await?;

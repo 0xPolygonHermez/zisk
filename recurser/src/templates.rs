@@ -250,7 +250,7 @@ fn declares_free_outputs(body: &str) -> bool {
 
 /// Split a circuit body's `include` lines from the rest. The body is spliced after the template's
 /// own definitions and circom only accepts `include` before any, so they move to the file header:
-/// a circuit names what it calls (e.g. `hash/poseidon1/poseidon.circom`) instead of relying on the
+/// a circuit names what it calls (e.g. `hash/blake3/blake3.circom`) instead of relying on the
 /// verifier of whichever hash family the key was built with to pull it in.
 fn split_includes(body: &str) -> (Vec<String>, String) {
     let mut includes = Vec::new();
@@ -349,9 +349,9 @@ mod tests {
     #[test]
     fn body_includes_are_split_off_for_the_header() {
         let (inc, rest) = split_includes(
-            "include \"hash/poseidon1/poseidon.circom\";\n\ntemplate T() {\n    signal input a;\n}\n",
+            "include \"hash/blake3/blake3.circom\";\n\ntemplate T() {\n    signal input a;\n}\n",
         );
-        assert_eq!(inc, vec!["include \"hash/poseidon1/poseidon.circom\";".to_string()]);
+        assert_eq!(inc, vec!["include \"hash/blake3/blake3.circom\";".to_string()]);
         assert!(!rest.contains("include"), "{rest}");
         assert!(rest.contains("template T()"), "{rest}");
     }
