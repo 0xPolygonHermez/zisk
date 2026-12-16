@@ -7813,6 +7813,7 @@ dependencies = [
  "metrics",
  "metrics-exporter-prometheus",
  "serde",
+ "sha2",
  "signal-hook",
  "signal-hook-tokio",
  "thiserror 2.0.21",

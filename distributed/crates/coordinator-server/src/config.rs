@@ -13,6 +13,8 @@ use clap::Parser;
 use serde::{Deserialize, Serialize};
 use zisk_cluster_common::{Environment, LoggingConfig};
 
+use crate::auth::KeyDigest;
+
 /// Top-level coordinator-server configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +31,30 @@ pub struct Config {
     pub backend: BackendConfig,
     /// Settings for the embedded coordinator core.
     pub coordinator: CoordinatorConfig,
+    /// API key authentication of the gRPC API.
+    #[serde(default)]
+    pub auth: AuthConfig,
+}
+
+/// API key authentication of the gRPC API.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthConfig {
+    /// The keys the API takes, one `[[auth.api_keys]]` per holder. Empty (the default):
+    /// the API takes every call.
+    #[serde(default)]
+    pub api_keys: Vec<ApiKeyConfig>,
+}
+
+/// One key the API takes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApiKeyConfig {
+    /// Who holds the key, for the logs.
+    pub name: String,
+    /// The SHA-256 of the key, in hex (`printf %s "$KEY" | sha256sum`); the key itself
+    /// is not kept.
+    pub sha256: KeyDigest,
 }
 
 /// Service identity metadata.
@@ -280,5 +306,47 @@ mod tests {
     fn grpc_addr_format() {
         let cfg = Config::load(CliArgs { api_port: Some(9000), ..Default::default() }).unwrap();
         assert_eq!(cfg.grpc_addr(), "0.0.0.0:9000");
+    }
+
+    /// Load the config with the file `contents` on top of the defaults.
+    fn load_file(name: &str, contents: &str) -> Result<Config> {
+        let path = std::env::temp_dir()
+            .join(format!("zisk-coordinator-config-{}-{name}.toml", std::process::id()));
+        std::fs::write(&path, contents).unwrap();
+        let config = Config::load(CliArgs {
+            config_file: Some(path.to_string_lossy().into_owned()),
+            ..Default::default()
+        });
+        std::fs::remove_file(&path).unwrap();
+        config
+    }
+
+    #[test]
+    fn no_api_keys_by_default() {
+        let cfg = Config::load(CliArgs::default()).unwrap();
+        assert!(cfg.auth.api_keys.is_empty());
+    }
+
+    #[test]
+    fn api_keys_load_from_file() {
+        let digest = "a".repeat(64);
+        let cfg = load_file(
+            "api-keys",
+            &format!("[[auth.api_keys]]\nname = \"alice\"\nsha256 = \"{digest}\"\n"),
+        )
+        .unwrap();
+        assert_eq!(cfg.auth.api_keys.len(), 1);
+        assert_eq!(cfg.auth.api_keys[0].name, "alice");
+        assert_eq!(format!("{:?}", cfg.auth.api_keys[0].sha256), digest);
+    }
+
+    #[test]
+    fn an_api_key_that_is_not_a_sha256_is_refused() {
+        let err = load_file(
+            "bad-api-key",
+            "[[auth.api_keys]]\nname = \"alice\"\nsha256 = \"the-key-itself\"\n",
+        )
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("64 hex digits"), "{err:#}");
     }
 }

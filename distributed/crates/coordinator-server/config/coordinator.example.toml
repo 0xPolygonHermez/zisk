@@ -70,3 +70,15 @@ port = 50051
 # Optional: path to a coordinator core config file.
 # If omitted, the embedded coordinator uses its own built-in defaults.
 # config_file = "/etc/zisk/coordinator-core.toml"
+
+# ── API keys ──────────────────────────────────────────────────────────────────
+
+# With keys, the client-facing API refuses every call that does not carry one of
+# them as `authorization: Bearer <key>`; without keys it takes every call.
+# One entry per holder, keeping only the key's SHA-256:
+#   KEY=$(openssl rand -hex 32)                    # hand this to the person
+#   printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+#
+# [[auth.api_keys]]
+# name = "alice"                                   # shown in the logs
+# sha256 = "<64 hex digits>"

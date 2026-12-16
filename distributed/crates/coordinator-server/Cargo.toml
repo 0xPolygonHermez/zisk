@@ -42,6 +42,7 @@ uuid = { workspace = true }
 chrono = { workspace = true }
 blake3 = { workspace = true }
 hex = { workspace = true }
+sha2 = { workspace = true }
 
 # Config & CLI
 config = { workspace = true }

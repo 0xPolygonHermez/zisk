@@ -124,6 +124,7 @@ The coordinator is configured via a TOML file. The search order (later entries o
 | `logging.format` | — | `pretty` | `pretty` \| `json` \| `compact` |
 | `coordinator.port` | `--cluster-port` / `ZISK_COORDINATOR_CLUSTER_PORT` | `50051` | Worker-facing cluster port |
 | `coordinator.config_file` | — | — | Optional path to a coordinator TOML config |
+| `auth.api_keys` | — | none | Keys the API takes; with none it takes every call (see [API keys](#api-keys)) |
 
 #### Example: development config
 
@@ -166,6 +167,27 @@ mode = "coordinator"
 port = 50051
 # config_file = "/etc/zisk/coordinator-core.toml"  # optional: tune coordinator internals
 ```
+
+### API keys
+
+With `[[auth.api_keys]]` entries, the client-facing API refuses every call that does not carry one of the keys as `authorization: Bearer <key>`. With none it takes every call, and warns at startup when it listens beyond loopback. The health service needs no key.
+
+Give each person a key of their own and keep only its SHA-256 in the config:
+
+```bash
+KEY=$(openssl rand -hex 32)                    # hand this to the person
+printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+```
+
+```toml
+[[auth.api_keys]]
+name   = "alice"        # shown in the coordinator's logs
+sha256 = "<the SHA-256 printed above>"
+```
+
+Restart the coordinator to add or revoke a key. `cargo-zisk remote`, `zisk-prove-client` and the SDK's remote client send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or the one given with `--api-key` (`RemoteClientBuilder::api_key` in the SDK). Prefer the variable: a flag shows in the process list.
+
+The key travels in clear over plain gRPC: keep the API on a private network or behind a VPN.
 
 ### Coordinator tuning (optional)
 
@@ -245,7 +267,7 @@ file_path = "/var/log/zisk/worker.log"
 
 ## Coordinator API
 
-The coordinator exposes a gRPC service `ZiskCoordinatorApi` on port 7000. Follow the proto definitions in `distributed/crates/coordinator-api/proto/zisk_coordinator_api.proto` for the full API specification. The main RPC methods are summarized below.
+The coordinator exposes a gRPC service `ZiskCoordinatorApi` on port 7000; with [API keys](#api-keys) configured, every call needs one. Follow the proto definitions in `distributed/crates/coordinator-api/proto/zisk_coordinator_api.proto` for the full API specification. The main RPC methods are summarized below.
 
 ### Operations
 

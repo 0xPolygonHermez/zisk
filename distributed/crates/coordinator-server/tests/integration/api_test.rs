@@ -10,6 +10,7 @@ use futures::StreamExt;
 use tokio::net::TcpListener;
 use tonic::transport::{Channel, Server};
 
+use tonic::service::interceptor::InterceptedService;
 use zisk_coordinator_api::dto::RegisterGuestProgramRequestDto;
 use zisk_coordinator_api::grpc::proto::{
     input_kind, job_event, job_kind, job_kind_ext, job_status,
@@ -21,6 +22,8 @@ use zisk_coordinator_api::grpc::proto::{
     PushJobHintsInputRequest, PushJobInputRequest, SetupRequest, WaitJobResultRequest,
     WatchJobRequest, WrapRequest,
 };
+use zisk_coordinator_server::auth::{ApiKeyAuth, KeyDigest};
+use zisk_coordinator_server::config::{ApiKeyConfig, AuthConfig};
 use zisk_coordinator_server::{backend::mock::MockBackend, CoordinatorHandler, GrpcAdapter};
 
 use std::sync::Arc;
@@ -63,18 +66,32 @@ async fn start_test_server_with_backend() -> (ZiskCoordinatorApiClient<Channel>,
 /// and the backend, for tests that bring their own client. It serves the base
 /// and the deprecated extended API, as `zisk-coordinator` does.
 async fn start_mock_server() -> (String, Arc<MockBackend>) {
+    start_mock_server_with_keys(&[]).await
+}
+
+/// [`start_mock_server`], taking only the API keys `keys` (any call if empty), and
+/// serving the health service, which takes every call, as `zisk-coordinator` does.
+async fn start_mock_server_with_keys(keys: &[(&str, &str)]) -> (String, Arc<MockBackend>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
 
+    let auth = ApiKeyAuth::new(&AuthConfig {
+        api_keys: keys
+            .iter()
+            .map(|(name, key)| ApiKeyConfig { name: name.to_string(), sha256: KeyDigest::of(key) })
+            .collect(),
+    });
     let backend = Arc::new(MockBackend::default());
     // One adapter per registered service, both over the same backend state.
     let base = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&backend)));
     let ext = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&backend)));
+    let (_, health) = tonic_health::server::health_reporter();
 
     tokio::spawn(async move {
         Server::builder()
-            .add_service(ZiskCoordinatorApiServer::new(base))
-            .add_service(ZiskCoordinatorApiExtServer::new(ext))
+            .add_service(health)
+            .add_service(InterceptedService::new(ZiskCoordinatorApiServer::new(base), auth.clone()))
+            .add_service(InterceptedService::new(ZiskCoordinatorApiExtServer::new(ext), auth))
             .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
             .await
             .unwrap();
@@ -959,4 +976,99 @@ async fn push_hints_input_on_terminal_job_fails() {
         "expected FailedPrecondition or InvalidArgument, got {:?}",
         err.code()
     );
+}
+
+// ── API keys ─────────────────────────────────────────────────────────────────
+
+const API_KEY: &str = "9c2f6a1e7b3d4c5a8e0f1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a";
+
+/// Whether `result` failed because the coordinator refused the call's API key.
+fn refused_for_its_key<T>(result: anyhow::Result<T>) -> bool {
+    result.is_err_and(|e| format!("{e:#}").contains("missing or invalid API key"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[allow(deprecated)]
+async fn api_keys_refuse_calls_without_one_of_them() {
+    use zisk_coordinator_api::grpc::proto::{JobKindExt, JobRequestExtMessage};
+    use zisk_coordinator_client::CoordinatorClient;
+
+    let (endpoint, _) = start_mock_server_with_keys(&[("alice", API_KEY)]).await;
+    let timeout = Duration::from_secs(5);
+
+    let no_key = CoordinatorClient::connect(endpoint.clone(), timeout, timeout).unwrap();
+    assert!(refused_for_its_key(no_key.register_program(dummy_elf())));
+
+    let wrong_key =
+        CoordinatorClient::connect_with_api_key(endpoint.clone(), timeout, timeout, Some("wrong"))
+            .unwrap();
+    assert!(refused_for_its_key(wrong_key.register_program(dummy_elf())));
+
+    // `async_client` keeps its keyless type, so even a client connected with a
+    // key is refused through it.
+    let keyed =
+        CoordinatorClient::connect_with_api_key(endpoint.clone(), timeout, timeout, Some(API_KEY))
+            .unwrap();
+    let mut keyless: ZiskCoordinatorApiClient<Channel> = keyed.async_client();
+    let request = RegisterGuestProgramRequestDto { zisk_elf: dummy_elf() };
+    let status = keyless.register_guest_program(request).await.unwrap_err();
+    assert_eq!(status.code(), tonic::Code::Unauthenticated);
+
+    // The deprecated extended API takes the same keys.
+    let mut ext = ZiskCoordinatorApiExtClient::connect(endpoint).await.unwrap();
+    let request = JobRequestExtMessage {
+        job_kind: Some(JobKindExt {
+            kind: Some(job_kind_ext::Kind::Execute(ExecuteRequest {
+                hash_id: "0".repeat(64),
+                input: inline_input(),
+                hints: None,
+                random_seed: None,
+                execute_timeout: None,
+            })),
+        }),
+        metadata: Default::default(),
+    };
+    let status = ext.job_request_ext(request).await.unwrap_err();
+    assert_eq!(status.code(), tonic::Code::Unauthenticated);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn api_keys_take_a_client_with_one_of_them() {
+    use zisk_coordinator_api::dto::{
+        DomainExecuteRequest, DomainInputChunk, DomainInputKind, DomainJobKind, TerminalStatus,
+    };
+    use zisk_coordinator_client::CoordinatorClient;
+
+    let (endpoint, _) = start_mock_server_with_keys(&[("alice", "other"), ("bob", API_KEY)]).await;
+    let timeout = Duration::from_secs(5);
+    let client =
+        CoordinatorClient::connect_with_api_key(endpoint, timeout, timeout, Some(API_KEY)).unwrap();
+
+    let hash_id = client.register_program(dummy_elf()).unwrap();
+    let job = client
+        .submit_job(DomainJobKind::Execute(DomainExecuteRequest {
+            hash_id,
+            input: DomainInputKind::Inline(DomainInputChunk { data: vec![1, 2, 3] }),
+            hints: None,
+            random_seed: None,
+            execute_timeout: None,
+        }))
+        .unwrap();
+    // `Job` polls the coordinator through the same keyed client.
+    let status = job.wait(Some(Duration::from_secs(10))).unwrap();
+    assert!(matches!(status, TerminalStatus::Completed(_)), "{status:?}");
+
+    let mut api = client.api_client();
+    let request = RegisterGuestProgramRequestDto { zisk_elf: dummy_elf() };
+    api.register_guest_program(request).await.unwrap();
+}
+
+#[tokio::test]
+async fn health_takes_calls_without_an_api_key() {
+    use tonic_health::pb::{health_client::HealthClient, HealthCheckRequest};
+
+    let (endpoint, _) = start_mock_server_with_keys(&[("alice", API_KEY)]).await;
+    let channel = Channel::from_shared(endpoint).unwrap().connect().await.unwrap();
+    let mut health = HealthClient::new(channel);
+    health.check(HealthCheckRequest { service: String::new() }).await.unwrap();
 }

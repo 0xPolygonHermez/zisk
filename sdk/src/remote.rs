@@ -16,7 +16,7 @@ use zisk_common::{ProgramVK, Proof, ProofKind, PublicValues, RandomSeed};
 use zisk_coordinator_api::dto::{
     DomainInputChunk, DomainInputKind, DomainJobKindResponse, TerminalStatus,
 };
-use zisk_coordinator_client::{CoordinatorClient, Job};
+use zisk_coordinator_client::{CoordinatorClient, Job, COORDINATOR_API_KEY_ENV};
 
 use crate::input_stream::{ZiskStream, GRPC_PUSH_URI};
 use zisk_prover_backend::GuestProgram;
@@ -55,6 +55,7 @@ pub struct RemoteClientBuilder<Out = RemoteClient> {
     connect_timeout: Duration,
     request_timeout: Duration,
     snark: Option<SnarkProtocol>,
+    api_key: Option<String>,
     _out: std::marker::PhantomData<fn() -> Out>,
 }
 
@@ -65,6 +66,7 @@ impl<Out> RemoteClientBuilder<Out> {
             connect_timeout: DEFAULT_CONNECT_TIMEOUT,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
             snark: None,
+            api_key: None,
             _out: std::marker::PhantomData,
         }
     }
@@ -99,6 +101,15 @@ impl<Out> RemoteClientBuilder<Out> {
         self.request_timeout = d;
         self
     }
+
+    /// Send `key` on every call, for a coordinator that takes only its API keys. Unset, the
+    /// client sends the key in the [`COORDINATOR_API_KEY_ENV`] environment variable
+    /// (`ZISK_COORDINATOR_API_KEY`), if that is set and not empty, and no key otherwise.
+    #[must_use]
+    pub fn api_key(mut self, key: impl Into<String>) -> Self {
+        self.api_key = Some(key.into());
+        self
+    }
 }
 
 impl<Out: From<RemoteClient>> RemoteClientBuilder<Out> {
@@ -107,8 +118,16 @@ impl<Out: From<RemoteClient>> RemoteClientBuilder<Out> {
     /// connection path stays in one place.
     fn connect(self) -> Result<RemoteClient> {
         crate::client::ensure_single_instance();
-        let gw = CoordinatorClient::connect(self.url, self.connect_timeout, self.request_timeout)
-            .map_err(SdkError::backend)?;
+        let api_key = self.api_key.or_else(|| {
+            std::env::var(COORDINATOR_API_KEY_ENV).ok().filter(|key| !key.trim().is_empty())
+        });
+        let gw = CoordinatorClient::connect_with_api_key(
+            self.url,
+            self.connect_timeout,
+            self.request_timeout,
+            api_key.as_deref(),
+        )
+        .map_err(SdkError::backend)?;
         Ok(RemoteClient { gw, snark: self.snark, legacy_ext: false })
     }
 

@@ -1,13 +1,16 @@
 //! Coordinator gRPC server — builds the tonic server and wires all components.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use tokio_util::sync::CancellationToken;
+use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Server;
 use tracing::{info, warn};
 
+use crate::auth::ApiKeyAuth;
 use crate::backend::BackendService;
 use crate::config::Config as CoordinatorServerConfig;
 use crate::connections;
@@ -43,7 +46,7 @@ impl<B: BackendService> CoordinatorServer<B> {
         metrics::start(&self.config.metrics, self.cancel.clone(), Arc::clone(&self.backend))
             .await?;
 
-        let addr = self.config.grpc_addr().parse()?;
+        let addr: SocketAddr = self.config.grpc_addr().parse()?;
         let service = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&self.backend)));
         let shutdown_secs = self.config.server.shutdown_timeout_seconds;
 
@@ -53,16 +56,30 @@ impl<B: BackendService> CoordinatorServer<B> {
             "zisk-coordinator listening on {addr}"
         );
 
-        let svc = ZiskCoordinatorApiServer::new(service)
-            .max_decoding_message_size(MAX_MESSAGE_SIZE)
-            .max_encoding_message_size(MAX_MESSAGE_SIZE);
+        let auth = ApiKeyAuth::new(&self.config.auth);
+        if auth.is_on() {
+            let holders = auth.holders().collect::<Vec<_>>().join(", ");
+            info!("API key authentication on, with the keys of: {holders}");
+        } else if !addr.ip().is_loopback() {
+            warn!("API key authentication is off: anyone who reaches {addr} can use the API");
+        }
+
+        let svc = InterceptedService::new(
+            ZiskCoordinatorApiServer::new(service)
+                .max_decoding_message_size(MAX_MESSAGE_SIZE)
+                .max_encoding_message_size(MAX_MESSAGE_SIZE),
+            auth.clone(),
+        );
 
         // Deprecated extended API: an alias of `JobRequest`, kept until the first non-alpha
         // release for clients built against it.
         let ext_service = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&self.backend)));
-        let ext_svc = ZiskCoordinatorApiExtServer::new(ext_service)
-            .max_decoding_message_size(MAX_MESSAGE_SIZE)
-            .max_encoding_message_size(MAX_MESSAGE_SIZE);
+        let ext_svc = InterceptedService::new(
+            ZiskCoordinatorApiExtServer::new(ext_service)
+                .max_decoding_message_size(MAX_MESSAGE_SIZE)
+                .max_encoding_message_size(MAX_MESSAGE_SIZE),
+            auth,
+        );
 
         // Standard grpc.health.v1.Health service — used by grpc_health_probe / k8s.
         let (health_reporter, health_svc) = tonic_health::server::health_reporter();

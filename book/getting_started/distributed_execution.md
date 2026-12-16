@@ -362,6 +362,34 @@ Edit `/etc/zisk/coordinator.toml`:
 | `format`    | `pretty` | `pretty`, `json` (production aggregators), or `compact`.                           |
 | `file_path` | (none)   | Rotating daily log file. Leave unset on systemd hosts; journald captures stdout.   |
 
+**`[[auth.api_keys]]`** — the keys the client-facing API takes, one entry per holder. With
+none, the API takes every call, and the coordinator warns at startup when it listens beyond
+loopback. With keys, it refuses every call that does not carry one of them as
+`authorization: Bearer <key>`; the health service needs no key.
+
+| Setting  | Default | Notes                                                    |
+| ---      | ---     | ---                                                      |
+| `name`   | —       | Who holds the key; shown in the logs.                    |
+| `sha256` | —       | The key's SHA-256 in hex. The key itself is not kept.    |
+
+Give each person a key of their own:
+
+```bash
+KEY=$(openssl rand -hex 32)                    # hand this to the person
+printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+```
+
+```toml
+[[auth.api_keys]]
+name   = "alice"
+sha256 = "<the SHA-256 printed above>"
+```
+
+Clients send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or with
+`--api-key` (`RemoteClientBuilder::api_key` in the SDK); prefer the variable, since a flag
+shows in the process list. The key travels in clear over plain gRPC: keep the API on a
+private network or behind a VPN.
+
 After editing:
 
 * In Linux:

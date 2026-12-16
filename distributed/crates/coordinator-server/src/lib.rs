@@ -17,6 +17,8 @@
 #![warn(rustdoc::all)]
 #![deny(rustdoc::missing_crate_level_docs)]
 
+/// API key authentication of the gRPC API.
+pub mod auth;
 /// Backend abstraction and its mock / in-process coordinator implementations.
 pub mod backend;
 /// Server configuration.

@@ -60,7 +60,7 @@ impl Job {
         &self,
         on_event: impl Fn(DomainJobEvent) -> bool + Send + Sync + 'static,
     ) -> WatchHandle {
-        let mut gw = self.client.async_client();
+        let mut gw = self.client.api_client();
         let job_id = self.job_id.to_string();
         let task = tokio::spawn(async move {
             if let Ok(resp) = gw.watch_job(WatchJobRequest { job_id }).await {
@@ -89,7 +89,7 @@ impl Job {
     /// terminal state, or error if `timeout` elapses first.
     pub async fn wait_async(&self, timeout: Option<Duration>) -> Result<TerminalStatus> {
         let deadline = timeout.map(|d| tokio::time::Instant::now() + d);
-        let mut gw = self.client.async_client();
+        let mut gw = self.client.api_client();
 
         loop {
             if let Some(dl) = deadline {
@@ -139,7 +139,7 @@ impl Job {
 
     /// Async form of [`cancel`](Self::cancel).
     pub async fn cancel_async(&self) -> Result<bool> {
-        let mut gw = self.client.async_client();
+        let mut gw = self.client.api_client();
         let resp = gw
             .cancel_job(CancelJobRequest { job_id: self.job_id.to_string() })
             .await
