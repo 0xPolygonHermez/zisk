@@ -6,12 +6,12 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use tracing::{debug, error};
+use tracing::{debug, error, warn};
 
 use super::services::AsmServices;
 use super::{
     AsmService, FromResponsePayload, PingRequest, PingResponse, ResetRequest, ResetResponse,
-    ToRequestPayload,
+    Sandbox, ToRequestPayload,
 };
 use crate::{
     AsmRunError, AsmRunnerOptions, MemoryOperationsRequest, MemoryOperationsResponse,
@@ -183,9 +183,28 @@ impl StdioService {
         let fresh = Self::start_service(service, &self.launch)?;
         // Dropping the old handle reaps its process.
         *self.handle(service) = fresh;
-        self.send_status_request(service)
-            .map(|_| ())
-            .with_context(|| format!("Restarted service {service} failed to respond to ping"))
+        let pong = self
+            .send_status_request(service)
+            .with_context(|| format!("Restarted service {service} failed to respond to ping"))?;
+        self.check_sandbox(service, pong.sandbox)
+    }
+
+    /// Check how `service` is sandboxed, as its ping said. One not fully sandboxed is
+    /// refused and stopped if [`AsmRunnerOptions::require_sandbox`] says so, and warned
+    /// about if not.
+    pub(super) fn check_sandbox(&self, service: &AsmService, sandbox: Sandbox) -> Result<()> {
+        let Some(why) = sandbox.shortfall() else {
+            debug!("Service {service} is sandboxed: seccomp filter, files confined to /dev/shm");
+            return Ok(());
+        };
+        let binary = service.command_path_for(&self.launch.trimmed_path);
+        if !self.launch.options.require_sandbox {
+            warn!("ASM service {service} ({binary}) is not fully sandboxed: {why}");
+            return Ok(());
+        }
+        let refused = AsmRunError::NotSandboxed { service: service.to_string(), binary, why };
+        self.handle(service).retire(service, refused.to_string());
+        Err(refused.into())
     }
 
     fn start_service(asm_service: &AsmService, launch: &Launch) -> Result<StdioHandle> {
@@ -379,6 +398,22 @@ mod tests {
         }
     }
 
+    /// The same, refusing services that are not fully sandboxed.
+    fn idle_services_requiring_a_sandbox() -> StdioService {
+        let mut services = idle_services();
+        services.launch.options.require_sandbox = true;
+        services
+    }
+
+    /// A handle over a process that answers one ping with `sandbox`, the flags of
+    /// `sandbox_state` in emulator-asm/src/sandbox.hpp, then idles.
+    fn handle_answering_a_ping(sandbox: u8) -> StdioHandle {
+        handle_running(&format!(
+            r#"head -c 40 >/dev/null; printf '\002'; head -c 23 /dev/zero;
+               printf '\{sandbox:03o}'; head -c 15 /dev/zero; exec sleep 60"#
+        ))
+    }
+
     fn died(error: &anyhow::Error) -> bool {
         error.chain().any(|cause| {
             matches!(cause.downcast_ref::<AsmRunError>(), Some(AsmRunError::ServiceDied { .. }))
@@ -472,6 +507,44 @@ mod tests {
             panic!("a request to the stopped service must still fail");
         };
         assert!(died(&error), "it still says why it stopped: {error:#}");
+    }
+
+    #[test]
+    fn a_service_not_fully_sandboxed_is_only_warned_about_unless_required() {
+        let services = idle_services();
+        for sandbox in [Sandbox::Unreported, Sandbox::Off, Sandbox::SyscallsOnly, Sandbox::Full] {
+            services.check_sandbox(&AsmService::RH, sandbox).expect("a warning, not a refusal");
+        }
+        assert_eq!(services.running_services(), AsmServices::SERVICES);
+    }
+
+    #[test]
+    fn a_required_sandbox_stops_a_service_without_one() {
+        let services = idle_services_requiring_a_sandbox();
+        services.check_sandbox(&AsmService::MO, Sandbox::Full).expect("fully sandboxed");
+
+        // A kernel without Landlock: a seccomp filter, but files not confined.
+        *services.state[AsmService::MT.as_index()].lock().unwrap() = handle_answering_a_ping(0b011);
+        let pid = services.pid(&AsmService::MT);
+        let pong = services.send_status_request(&AsmService::MT).expect("it answers the ping");
+        assert_eq!(pong.sandbox, Sandbox::SyscallsOnly);
+
+        let Err(error) = services.check_sandbox(&AsmService::MT, pong.sandbox) else {
+            panic!("a service whose files are not confined must be refused");
+        };
+        assert!(
+            matches!(error.downcast_ref::<AsmRunError>(), Some(AsmRunError::NotSandboxed { .. })),
+            "it says the service is not sandboxed: {error:#}"
+        );
+        assert!(!alive(pid), "the refused service must be stopped");
+        let Err(later) = services.send_status_request(&AsmService::MT) else {
+            panic!("a request to the refused service must fail");
+        };
+        assert!(died(&later), "and say why it stopped: {later:#}");
+
+        for lacking in [Sandbox::Unreported, Sandbox::Off] {
+            assert!(services.check_sandbox(&AsmService::RH, lacking).is_err(), "{lacking:?}");
+        }
     }
 
     #[test]

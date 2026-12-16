@@ -298,6 +298,9 @@ pub struct ProverConfig {
     /// Flag to redirect ASM emulator output to file
     pub asm_out_file: bool,
 
+    /// Flag to run ASM services that are not fully sandboxed, instead of refusing them
+    pub allow_unsandboxed_asm: bool,
+
     /// Enable GPU acceleration
     pub gpu: bool,
 
@@ -362,6 +365,7 @@ impl ProverConfig {
             debug_info,
             unlock_mapped_memory: prover_service_config.unlock_mapped_memory,
             asm_out_file: prover_service_config.asm_out_file,
+            allow_unsandboxed_asm: prover_service_config.allow_unsandboxed_asm,
             gpu: prover_service_config.gpu,
             cpu_mops: prover_service_config.cpu_mops,
             max_streams: prover_service_config.max_streams,
@@ -535,6 +539,9 @@ impl<T: ZiskBackend + 'static> Worker<T> {
         }
         if prover_config.asm_out_file {
             asm_options = asm_options.asm_out_file();
+        }
+        if !prover_config.allow_unsandboxed_asm {
+            asm_options = asm_options.require_sandbox();
         }
         asm_options = asm_options.is_distributed();
         prover_options = prover_options.with_asm_options(asm_options);

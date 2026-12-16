@@ -57,6 +57,15 @@ static void serves_requests (void)
     fprintf(stderr, "%c", 'x'); // As a guest program prints
 }
 
+// As the response to a ping says
+static void reports_its_sandbox (void)
+{
+    CHECK(sandbox_state == SANDBOX_REPORTED);
+    sandbox_enter();
+    uint64_t files = landlock ? SANDBOX_FILES_CONFINED : 0;
+    CHECK(sandbox_state == (SANDBOX_REPORTED | SANDBOX_SYSCALLS_FILTERED | files));
+}
+
 // As trace_map_next_chunk() and trace_cleanup() do
 static void grows_the_trace (void)
 {
@@ -247,16 +256,19 @@ static void writes_another_file_descriptor (void)
     (void)done;
 }
 
+// The parent's pid is read before: the filter kills getppid() too, which would pass for these
 static void signals_another_process (void)
 {
+    pid_t parent = getppid();
     sandbox_enter();
-    syscall(SYS_tgkill, getppid(), getppid(), 0);
+    syscall(SYS_tgkill, parent, parent, 0);
 }
 
 static void kills_another_process (void)
 {
+    pid_t parent = getppid();
     sandbox_enter();
-    kill(getppid(), 0);
+    kill(parent, 0);
 }
 
 static void traces (void)
@@ -326,6 +338,7 @@ typedef struct
 
 static const Check checks[] = {
     { "serves requests",                 serves_requests,                0, 0, false },
+    { "reports its sandbox",             reports_its_sandbox,            0, 0, false },
     { "grows the trace",                 grows_the_trace,                0, 0, false },
     { "allocates",                       allocates,                      0, 0, false },
     { "uses semaphores",                 uses_semaphores,                0, 0, false },

@@ -127,7 +127,7 @@ void process_request(const uint64_t * request, uint64_t * response, bool * bRese
             response[0] = TYPE_PONG;
             response[1] = gen_method;
             response[2] = trace_size;
-            response[3] = 0;
+            response[3] = sandbox_state;
             response[4] = 0;
             break;
         }

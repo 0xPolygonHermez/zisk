@@ -270,6 +270,7 @@ impl ProverClientBuilder<AsmB> {
             self.prover_options.asm_options.unlock_mapped_memory,
             self.prover_options.asm_options.asm_out_file,
             self.prover_options.asm_options.no_auto_setup,
+            self.prover_options.asm_options.require_sandbox,
             options,
             self.prover_options.asm_options.is_distributed,
             self.logging_config,

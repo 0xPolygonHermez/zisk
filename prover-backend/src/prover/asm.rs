@@ -109,7 +109,7 @@ pub struct AsmProver {
 impl AsmProver {
     /// Build an ASM prover: clean up stale shared memory, then initialize the
     /// underlying [`AsmCoreProver`] with the given proving keys and ASM options
-    /// (`unlock_mapped_memory`, `asm_out_file`, `no_auto_setup`, `cpu_mops`,
+    /// (`unlock_mapped_memory`, `asm_out_file`, `no_auto_setup`, `require_sandbox`, `cpu_mops`,
     /// distributed mode, and optional SNARK wrapper).
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -121,6 +121,7 @@ impl AsmProver {
         unlock_mapped_memory: bool,
         asm_out_file: bool,
         no_auto_setup: bool,
+        require_sandbox: bool,
         options: ProofmanOptions,
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
@@ -137,6 +138,7 @@ impl AsmProver {
             unlock_mapped_memory,
             asm_out_file,
             no_auto_setup,
+            require_sandbox,
             options,
             is_distributed,
             logging_config,
@@ -180,6 +182,7 @@ impl AsmProver {
         let is_distributed = self.core_prover.asm_info.is_distributed;
         let unlock_mapped_memory = self.core_prover.asm_info.unlock_mapped_memory;
         let asm_out_file = self.core_prover.asm_info.asm_out_file;
+        let require_sandbox = self.core_prover.asm_info.require_sandbox;
         let verbose_mode = self.core_prover.asm_info.verbose;
 
         timer_start_info!(STARTING_ASM_MICROSERVICES);
@@ -189,7 +192,8 @@ impl AsmProver {
             .with_verbose(verbose_mode == VerboseMode::Debug)
             .with_metrics(verbose_mode == VerboseMode::Debug)
             .with_unlock_mapped_memory(unlock_mapped_memory)
-            .with_asm_out_file(asm_out_file);
+            .with_asm_out_file(asm_out_file)
+            .with_require_sandbox(require_sandbox);
 
         let mpi_broadcast_fn = (is_distributed && n_processes > 1 && with_hints && world_rank == 0)
             .then(|| {
@@ -861,6 +865,8 @@ pub struct AsmInfo {
     pub verbose: VerboseMode,
     /// Skip automatic ROM setup when the artifacts are expected to pre-exist.
     pub no_auto_setup: bool,
+    /// Refuse ASM services that are not fully sandboxed, instead of warning about them.
+    pub require_sandbox: bool,
     /// Number of program setups performed (diagnostic counter).
     pub n_setups: AtomicU64,
     /// Force the CPU minimal-ops path instead of the GPU path.
@@ -889,6 +895,7 @@ impl AsmCoreProver {
         unlock_mapped_memory: bool,
         asm_out_file: bool,
         no_auto_setup: bool,
+        require_sandbox: bool,
         options: ProofmanOptions,
         is_distributed: bool,
         logging_config: Option<LoggingConfig>,
@@ -964,6 +971,7 @@ impl AsmCoreProver {
                 asm_out_file,
                 verbose: options.verbose_mode,
                 no_auto_setup,
+                require_sandbox,
                 n_setups: AtomicU64::new(0),
                 cpu_mops,
             },

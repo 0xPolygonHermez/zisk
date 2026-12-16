@@ -249,6 +249,8 @@ static void install_seccomp_filter (void)
 /* SANDBOX */
 /***********/
 
+uint64_t sandbox_state = SANDBOX_REPORTED;
+
 void sandbox_enter (void)
 {
     // What the process needs from other files must be loaded before: the time zone of the log
@@ -265,6 +267,12 @@ void sandbox_enter (void)
     int landlock_errno = errno;
 
     install_seccomp_filter();
+
+    sandbox_state |= SANDBOX_SYSCALLS_FILTERED;
+    if (landlock_abi != 0)
+    {
+        sandbox_state |= SANDBOX_FILES_CONFINED;
+    }
 
     if (landlock_abi == 0)
     {

@@ -65,6 +65,14 @@ struct Cli {
     #[clap(long, conflicts_with = "emulator", default_value_t = false)]
     pub asm_out_file: bool,
 
+    /// Run the ASM emulator services even when they are not fully sandboxed, warning about it.
+    /// By default the worker refuses them: each must run under a seccomp filter with its files
+    /// confined to /dev/shm, which needs Linux 5.13 or later with Landlock enabled, and ASM
+    /// binaries built from sources that sandbox them.
+    /// This option is mutually exclusive with `--emulator`
+    #[clap(long, conflicts_with = "emulator")]
+    pub allow_unsandboxed_asm: bool,
+
     /// Verbosity (-v, -vv)
     #[arg(short ='v', long, action = clap::ArgAction::Count, help = "Increase verbosity level")]
     pub verbose: u8, // Using u8 to hold the number of `-v`
@@ -161,6 +169,7 @@ async fn main() -> Result<()> {
         proving_key_snark: cli.proving_key_snark.clone(),
         unlock_mapped_memory: cli.unlock_mapped_memory,
         asm_out_file: cli.asm_out_file,
+        allow_unsandboxed_asm: cli.allow_unsandboxed_asm,
         verbose: cli.verbose,
         debug: cli.debug.clone(),
         max_streams: cli.max_streams,
