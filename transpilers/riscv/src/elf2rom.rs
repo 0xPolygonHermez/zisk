@@ -20,7 +20,7 @@ use zisk_core::{FLOAT_LIB_RAM_ADDR, FLOAT_LIB_RAM_ADDR_MAX, FLOAT_LIB_ROM_ADDR};
 /// A ziskbin ELF (`e_machine == EM_ZISK`, a prebuilt ROM) is not RISC-V; the guest-format
 /// dispatcher (`zisk_transpiler_common::program2rom`) decodes those before calling this.
 pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
-    // Load the embedded float library (enabled with the `float` feature).
+    // Load the embedded float library
     #[cfg(feature = "float")]
     const FLOAT_LIB_DATA: &[u8] = include_bytes!("../../../lib-float/c/lib/ziskfloat.elf");
 
@@ -37,21 +37,8 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
     #[cfg(not(feature = "float"))]
     let elf_index = 0;
 
-    // Without `ziskos::entrypoint!(main);` the linker can't resolve `_start`
-    // to the ziskos boot thunk and emits `e_entry = 0`, which would crash the
-    // emulator at PC=0 with a confusing out-of-rom error. Looking up a `main`
-    // symbol is not a reliable signal: release-mode LTO inlines `main` into
-    // `_zisk_main` and strips it from the symbol table.
-    if payloads[elf_index].entry_point == 0 {
-        return Err("Guest ELF has no entry point (e_entry=0x0). \
-                    Declare `#![no_main]` and `ziskos::entrypoint!(main);` \
-                    at the guest program root."
-            .into());
-    }
-
-    // Validate the guest entry point: instruction-aligned (2 bytes, ZisK decodes
-    // compressed instructions) and inside a loaded executable segment (ZisK reads
-    // e_entry rather than booting from a fixed address).
+    // Validate the guest entry point: set, instruction-aligned and inside a loaded
+    // executable segment (ZisK reads e_entry rather than booting from a fixed address).
     validate_entry_point(&payloads[elf_index])?;
 
     // zkvmcalls (`csrs <id>, x0`, see zisk_definitions::ZKVMCALLS) used by the guest:
