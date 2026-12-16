@@ -78,6 +78,9 @@ default = []
 # Enable RISC-V C (compressed) extension decoding in the transpiler (see
 # zisk-riscv's `compressed`). OFF by default, matching IALIGN = 32.
 compressed = ["zisk-transpiler-common/compressed"]
+# Enable RISC-V A (atomic) extension transpilation (see zisk-riscv's `atomic`). OFF by
+# default: an AMO or LR/SC instruction halts with error.
+atomic = ["zisk-transpiler-common/atomic"]
 float = ["zisk-transpiler-common/float", "zisk-transpiler-wasm/float"]
 debug_stats_trace = []
 minimal_trace_index_debug = []

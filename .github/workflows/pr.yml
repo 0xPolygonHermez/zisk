@@ -129,6 +129,13 @@ jobs:
           RUSTFLAGS: -Copt-level=3 -Cdebug-assertions -Coverflow-checks=y -Cdebuginfo=0 -C target-cpu=native
           RUST_BACKTRACE: 1
 
+      # The atomic (A) transpilation is off by default; check an AMO runs with it.
+      - name: Run the failed-execution tests with the atomic feature
+        run: cargo test --release -p ziskemu --features atomic --test failed_execution
+        env:
+          RUSTFLAGS: -Copt-level=3 -Cdebug-assertions -Coverflow-checks=y -Cdebuginfo=0 -C target-cpu=native
+          RUST_BACKTRACE: 1
+
   zisk-contracts:
     name: Hardhat tests (zisk-contracts)
     runs-on: ubuntu-latest

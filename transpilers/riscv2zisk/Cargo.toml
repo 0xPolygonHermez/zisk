@@ -40,3 +40,5 @@ zicond_native = ["zisk-transpiler-common/zicond_native", "zisk-core/zicond_nativ
 float = ["zisk-transpiler-common/float"]
 # RISC-V C (compressed) extension decoding (see zisk-riscv's `compressed`). OFF by default.
 compressed = ["zisk-transpiler-common/compressed"]
+# RISC-V A (atomic) extension transpilation (see zisk-riscv's `atomic`). OFF by default.
+atomic = ["zisk-transpiler-common/atomic"]

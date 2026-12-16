@@ -20,4 +20,6 @@ zbc_native = []
 zbkc_native = []
 zbkx_native = []
 zicond_native = []
+# Test the A extension (AMOs), which ZisK transpiles only with its `atomic` feature.
+atomic = []
 c_extension = []

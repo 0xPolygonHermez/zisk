@@ -1,8 +1,9 @@
 //! A failed guest execution must end as failed, so that it is never proven
 //! (zkvm-standards, Termination Semantics). Each guest in
 //! `elf-regressions/failed_execution/` fails one way: a trap (`unimp`, `ebreak`,
-//! `c.ebreak`), a write to a read-only CSR (register or immediate form), or a nonzero
-//! exit code; `exit_ok` is the control, which reads read-only CSRs and exits 0.
+//! `c.ebreak`, an AMO without the `atomic` feature), a write to a read-only CSR
+//! (register or immediate form), or a nonzero exit code; `exit_ok` is the control,
+//! which reads read-only CSRs and exits 0.
 //! `elf-regressions/abort/` holds a C guest that calls `abort` (draft eth-act PR #46).
 //!
 //! Both emulator entry points must reject a failed execution: `emulate` (ziskemu,
@@ -116,6 +117,19 @@ fn abort_fails_with_its_exit_code() {
 fn abort_guest_destructor_runs_on_return() {
     // The control: returning from main runs the destructor, whose trap ends the run
     assert_fails("abort_control", FailureReason::Trap);
+}
+
+/// Without the `atomic` feature an AMO is an illegal instruction: the run traps at the
+/// amoadd.d (pc ROM_ADDR + 0x20). With it, the guest checks the AMO and LR/SC results
+/// and exits 0. CI runs this file with `--features atomic` too.
+#[test]
+fn atomic_needs_the_atomic_feature() {
+    if cfg!(feature = "atomic") {
+        emulate("atomic_amo").expect("atomic_amo must succeed with the atomic feature");
+        minimal_traces("atomic_amo").expect("atomic_amo minimal traces must succeed");
+    } else {
+        assert_fails_at("atomic_amo", ROM_ADDR + 0x20);
+    }
 }
 
 #[test]

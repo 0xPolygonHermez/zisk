@@ -30,6 +30,8 @@ float = [
 sp = ["zisk-core/sp", "zisk-transpiler-wasm/sp"]
 # RISC-V C (compressed) extension decoding (see zisk-riscv's `compressed`). OFF by default.
 compressed = ["zisk-riscv/compressed"]
+# RISC-V A (atomic) extension transpilation (see zisk-riscv's `atomic`). OFF by default.
+atomic = ["zisk-riscv/atomic"]
 zba = ["zisk-riscv/zba", "zisk-core/zba"]
 zbc = ["zisk-riscv/zbc", "zisk-core/zbc"]
 zbkc = ["zisk-riscv/zbkc", "zisk-core/zbkc"]

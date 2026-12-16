@@ -153,6 +153,12 @@ fn main() -> Result<()> {
         features.push("zicond_native");
     }
 
+    // Check for atomic feature
+    let atomic = env::var("CARGO_FEATURE_ATOMIC").is_ok();
+    if atomic {
+        features.push("atomic");
+    }
+
     // Build guests with the same profile as the host so profiling/benchmarks
     // measure an optimized guest. `BuildArgs::default()` is debug, which left
     // every guest ELF unoptimized (uninlined field ops + debug_assertions).
