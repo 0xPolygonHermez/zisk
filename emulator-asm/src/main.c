@@ -28,6 +28,7 @@
 #include "client.hpp"
 #include "trace.hpp"
 #include "log.hpp"
+#include "sandbox.hpp"
 
 // Returns the acronym of the generation method, used for logging and file naming
 const char * gen_method_acronym(GenMethod method)
@@ -493,6 +494,34 @@ void tcp_server (void)
 /* STDIO SERVER */
 /****************/
 
+// Whether the server can be sandboxed (see sandbox.c): not if this build or an option makes it
+// write files of its own, or use more of the system than serving requests does. Says why not
+static bool sandbox_allowed (void)
+{
+    const char * reason = NULL;
+#if defined(ASM_PRECOMPILE_CACHE)
+    reason = "the precompile cache";
+#elif defined(ASM_CALL_METRICS)
+    reason = "the precompile call metrics";
+#elif defined(TRACE_TARGET_OC)
+    reason = "the op counts";
+#endif
+    if (save_to_file)
+    {
+        reason = "-f";
+    }
+    if (dump_guest_buffer_file[0] != 0)
+    {
+        reason = "--dump-guest-buffer";
+    }
+    if (reason != NULL)
+    {
+        asm_printf("WARNING: not sandboxed, since %s needs more than the sandbox allows\n", reason);
+        return false;
+    }
+    return true;
+}
+
 void stdio_server (void)
 {
     bool bShutdown = false;
@@ -506,6 +535,12 @@ void stdio_server (void)
     // Disable buffering on stdin and stdout
     setbuf(stdin, NULL);
     setbuf(stdout, NULL);
+
+    // From here on the process only serves requests: confine it to that
+    if (sandbox_allowed())
+    {
+        sandbox_enter();
+    }
 
     while (true)
     {

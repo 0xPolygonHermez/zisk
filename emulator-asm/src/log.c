@@ -12,10 +12,12 @@ void asm_printf(const char *format, ...)
     // Determine the stream to use
     FILE *stream = stdio ? stderr : stdout;
 
-    // Get current date and time
+    // Get current date and time. localtime_r(), unlike localtime(), does not check the time zone
+    // file again at every call, which a sandboxed process could not (sandbox.c)
     struct timeval tv;
     gettimeofday(&tv, NULL);
-    struct tm *tm_info = localtime(&tv.tv_sec);
+    struct tm tm_buffer;
+    struct tm *tm_info = localtime_r(&tv.tv_sec, &tm_buffer);
     time_t now = time(NULL);
     
     // Custom format: YYYY-MM-DD HH:MM:SS
