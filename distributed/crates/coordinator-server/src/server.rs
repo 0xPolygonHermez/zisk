@@ -10,6 +10,8 @@ use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Server;
 use tracing::{info, warn};
 
+use crate::admin::AdminServer;
+use crate::api_keys::ApiKeys;
 use crate::auth::ApiKeyAuth;
 use crate::backend::BackendService;
 use crate::config::Config as CoordinatorServerConfig;
@@ -56,13 +58,32 @@ impl<B: BackendService> CoordinatorServer<B> {
             "zisk-coordinator listening on {addr}"
         );
 
-        let auth = ApiKeyAuth::new(&self.config.auth);
-        if auth.is_on() {
-            let holders = auth.holders().collect::<Vec<_>>().join(", ");
-            info!("API key authentication on, with the keys of: {holders}");
+        let keys = Arc::new(ApiKeys::load(&self.config.auth)?);
+        if keys.is_on() {
+            let holders = keys.list().into_iter().map(|key| key.name).collect::<Vec<_>>();
+            if holders.is_empty() {
+                info!("API key authentication on, with no keys yet: the API refuses every call");
+            } else {
+                info!("API key authentication on, with the keys of: {}", holders.join(", "));
+            }
         } else if !addr.ip().is_loopback() {
             warn!("API key authentication is off: anyone who reaches {addr} can use the API");
         }
+        let auth = ApiKeyAuth::new(Arc::clone(&keys));
+
+        let admin = match &self.config.admin.socket {
+            Some(socket) => {
+                let admin =
+                    AdminServer::bind(socket, &self.config.admin.allowed_uids, Arc::clone(&keys))?;
+                info!(
+                    "admin API listening on {}, for the uids {:?}",
+                    socket.display(),
+                    admin.allowed_uids()
+                );
+                Some(tokio::spawn(admin.serve(self.cancel.clone())))
+            }
+            None => None,
+        };
 
         let svc = InterceptedService::new(
             ZiskCoordinatorApiServer::new(service)
@@ -116,6 +137,16 @@ impl<B: BackendService> CoordinatorServer<B> {
                 tokio::time::sleep(Duration::from_secs(shutdown_secs)).await;
                 warn!(timeout_secs = shutdown_secs, "graceful drain timeout — forcing close");
             } => {}
+        }
+
+        // The admin API stops with the same signal; let it remove its socket.
+        if let Some(admin) = admin {
+            self.cancel.cancel();
+            match tokio::time::timeout(Duration::from_secs(shutdown_secs), admin).await {
+                Ok(Ok(Err(e))) => warn!("admin API: {e:#}"),
+                Ok(Err(e)) => warn!("admin API: {e}"),
+                Ok(Ok(Ok(()))) | Err(_) => {}
+            }
         }
 
         info!("zisk-coordinator stopped gracefully");

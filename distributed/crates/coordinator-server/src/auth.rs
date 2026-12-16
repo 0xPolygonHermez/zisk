@@ -1,9 +1,10 @@
 //! API key authentication for the client-facing API.
 //!
-//! The operator hands each person a key and keeps only its SHA-256 in the config
-//! (`[[auth.api_keys]]`). Every call to the API must then carry one of the keys as
-//! `authorization: Bearer <key>`; a call without one gets `UNAUTHENTICATED`. With
-//! no keys configured, the API takes every call.
+//! The operator hands each person a key, and the coordinator keeps only its SHA-256: in
+//! the config (`[[auth.api_keys]]`), or in the key file for the keys created through the
+//! admin API (see [`crate::api_keys`]). Every call to the API must then carry one of the
+//! keys as `authorization: Bearer <key>`; a call without one gets `UNAUTHENTICATED`. With
+//! neither keys in the config nor a key file, the API takes every call.
 //!
 //! The health service is not behind the keys, so probes need none.
 
@@ -19,19 +20,23 @@ use tonic::service::Interceptor;
 use tonic::{Request, Status};
 use tracing::{debug, warn};
 
-use crate::config::{ApiKeyConfig, AuthConfig};
+use crate::api_keys::ApiKeys;
 
 /// The metadata key a call carries its API key in, as `Bearer <key>`.
 const AUTHORIZATION: &str = "authorization";
 
+/// How the keys the coordinator generates begin, so that a leaked one can be recognised.
+pub const KEY_PREFIX: &str = "zisk_";
+
 /// The longest holder name a key may have.
 const MAX_HOLDER_LEN: usize = 64;
 
-/// A new API key: 32 bytes from the operating system's random generator, in hex.
+/// A new API key: [`KEY_PREFIX`], then 32 bytes from the operating system's random
+/// generator in hex.
 pub fn generate_key() -> String {
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
-    hex::encode(bytes)
+    format!("{KEY_PREFIX}{}", hex::encode(bytes))
 }
 
 /// Checks a key holder's name, which goes into the logs with every call the key makes:
@@ -58,7 +63,7 @@ impl KeyDigest {
 
     /// Whether `self` and `other` are the same digest, comparing every byte so the
     /// time taken does not depend on where they differ.
-    fn matches(&self, other: &Self) -> bool {
+    pub(crate) fn matches(&self, other: &Self) -> bool {
         self.0.iter().zip(other.0.iter()).fold(0u8, |diff, (a, b)| diff | (a ^ b)) == 0
     }
 }
@@ -87,50 +92,33 @@ impl<'de> Deserialize<'de> for KeyDigest {
 
 /// Checks the API key of every call to the API: an interceptor for its services.
 ///
-/// With no keys configured it lets every call through.
+/// It asks the coordinator's [`ApiKeys`], so a key created or revoked through the admin
+/// API counts from the next call on. With the keys off it lets every call through.
 #[derive(Clone)]
 pub struct ApiKeyAuth {
-    keys: Arc<[ApiKeyConfig]>,
+    keys: Arc<ApiKeys>,
 }
 
 impl ApiKeyAuth {
-    /// The check for the keys of `config`.
-    pub fn new(config: &AuthConfig) -> Self {
-        Self { keys: config.api_keys.clone().into() }
+    /// The check for `keys`.
+    pub fn new(keys: Arc<ApiKeys>) -> Self {
+        Self { keys }
     }
 
-    /// Whether the API takes only the configured keys, rather than every call.
-    pub fn is_on(&self) -> bool {
-        !self.keys.is_empty()
-    }
-
-    /// The holders of the keys the API takes.
-    pub fn holders(&self) -> impl Iterator<Item = &str> {
-        self.keys.iter().map(|key| key.name.as_str())
-    }
-
-    /// The holder of the key `metadata` carries, if it carries one of the keys.
-    fn holder(&self, metadata: &MetadataMap) -> Option<&str> {
+    /// The holder of the key `metadata` carries, if it carries one the API takes.
+    fn holder(&self, metadata: &MetadataMap) -> Option<String> {
         let value = metadata.get(AUTHORIZATION)?.to_str().ok()?;
         let (scheme, key) = value.split_once(' ')?;
         if !scheme.eq_ignore_ascii_case("Bearer") {
             return None;
         }
-        let digest = KeyDigest::of(key.trim());
-        // Compare with every key, so the time taken does not tell which one matched.
-        self.keys.iter().fold(None, |holder, key| {
-            if key.sha256.matches(&digest) {
-                Some(key.name.as_str())
-            } else {
-                holder
-            }
-        })
+        self.keys.take(key.trim())
     }
 }
 
 impl Interceptor for ApiKeyAuth {
     fn call(&mut self, request: Request<()>) -> Result<Request<()>, Status> {
-        if !self.is_on() {
+        if !self.keys.is_on() {
             return Ok(request);
         }
         match self.holder(request.metadata()) {
@@ -151,19 +139,16 @@ impl Interceptor for ApiKeyAuth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{ApiKeyConfig, AuthConfig};
 
     const KEY: &str = "3f1c0a9d4b6e8f2a7c5d1e0b9a8f7e6d5c4b3a291807f6e5d4c3b2a190807f6e";
 
     fn auth(keys: &[(&str, &str)]) -> ApiKeyAuth {
-        ApiKeyAuth::new(&AuthConfig {
-            api_keys: keys
-                .iter()
-                .map(|(name, key)| ApiKeyConfig {
-                    name: name.to_string(),
-                    sha256: KeyDigest::of(key),
-                })
-                .collect(),
-        })
+        let config = AuthConfig {
+            api_keys: keys.iter().map(|(name, key)| ApiKeyConfig::new(*name, key)).collect(),
+            keys_file: None,
+        };
+        ApiKeyAuth::new(Arc::new(ApiKeys::load(&config).unwrap()))
     }
 
     fn call(auth: &mut ApiKeyAuth, authorization: Option<&str>) -> Result<(), tonic::Code> {
@@ -186,7 +171,7 @@ mod tests {
         let mut auth = auth(&[("alice", "other-key"), ("bob", KEY)]);
         assert_eq!(call(&mut auth, Some(&format!("Bearer {KEY}"))), Ok(()));
         assert_eq!(call(&mut auth, Some(&format!("bearer {KEY}"))), Ok(()));
-        assert_eq!(auth.holder(&bearer(KEY)), Some("bob"));
+        assert_eq!(auth.holder(&bearer(KEY)).as_deref(), Some("bob"));
     }
 
     #[test]
@@ -215,10 +200,11 @@ mod tests {
     }
 
     #[test]
-    fn generated_keys_are_new_hex_keys_the_api_takes() {
+    fn generated_keys_are_new_prefixed_keys_the_api_takes() {
         let (first, second) = (generate_key(), generate_key());
-        assert_eq!(first.len(), 64);
-        assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
+        let digits = first.strip_prefix(KEY_PREFIX).expect("the prefix");
+        assert_eq!(digits.len(), 64);
+        assert!(digits.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(first, second);
         let mut auth = auth(&[("alice", &first)]);
         assert_eq!(call(&mut auth, Some(&format!("Bearer {first}"))), Ok(()));

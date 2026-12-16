@@ -22,7 +22,8 @@ use zisk_coordinator_api::grpc::proto::{
     PushJobHintsInputRequest, PushJobInputRequest, SetupRequest, WaitJobResultRequest,
     WatchJobRequest, WrapRequest,
 };
-use zisk_coordinator_server::auth::{ApiKeyAuth, KeyDigest};
+use zisk_coordinator_server::api_keys::ApiKeys;
+use zisk_coordinator_server::auth::ApiKeyAuth;
 use zisk_coordinator_server::config::{ApiKeyConfig, AuthConfig};
 use zisk_coordinator_server::{backend::mock::MockBackend, CoordinatorHandler, GrpcAdapter};
 
@@ -75,12 +76,13 @@ async fn start_mock_server_with_keys(keys: &[(&str, &str)]) -> (String, Arc<Mock
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
 
-    let auth = ApiKeyAuth::new(&AuthConfig {
-        api_keys: keys
-            .iter()
-            .map(|(name, key)| ApiKeyConfig { name: name.to_string(), sha256: KeyDigest::of(key) })
-            .collect(),
-    });
+    let auth = ApiKeyAuth::new(Arc::new(
+        ApiKeys::load(&AuthConfig {
+            api_keys: keys.iter().map(|(name, key)| ApiKeyConfig::new(*name, key)).collect(),
+            keys_file: None,
+        })
+        .unwrap(),
+    ));
     let backend = Arc::new(MockBackend::default());
     // One adapter per registered service, both over the same backend state.
     let base = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&backend)));

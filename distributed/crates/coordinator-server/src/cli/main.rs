@@ -1,7 +1,8 @@
 //! `zisk-coordinator` binary entry point.
 
-use anyhow::Result;
-use clap::{Parser, Subcommand};
+use anyhow::{bail, Result};
+use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio_stream::wrappers::TcpListenerStream;
@@ -13,6 +14,10 @@ use zisk_cluster_common::init as init_logging;
 use zisk_coordinator::{Config as CoordinatorConfig, Coordinator, CoordinatorGrpc};
 
 use zisk_coordinator_server::{
+    admin::{
+        self,
+        proto::{ApiKeySource, CreateApiKeyRequest, ListApiKeysRequest, RevokeApiKeyRequest},
+    },
     auth::{check_holder, generate_key},
     backend::{coordinator::CoordinatorBackend, mock::MockBackend, BackendService},
     config::{ApiKeyConfig, BackendMode, CliArgs, Config},
@@ -45,13 +50,57 @@ enum ApiKeyCommand {
         #[arg(long)]
         name: String,
     },
+    /// Create an API key through the running coordinator's admin API, which takes it at once
+    Create {
+        /// Who will hold the key: the coordinator's logs name them
+        #[arg(long)]
+        name: String,
+        #[command(flatten)]
+        admin: AdminArgs,
+    },
+    /// List the API keys the running coordinator takes
+    List {
+        #[command(flatten)]
+        admin: AdminArgs,
+    },
+    /// Revoke an API key created with `create`: the coordinator refuses it at once
+    Revoke {
+        /// Who holds the key
+        #[arg(long)]
+        name: String,
+        #[command(flatten)]
+        admin: AdminArgs,
+    },
+}
+
+/// Where the coordinator's admin API listens.
+#[derive(Args)]
+struct AdminArgs {
+    /// The admin API's socket [default: `admin.socket` of the coordinator's config]
+    #[arg(long, value_name = "PATH")]
+    socket: Option<PathBuf>,
+}
+
+impl AdminArgs {
+    /// The socket given, or else the one of the config `server` loads.
+    fn socket(self, server: CliArgs) -> Result<PathBuf> {
+        if let Some(socket) = self.socket {
+            return Ok(socket);
+        }
+        match Config::load(server)?.admin.socket {
+            Some(socket) => Ok(socket),
+            None => bail!(
+                "no admin API: pass --socket, or set admin.socket in the coordinator's config"
+            ),
+        }
+    }
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     if let Some(command) = cli.command {
-        return run_command(command);
+        return run_command(command, cli.server).await;
     }
     let cfg = Config::load(cli.server)?;
 
@@ -110,10 +159,12 @@ async fn main() -> Result<()> {
     }
 }
 
-/// Run an operator command, which needs no config and starts no server.
-fn run_command(command: Command) -> Result<()> {
+/// Run an operator command, which starts no server. `server` locates the config, where
+/// the commands that talk to the admin API find its socket.
+async fn run_command(command: Command, server: CliArgs) -> Result<()> {
+    let Command::ApiKey(command) = command;
     match command {
-        Command::ApiKey(ApiKeyCommand::Generate { name }) => {
+        ApiKeyCommand::Generate { name } => {
             check_holder(&name).map_err(anyhow::Error::msg)?;
             let key = generate_key();
             let entry = ApiKeyConfig::new(name.as_str(), &key).to_toml_entry()?;
@@ -122,8 +173,69 @@ fn run_command(command: Command) -> Result<()> {
             println!();
             println!("# Add this entry to the coordinator's config, then restart the coordinator:");
             print!("{entry}");
-            Ok(())
         }
+        ApiKeyCommand::Create { name, admin } => {
+            let mut client = admin::connect(&admin.socket(server)?).await?;
+            let request = CreateApiKeyRequest { name: name.clone() };
+            let key = client.create_api_key(request).await.map_err(refused)?.into_inner().key;
+            println!("# The API key of {name}. Hand it over now: it is not stored anywhere.");
+            println!("# The coordinator takes it already.");
+            println!("{key}");
+        }
+        ApiKeyCommand::List { admin } => {
+            let mut client = admin::connect(&admin.socket(server)?).await?;
+            let keys = client.list_api_keys(ListApiKeysRequest {}).await.map_err(refused)?;
+            print_keys(&keys.into_inner().keys);
+        }
+        ApiKeyCommand::Revoke { name, admin } => {
+            let mut client = admin::connect(&admin.socket(server)?).await?;
+            let request = RevokeApiKeyRequest { name: name.clone() };
+            client.revoke_api_key(request).await.map_err(refused)?;
+            println!("Revoked the API key of {name}: the coordinator refuses it from now on.");
+        }
+    }
+    Ok(())
+}
+
+/// What the admin API answered to a call it refused.
+fn refused(status: tonic::Status) -> anyhow::Error {
+    anyhow::anyhow!("{}", status.message())
+}
+
+/// Prints `keys` as a table: holder, where the key is kept, when it was created and last used.
+fn print_keys(keys: &[zisk_coordinator_server::admin::proto::ApiKeyInfo]) {
+    let time = |time: &Option<prost_types::Timestamp>| {
+        time.as_ref()
+            .and_then(|t| chrono::DateTime::from_timestamp(t.seconds, 0))
+            .map_or("-".to_string(), |t| t.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+    };
+    let rows: Vec<[String; 4]> = keys
+        .iter()
+        .map(|key| {
+            let source = match key.source() {
+                ApiKeySource::Config => "config",
+                ApiKeySource::Admin => "admin API",
+                ApiKeySource::Unspecified => "?",
+            };
+            [key.name.clone(), source.to_string(), time(&key.created), time(&key.last_used)]
+        })
+        .collect();
+    let header = ["HOLDER", "KEPT IN", "CREATED", "LAST USED"].map(String::from);
+    let width = |column: usize| {
+        rows.iter().chain([&header]).map(|row| row[column].len()).max().unwrap_or(0)
+    };
+    let widths = [width(0), width(1), width(2)];
+    for row in [&header].into_iter().chain(&rows) {
+        println!(
+            "{:w0$}  {:w1$}  {:w2$}  {}",
+            row[0],
+            row[1],
+            row[2],
+            row[3],
+            w0 = widths[0],
+            w1 = widths[1],
+            w2 = widths[2]
+        );
     }
 }
 

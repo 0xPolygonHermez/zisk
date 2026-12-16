@@ -124,7 +124,10 @@ The coordinator is configured via a TOML file. The search order (later entries o
 | `logging.format` | — | `pretty` | `pretty` \| `json` \| `compact` |
 | `coordinator.port` | `--cluster-port` / `ZISK_COORDINATOR_CLUSTER_PORT` | `50051` | Worker-facing cluster port |
 | `coordinator.config_file` | — | — | Optional path to a coordinator TOML config |
-| `auth.api_keys` | — | none | Keys the API takes; with none it takes every call (see [API keys](#api-keys)) |
+| `auth.api_keys` | — | none | Keys the API takes; with neither these nor `auth.keys_file` it takes every call (see [API keys](#api-keys)) |
+| `auth.keys_file` | — | none | File of the keys created through the admin API; with it the API takes only calls with a key, even while there are none |
+| `admin.socket` | — | none | Unix socket of the admin API; without it there is no admin API |
+| `admin.allowed_uids` | — | the coordinator's user | Users, by uid, the admin API takes connections from |
 
 #### Example: development config
 
@@ -170,15 +173,15 @@ port = 50051
 
 ### API keys
 
-With `[[auth.api_keys]]` entries, the client-facing API refuses every call that does not carry one of the keys as `authorization: Bearer <key>`. With none it takes every call, and warns at startup when it listens beyond loopback. The health service needs no key.
+With `[[auth.api_keys]]` entries or an `auth.keys_file`, the client-facing API refuses every call that does not carry one of the keys as `authorization: Bearer <key>`. With neither it takes every call, and warns at startup when it listens beyond loopback. The health service needs no key.
 
-Give each person a key of their own:
+Give each person a key of their own, kept in the config or created through the admin API. Either way the coordinator keeps only the key's SHA-256, and logs the holder's name. Keys start with `zisk_`; keys made before that prefix still work.
+
+**In the config.** This prints a new key, to hand to the person, and the entry to add to the config:
 
 ```bash
 zisk-coordinator api-key generate --name alice
 ```
-
-It prints the key, to hand to the person, and the entry to add to the config, which keeps only the key's SHA-256:
 
 ```toml
 [[auth.api_keys]]
@@ -186,7 +189,30 @@ name = "alice"          # shown in the coordinator's logs
 sha256 = "<64 hex digits>"
 ```
 
-Restart the coordinator to add or revoke a key. `cargo-zisk remote`, `zisk-prove-client` and the SDK's remote client send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or the one given with `--api-key` (`RemoteClientBuilder::api_key` in the SDK). Prefer the variable: a flag shows in the process list.
+Restart the coordinator to add or revoke such a key.
+
+**Through the admin API**, while the coordinator runs. Give it a key file and a socket for the admin API:
+
+```toml
+[auth]
+keys_file = "/var/lib/zisk-coordinator/api-keys.toml"
+
+[admin]
+socket = "/run/zisk-coordinator/admin.sock"
+# allowed_uids = [1001]   # who may use it; the coordinator's own user by default
+```
+
+Then, as one of those users:
+
+```bash
+zisk-coordinator api-key create --name alice   # prints the key: the API takes it at once
+zisk-coordinator api-key list                  # holders, where each key is kept, created, last used
+zisk-coordinator api-key revoke --name alice   # the API refuses it at once
+```
+
+The commands find the socket in the coordinator's config, as the coordinator does, or take `--socket`. The admin API listens only on that Unix socket (mode 0660), never on the network, and takes connections only from `admin.allowed_uids`; the coordinator logs every change with the uid that made it. It writes the key file with mode 0600, and refuses to start if other users may change the file or its directory. With a key file the API takes only calls with a key even while the file has none, so revoking the last key does not open it. Keys in the config are revoked only in the config. The last use `list` shows counts since the coordinator started.
+
+`cargo-zisk remote`, `zisk-prove-client` and the SDK's remote client send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or the one given with `--api-key` (`RemoteClientBuilder::api_key` in the SDK). Prefer the variable: a flag shows in the process list.
 
 The key travels in clear over plain gRPC: keep the API on a private network or behind a VPN.
 

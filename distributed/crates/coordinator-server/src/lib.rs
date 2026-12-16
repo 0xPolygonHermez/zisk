@@ -17,6 +17,10 @@
 #![warn(rustdoc::all)]
 #![deny(rustdoc::missing_crate_level_docs)]
 
+/// The operator's admin API, on a Unix socket.
+pub mod admin;
+/// The API keys the API takes, and the key file of those created through the admin API.
+pub mod api_keys;
 /// API key authentication of the gRPC API.
 pub mod auth;
 /// Backend abstraction and its mock / in-process coordinator implementations.

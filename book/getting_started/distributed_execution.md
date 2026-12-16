@@ -362,30 +362,61 @@ Edit `/etc/zisk/coordinator.toml`:
 | `format`    | `pretty` | `pretty`, `json` (production aggregators), or `compact`.                           |
 | `file_path` | (none)   | Rotating daily log file. Leave unset on systemd hosts; journald captures stdout.   |
 
-**`[[auth.api_keys]]`** — the keys the client-facing API takes, one entry per holder. With
-none, the API takes every call, and the coordinator warns at startup when it listens beyond
-loopback. With keys, it refuses every call that does not carry one of them as
-`authorization: Bearer <key>`; the health service needs no key.
+**`[auth]`** — the API keys the client-facing API takes. With neither keys in the config nor
+a key file, the API takes every call, and the coordinator warns at startup when it listens
+beyond loopback. With either, it refuses every call that does not carry one of the keys as
+`authorization: Bearer <key>`, even while there are none; the health service needs no key.
 
-| Setting  | Default | Notes                                                    |
-| ---      | ---     | ---                                                      |
-| `name`   | —       | Who holds the key; shown in the logs.                    |
-| `sha256` | —       | The key's SHA-256 in hex. The key itself is not kept.    |
+| Setting     | Default | Notes                                                                     |
+| ---         | ---     | ---                                                                       |
+| `api_keys`  | (none)  | `[[auth.api_keys]]` entries, one per holder: `name` (shown in the logs) and `sha256` (the key's SHA-256 in hex). |
+| `keys_file` | (none)  | The file of the keys created through the admin API, written with mode 0600. |
 
-Give each person a key of their own:
+Give each person a key of their own, kept in the config or created through the admin API.
+Either way the coordinator keeps only the key's SHA-256. Keys start with `zisk_`; keys made
+before that prefix still work.
+
+To keep a key in the config, this prints a new key, to hand to the person, and the entry to
+add; restart the coordinator to add or revoke such a key:
 
 ```bash
 zisk-coordinator api-key generate --name alice
 ```
-
-It prints the key, to hand to the person, and the entry to add to the config, which keeps
-only the key's SHA-256:
 
 ```toml
 [[auth.api_keys]]
 name = "alice"
 sha256 = "<64 hex digits>"
 ```
+
+**`[admin]`** — the operator's admin API, which creates and revokes keys while the
+coordinator runs. It listens only on a Unix socket, never on the network.
+
+| Setting        | Default                | Notes                                                    |
+| ---            | ---                    | ---                                                      |
+| `socket`       | (none)                 | The admin API's Unix socket, created with mode 0660; without it there is no admin API. |
+| `allowed_uids` | the coordinator's user | The users, by uid, it takes connections from.            |
+
+```toml
+[auth]
+keys_file = "/var/lib/zisk-coordinator/api-keys.toml"
+
+[admin]
+socket = "/run/zisk-coordinator/admin.sock"
+```
+
+Then, as one of those users:
+
+```bash
+zisk-coordinator api-key create --name alice   # prints the key: the API takes it at once
+zisk-coordinator api-key list                  # holders, where each key is kept, created, last used
+zisk-coordinator api-key revoke --name alice   # the API refuses it at once
+```
+
+The commands find the socket in the coordinator's config, or take `--socket`. The
+coordinator logs every change with the uid that made it, and refuses to start if other
+users may change the key file or its directory. Revoking the last key created does not open
+the API. Keys in the config are revoked only in the config.
 
 Clients send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or with
 `--api-key` (`RemoteClientBuilder::api_key` in the SDK); prefer the variable, since a flag

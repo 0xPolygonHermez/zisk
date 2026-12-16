@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package zisk.coordinator.admin.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// The operator's API of the coordinator. It listens only on a Unix socket, never on the
+// network: the socket's permissions and the config's `admin.allowed_uids` decide who
+// may use it.
+service ZiskCoordinatorAdmin {
+  // Creates an API key for a holder, which the client-facing API takes at once. The
+  // coordinator keeps only the key's SHA-256: the response is the only time it is seen.
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyResponse);
+
+  // Lists the API keys the client-facing API takes, never the keys themselves.
+  rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse);
+
+  // Revokes a key created with CreateApiKey: the calls that carry it are refused from
+  // then on. A key of the config file is revoked by removing it there.
+  rpc RevokeApiKey(RevokeApiKeyRequest) returns (RevokeApiKeyResponse);
+}
+
+message CreateApiKeyRequest {
+  // Who will hold the key: 1 to 64 letters, digits, '.', '_', '-' or '@'.
+  string name = 1;
+}
+
+message CreateApiKeyResponse {
+  // The new key.
+  string key = 1;
+}
+
+message ListApiKeysRequest {}
+
+message ListApiKeysResponse {
+  repeated ApiKeyInfo keys = 1;
+}
+
+message ApiKeyInfo {
+  // Who holds the key.
+  string name = 1;
+  // Where the key is kept, which decides how it is revoked.
+  ApiKeySource source = 2;
+  // When it was created; unset for the keys of the config file.
+  google.protobuf.Timestamp created = 3;
+  // When a call last carried it since the coordinator started; unset if none has.
+  google.protobuf.Timestamp last_used = 4;
+}
+
+enum ApiKeySource {
+  API_KEY_SOURCE_UNSPECIFIED = 0;
+  // `[[auth.api_keys]]` in the config file.
+  API_KEY_SOURCE_CONFIG = 1;
+  // Created through this API, kept in the config's `auth.keys_file`.
+  API_KEY_SOURCE_ADMIN = 2;
+}
+
+message RevokeApiKeyRequest {
+  // Who holds the key to revoke.
+  string name = 1;
+}
+
+message RevokeApiKeyResponse {}

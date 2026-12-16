@@ -8,6 +8,8 @@
 //! The flags themselves are [`CliArgs`], which the binary parses (as part of its
 //! command line) and hands straight to [`Config::load`].
 
+use std::path::PathBuf;
+
 use anyhow::Result;
 use clap::Args;
 use serde::{Deserialize, Serialize};
@@ -34,16 +36,39 @@ pub struct Config {
     /// API key authentication of the gRPC API.
     #[serde(default)]
     pub auth: AuthConfig,
+    /// The operator's admin API.
+    #[serde(default)]
+    pub admin: AdminConfig,
 }
 
 /// API key authentication of the gRPC API.
+///
+/// With neither keys nor a key file (the default), the API takes every call. With
+/// either, it takes only the calls that carry one of the keys, even while there are none.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AuthConfig {
-    /// The keys the API takes, one `[[auth.api_keys]]` per holder. Empty (the default):
-    /// the API takes every call.
+    /// The keys the API takes, one `[[auth.api_keys]]` per holder.
     #[serde(default)]
     pub api_keys: Vec<ApiKeyConfig>,
+    /// The file the keys created through the admin API are kept in. The coordinator
+    /// creates and writes it, and refuses to start if other users may change it.
+    #[serde(default)]
+    pub keys_file: Option<PathBuf>,
+}
+
+/// The operator's admin API: a gRPC service on a Unix socket, never on the network.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminConfig {
+    /// The Unix socket the admin API listens on, created with mode 0660. None (the
+    /// default): no admin API.
+    #[serde(default)]
+    pub socket: Option<PathBuf>,
+    /// The users, by uid, the admin API takes connections from. Empty (the default): only
+    /// the coordinator's own user.
+    #[serde(default)]
+    pub allowed_uids: Vec<u32>,
 }
 
 /// One key the API takes.
