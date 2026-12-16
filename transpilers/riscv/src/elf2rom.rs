@@ -111,17 +111,17 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
     // Store RO and RW data sections separately, as they will be treated differently when generating the ROM instructions
     let mut ro_data: Vec<DataSection> = Vec::new();
     let mut rw_data: Vec<DataSection> = Vec::new();
-
     for (i, payload) in payloads.into_iter().enumerate() {
         let ElfPayload { entry_point, exec, ro, rw } = payload;
 
-        // Add executable code sections (zkvmcalls become jumps into the library).
+        // Add executable code sections
         for section in &exec {
             add_zisk_code(&mut rom, section.addr, &section.data, &zkvmcalls, &inline_zkvmcalls);
         }
 
-        // Add read-only data sections.  They will be stored in ROM, but there can be some RAM
-        // regions marked as read-only as well, e.g. the output region
+        // Add read-only data sections
+        // In general, these data sections are stored in ROM, but some may reside in RAM as
+        // well, e.g., the output region
         for section in ro {
             let end = section.addr + section.data.len() as u64;
             let in_rom = section.addr >= ROM_ADDR && end <= ROM_ADDR + ROM_SIZE;
@@ -147,11 +147,11 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
             }
         }
 
-        // Add read-write data sections (will be stored in RAM)
+        // Add read-write data sections
+        // These data sections are stored in RAM
         rw_data.extend(rw);
 
-        // Add entry and exit jump instructions, only for the guest ELF payload
-        // (i.e. `payloads[elf_index]`)
+        // Add entry and exit jump instructions to the guest ELF payload
         if i == elf_index {
             add_entry_exit_jmp(&mut rom, entry_point);
         }
