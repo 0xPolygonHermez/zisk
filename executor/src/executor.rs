@@ -134,11 +134,12 @@ impl<F: PrimeField64> ZiskExecutor<F> {
         let std = pil2_std_lib::Std::new(wcm.get_pctx(), wcm.get_sctx(), shared_tables)?;
         proofman::register_std(wcm, &std);
 
+        let state = ExecutionState::new();
         let precompiles = crate::Precompiles::all();
-        let sm_bundle = Arc::new(StaticSMBundle::new(std, precompiles));
+        let sm_bundle = Arc::new(StaticSMBundle::new(std, precompiles, state.zisk_rom.clone()));
 
         let executor = Arc::new(Self {
-            state: ExecutionState::new(),
+            state,
             execution: ExecutionPhase::new(CHUNK_SIZE, with_asm_emulator),
             plan: PlanPhase::new(CHUNK_SIZE),
             witness: Some(WitnessPhase::new(CHUNK_SIZE, sm_bundle, memory_margin)),
@@ -211,12 +212,8 @@ impl<F: PrimeField64> ZiskExecutor<F> {
     ///
     /// # Arguments
     /// * `zisk_rom` - The ZisK ROM to execute.
-    pub fn set_rom(&self, zisk_rom: Arc<ZiskRom>, use_hints: bool) -> ExecutorResult<()> {
-        self.state.set_rom(zisk_rom.clone(), use_hints);
-        if let Some(witness) = self.witness.as_ref() {
-            witness.set_rom(zisk_rom)?;
-        }
-        Ok(())
+    pub fn set_rom(&self, zisk_rom: Arc<ZiskRom>, use_hints: bool) {
+        self.state.set_rom(zisk_rom, use_hints);
     }
 
     /// Selects where the FROPS multiplicity column comes from on the ASM path.

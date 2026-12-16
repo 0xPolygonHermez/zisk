@@ -252,7 +252,7 @@ impl ProverBackend {
                 .map_err(|e| anyhow::anyhow!(e.to_string()))?;
         }
 
-        self.executor.set_rom(zisk_rom, with_hints)?;
+        self.executor.set_rom(zisk_rom, with_hints);
 
         let custom_commits_map = HashMap::from([("rom".to_string(), rom_bin_path.to_path_buf())]);
         self.proofman

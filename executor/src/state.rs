@@ -17,6 +17,7 @@ use zisk_common::{
     RandomSeed, Stats, ZiskExecutorSummary,
 };
 use zisk_core::ZiskRom;
+use zisk_sm_rom::SharedRom;
 
 use crate::error::{ExecutorError, ExecutorResult, RwLockExt};
 
@@ -32,8 +33,8 @@ pub type ChunkCollector = (usize, Box<dyn BusDevice<u64>>);
 /// lifecycle: `InstanceSet` is *write-once* in [`crate::PlanPhase`],
 /// `ChunkCollectorStore` is *lock-contested* during witness collection.
 pub struct ExecutionState<F: PrimeField64> {
-    /// ZisK ROM (ELF), can be changed between executions.
-    pub zisk_rom: RwLock<Option<Arc<ZiskRom>>>,
+    /// ZisK ROM (ELF), can be changed between executions; see [`SharedRom`].
+    pub zisk_rom: SharedRom,
 
     /// Standard input for the next run. Bridges the caller-set value and
     /// the framework-driven `WitnessComponent::execute` (whose trait
@@ -75,7 +76,7 @@ impl<F: PrimeField64> ExecutionState<F> {
     /// Creates a new `ExecutionState` with default values.
     pub fn new() -> Self {
         Self {
-            zisk_rom: RwLock::new(None),
+            zisk_rom: SharedRom::default(),
             stdin: ArcSwap::from_pointee(ZiskStdin::new()),
             random_seed: Mutex::new(None),
             min_traces: Arc::new(RwLock::new(None)),
@@ -93,17 +94,16 @@ impl<F: PrimeField64> ExecutionState<F> {
     /// This can be called between executions to change the ROM/ELF
     /// without recreating the executor.
     pub fn set_rom(&self, rom: Arc<ZiskRom>, use_hints: bool) {
-        *self.zisk_rom.write().unwrap() = Some(rom);
+        self.zisk_rom.store(Some(rom));
         self.use_hints.store(use_hints, Ordering::SeqCst);
     }
 
     /// Gets the current ZisK ROM.
     ///
     /// # Errors
-    /// Returns an error if no ROM has been set via `set_rom()` or if the ROM lock is poisoned.
+    /// Returns an error if no ROM has been set via `set_rom()`.
     pub fn get_rom(&self) -> ExecutorResult<Arc<ZiskRom>> {
-        let guard = self.zisk_rom.read_or_poison("rom")?;
-        guard.as_ref().cloned().ok_or(ExecutorError::RomNotInitialized)
+        self.zisk_rom.load_full().ok_or(ExecutorError::RomNotInitialized)
     }
 
     /// Sets the standard input and seed for the next execution.

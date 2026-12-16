@@ -31,7 +31,6 @@ use zisk_asm_runner::AsmRunnerRH;
 use zisk_common::{
     CheckPoint, Instance, InstanceCtx, InstanceType, LateJoinHandle, LateValue, Plan, StatsScope,
 };
-use zisk_core::ZiskRom;
 use zisk_pil::RomTrace;
 use zisk_sm_main::MainInstance;
 use zisk_sm_rom::RomInstance;
@@ -175,10 +174,6 @@ impl<F: PrimeField64> WitnessPhase<F> {
     /// `StaticSMBundle::set_frops_multiplicity_from_asm`.
     pub fn set_frops_multiplicity_from_asm(&self, from_asm: bool) {
         self.collector.set_frops_multiplicity_from_asm(from_asm)
-    }
-
-    pub fn set_rom(&self, zisk_rom: Arc<ZiskRom>) -> ExecutorResult<()> {
-        self.collector.set_rom(zisk_rom.clone())
     }
 
     pub fn set_packed(&self, packed: bool) {

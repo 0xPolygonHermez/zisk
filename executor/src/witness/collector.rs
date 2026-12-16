@@ -88,10 +88,6 @@ impl<F: PrimeField64> ChunkDataCollector<F> {
         Self { sm_bundle }
     }
 
-    pub fn set_rom(&self, zisk_rom: Arc<ZiskRom>) -> ExecutorResult<()> {
-        self.sm_bundle.set_rom(zisk_rom)
-    }
-
     /// Selects where the FROPS multiplicity column comes from; see
     /// `StaticSMBundle::set_frops_multiplicity_from_asm`.
     pub fn set_frops_multiplicity_from_asm(&self, from_asm: bool) {

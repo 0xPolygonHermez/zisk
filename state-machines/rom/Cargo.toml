@@ -21,6 +21,7 @@ zisk-sm-mem-common = { workspace = true }
 proofman-fields = { workspace = true }
 proofman-common = { workspace = true }
 
+arc-swap = { workspace = true }
 tracing = { workspace = true }
 rayon = { workspace = true }
 thiserror = { workspace = true }
