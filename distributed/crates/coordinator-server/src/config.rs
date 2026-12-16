@@ -5,11 +5,11 @@
 //! 2. TOML file (path from `--config` or `ZISK_COORDINATOR_CONFIG`)
 //! 3. CLI flags / env vars: --api-port, --cluster-port, --metrics-port, --log-level
 //!
-//! The flags themselves are [`CliArgs`], which the binary parses and hands
-//! straight to [`Config::load`].
+//! The flags themselves are [`CliArgs`], which the binary parses (as part of its
+//! command line) and hands straight to [`Config::load`].
 
 use anyhow::Result;
-use clap::Parser;
+use clap::Args;
 use serde::{Deserialize, Serialize};
 use zisk_cluster_common::{Environment, LoggingConfig};
 
@@ -55,6 +55,26 @@ pub struct ApiKeyConfig {
     /// The SHA-256 of the key, in hex (`printf %s "$KEY" | sha256sum`); the key itself
     /// is not kept.
     pub sha256: KeyDigest,
+}
+
+impl ApiKeyConfig {
+    /// The entry of `key`, held by `name`: it keeps only the key's SHA-256.
+    pub fn new(name: impl Into<String>, key: &str) -> Self {
+        Self { name: name.into(), sha256: KeyDigest::of(key) }
+    }
+
+    /// This key's `[[auth.api_keys]]` entry, as it goes in the config file.
+    pub fn to_toml_entry(&self) -> Result<String> {
+        #[derive(Serialize)]
+        struct File<'a> {
+            auth: Auth<'a>,
+        }
+        #[derive(Serialize)]
+        struct Auth<'a> {
+            api_keys: [&'a ApiKeyConfig; 1],
+        }
+        Ok(toml::to_string(&File { auth: Auth { api_keys: [self] } })?)
+    }
 }
 
 /// Service identity metadata.
@@ -125,14 +145,14 @@ pub struct CoordinatorConfig {
 /// config files.
 ///
 /// The flag set and the override set are the same thing, so they are one struct:
-/// the binary parses this and passes it to [`Config::load`] unchanged. Passing
+/// the binary parses this, flattened into its command line, and passes it to
+/// [`Config::load`] unchanged. Passing
 /// the fields positionally instead would put three adjacent `Option<u16>` ports
 /// in a row, where transposing two compiles cleanly and misbinds the server.
 ///
 /// Every field is optional: `None` leaves the value coming from the config file
 /// (or the built-in default) untouched.
-#[derive(Parser, Debug, Default, Clone)]
-#[command(name = "zisk-coordinator", about = "ZisK coordinator server", long_about = None, version)]
+#[derive(Args, Debug, Default, Clone)]
 pub struct CliArgs {
     /// Path to coordinator.toml configuration file.
     #[arg(
@@ -338,6 +358,21 @@ mod tests {
         assert_eq!(cfg.auth.api_keys.len(), 1);
         assert_eq!(cfg.auth.api_keys[0].name, "alice");
         assert_eq!(format!("{:?}", cfg.auth.api_keys[0].sha256), digest);
+    }
+
+    #[test]
+    fn a_toml_entry_loads_back_as_the_same_key() {
+        let key = crate::auth::generate_key();
+        let entry = ApiKeyConfig::new("alice@example.com", &key).to_toml_entry().unwrap();
+        assert!(entry.starts_with("[[auth.api_keys]]\n"), "{entry}");
+        assert!(!entry.contains(&key), "the entry must not hold the key itself: {entry}");
+        let cfg = load_file("toml-entry", &entry).unwrap();
+        assert_eq!(cfg.auth.api_keys.len(), 1);
+        assert_eq!(cfg.auth.api_keys[0].name, "alice@example.com");
+        assert_eq!(
+            format!("{:?}", cfg.auth.api_keys[0].sha256),
+            format!("{:?}", KeyDigest::of(&key))
+        );
     }
 
     #[test]

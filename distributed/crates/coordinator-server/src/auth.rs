@@ -10,6 +10,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use rand::rngs::OsRng;
+use rand::RngCore;
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 use tonic::metadata::MetadataMap;
@@ -21,6 +23,28 @@ use crate::config::{ApiKeyConfig, AuthConfig};
 
 /// The metadata key a call carries its API key in, as `Bearer <key>`.
 const AUTHORIZATION: &str = "authorization";
+
+/// The longest holder name a key may have.
+const MAX_HOLDER_LEN: usize = 64;
+
+/// A new API key: 32 bytes from the operating system's random generator, in hex.
+pub fn generate_key() -> String {
+    let mut bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
+
+/// Checks a key holder's name, which goes into the logs with every call the key makes:
+/// 1 to 64 letters, digits, `.`, `_`, `-` or `@`.
+pub fn check_holder(name: &str) -> Result<(), String> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '@');
+    if name.is_empty() || name.len() > MAX_HOLDER_LEN || !name.chars().all(allowed) {
+        return Err(format!(
+            "invalid key holder {name:?}: use 1 to {MAX_HOLDER_LEN} letters, digits, '.', '_', '-' or '@'"
+        ));
+    }
+    Ok(())
+}
 
 /// The SHA-256 of an API key, written in the config as its 64 hex digits.
 #[derive(Clone)]
@@ -188,6 +212,26 @@ mod tests {
         assert_eq!(read(&hex::encode(digest).to_uppercase()), Some(digest));
         assert_eq!(read(&hex::encode(&digest[..31])), None);
         assert_eq!(read("not hex"), None);
+    }
+
+    #[test]
+    fn generated_keys_are_new_hex_keys_the_api_takes() {
+        let (first, second) = (generate_key(), generate_key());
+        assert_eq!(first.len(), 64);
+        assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(first, second);
+        let mut auth = auth(&[("alice", &first)]);
+        assert_eq!(call(&mut auth, Some(&format!("Bearer {first}"))), Ok(()));
+    }
+
+    #[test]
+    fn holder_names_are_short_and_plain() {
+        for name in ["alice", "client-1", "ops.team_2", "alice@example.com"] {
+            assert_eq!(check_holder(name), Ok(()), "{name}");
+        }
+        for name in ["", "two words", "new\nline", "quote\"", "é", "a".repeat(65).as_str()] {
+            assert!(check_holder(name).is_err(), "{name:?}");
+        }
     }
 
     fn bearer(key: &str) -> MetadataMap {

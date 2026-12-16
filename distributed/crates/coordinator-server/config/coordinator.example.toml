@@ -75,9 +75,9 @@ port = 50051
 
 # With keys, the client-facing API refuses every call that does not carry one of
 # them as `authorization: Bearer <key>`; without keys it takes every call.
-# One entry per holder, keeping only the key's SHA-256:
-#   KEY=$(openssl rand -hex 32)                    # hand this to the person
-#   printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+# One entry per holder, keeping only the key's SHA-256. This prints a new key, to
+# hand to the person, and its entry:
+#   zisk-coordinator api-key generate --name alice
 #
 # [[auth.api_keys]]
 # name = "alice"                                   # shown in the logs

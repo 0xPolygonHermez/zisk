@@ -172,17 +172,18 @@ port = 50051
 
 With `[[auth.api_keys]]` entries, the client-facing API refuses every call that does not carry one of the keys as `authorization: Bearer <key>`. With none it takes every call, and warns at startup when it listens beyond loopback. The health service needs no key.
 
-Give each person a key of their own and keep only its SHA-256 in the config:
+Give each person a key of their own:
 
 ```bash
-KEY=$(openssl rand -hex 32)                    # hand this to the person
-printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+zisk-coordinator api-key generate --name alice
 ```
+
+It prints the key, to hand to the person, and the entry to add to the config, which keeps only the key's SHA-256:
 
 ```toml
 [[auth.api_keys]]
-name   = "alice"        # shown in the coordinator's logs
-sha256 = "<the SHA-256 printed above>"
+name = "alice"          # shown in the coordinator's logs
+sha256 = "<64 hex digits>"
 ```
 
 Restart the coordinator to add or revoke a key. `cargo-zisk remote`, `zisk-prove-client` and the SDK's remote client send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or the one given with `--api-key` (`RemoteClientBuilder::api_key` in the SDK). Prefer the variable: a flag shows in the process list.

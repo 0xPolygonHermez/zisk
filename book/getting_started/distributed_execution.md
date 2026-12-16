@@ -375,14 +375,16 @@ loopback. With keys, it refuses every call that does not carry one of them as
 Give each person a key of their own:
 
 ```bash
-KEY=$(openssl rand -hex 32)                    # hand this to the person
-printf %s "$KEY" | sha256sum | cut -d' ' -f1   # macOS: shasum -a 256
+zisk-coordinator api-key generate --name alice
 ```
+
+It prints the key, to hand to the person, and the entry to add to the config, which keeps
+only the key's SHA-256:
 
 ```toml
 [[auth.api_keys]]
-name   = "alice"
-sha256 = "<the SHA-256 printed above>"
+name = "alice"
+sha256 = "<64 hex digits>"
 ```
 
 Clients send the key in the `ZISK_COORDINATOR_API_KEY` environment variable, or with
