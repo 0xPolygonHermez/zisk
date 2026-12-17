@@ -1,13 +1,18 @@
 //! Coordinator gRPC server — builds the tonic server and wires all components.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use tokio_util::sync::CancellationToken;
+use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Server;
 use tracing::{info, warn};
 
+use crate::admin::AdminServer;
+use crate::api_keys::ApiKeys;
+use crate::auth::ApiKeyAuth;
 use crate::backend::BackendService;
 use crate::config::Config as CoordinatorServerConfig;
 use crate::connections;
@@ -43,7 +48,7 @@ impl<B: BackendService> CoordinatorServer<B> {
         metrics::start(&self.config.metrics, self.cancel.clone(), Arc::clone(&self.backend))
             .await?;
 
-        let addr = self.config.grpc_addr().parse()?;
+        let addr: SocketAddr = self.config.grpc_addr().parse()?;
         let service = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&self.backend)));
         let shutdown_secs = self.config.server.shutdown_timeout_seconds;
 
@@ -53,16 +58,49 @@ impl<B: BackendService> CoordinatorServer<B> {
             "zisk-coordinator listening on {addr}"
         );
 
-        let svc = ZiskCoordinatorApiServer::new(service)
-            .max_decoding_message_size(MAX_MESSAGE_SIZE)
-            .max_encoding_message_size(MAX_MESSAGE_SIZE);
+        let keys = Arc::new(ApiKeys::load(&self.config.auth)?);
+        if keys.is_on() {
+            let holders = keys.list().into_iter().map(|key| key.name).collect::<Vec<_>>();
+            if holders.is_empty() {
+                info!("API key authentication on, with no keys yet: the API refuses every call");
+            } else {
+                info!("API key authentication on, with the keys of: {}", holders.join(", "));
+            }
+        } else if !addr.ip().is_loopback() {
+            warn!("API key authentication is off: anyone who reaches {addr} can use the API");
+        }
+        let auth = ApiKeyAuth::new(Arc::clone(&keys));
+
+        let admin = match &self.config.admin.socket {
+            Some(socket) => {
+                let admin =
+                    AdminServer::bind(socket, &self.config.admin.allowed_uids, Arc::clone(&keys))?;
+                info!(
+                    "admin API listening on {}, for the uids {:?}",
+                    socket.display(),
+                    admin.allowed_uids()
+                );
+                Some(tokio::spawn(admin.serve(self.cancel.clone())))
+            }
+            None => None,
+        };
+
+        let svc = InterceptedService::new(
+            ZiskCoordinatorApiServer::new(service)
+                .max_decoding_message_size(MAX_MESSAGE_SIZE)
+                .max_encoding_message_size(MAX_MESSAGE_SIZE),
+            auth.clone(),
+        );
 
         // Deprecated extended API: an alias of `JobRequest`, kept until the first non-alpha
         // release for clients built against it.
         let ext_service = GrpcAdapter::new(CoordinatorHandler::new(Arc::clone(&self.backend)));
-        let ext_svc = ZiskCoordinatorApiExtServer::new(ext_service)
-            .max_decoding_message_size(MAX_MESSAGE_SIZE)
-            .max_encoding_message_size(MAX_MESSAGE_SIZE);
+        let ext_svc = InterceptedService::new(
+            ZiskCoordinatorApiExtServer::new(ext_service)
+                .max_decoding_message_size(MAX_MESSAGE_SIZE)
+                .max_encoding_message_size(MAX_MESSAGE_SIZE),
+            auth,
+        );
 
         // Standard grpc.health.v1.Health service — used by grpc_health_probe / k8s.
         let (health_reporter, health_svc) = tonic_health::server::health_reporter();
@@ -99,6 +137,16 @@ impl<B: BackendService> CoordinatorServer<B> {
                 tokio::time::sleep(Duration::from_secs(shutdown_secs)).await;
                 warn!(timeout_secs = shutdown_secs, "graceful drain timeout — forcing close");
             } => {}
+        }
+
+        // The admin API stops with the same signal; let it remove its socket.
+        if let Some(admin) = admin {
+            self.cancel.cancel();
+            match tokio::time::timeout(Duration::from_secs(shutdown_secs), admin).await {
+                Ok(Ok(Err(e))) => warn!("admin API: {e:#}"),
+                Ok(Err(e)) => warn!("admin API: {e}"),
+                Ok(Ok(Ok(()))) | Err(_) => {}
+            }
         }
 
         info!("zisk-coordinator stopped gracefully");

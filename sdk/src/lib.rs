@@ -58,6 +58,7 @@ pub use verify_constraints::{
 };
 pub use wrap::WrapRequest;
 pub use zisk_common::ZiskVerifyBuilder as VerifyBuilder;
+pub use zisk_coordinator_client::COORDINATOR_API_KEY_ENV;
 
 // The extended metadata API, deprecated now that the remote client's requests take
 // `metadata`; removed in the first non-alpha release.

@@ -4,7 +4,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tracing::{error, warn};
 use zisk_build::ZISK_VERSION_MESSAGE;
-use zisk_sdk::{JobHandle, ProverClient};
+use zisk_sdk::{JobHandle, ProverClient, COORDINATOR_API_KEY_ENV};
 
 mod aggregate;
 mod execute;
@@ -86,6 +86,11 @@ pub(crate) struct RemoteCmd {
     #[arg(long, default_value_t = 3600, global = true)]
     request_timeout: u64,
 
+    /// API key for a coordinator that takes only its API keys. Prefer the environment
+    /// variable: a flag shows in the process list
+    #[arg(long, env = COORDINATOR_API_KEY_ENV, hide_env_values = true, global = true)]
+    api_key: Option<String>,
+
     #[command(subcommand)]
     command: ZiskRemoteCmd,
 }
@@ -110,6 +115,9 @@ impl RemoteCmd {
                 .request_timeout(Duration::from_secs(self.request_timeout));
             if let Some(protocol) = snark {
                 builder = builder.snark(protocol);
+            }
+            if let Some(key) = &self.api_key {
+                builder = builder.api_key(key.clone());
             }
             let client = builder.build()?;
 

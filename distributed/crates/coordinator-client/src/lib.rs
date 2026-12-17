@@ -15,6 +15,6 @@ pub mod input_sender;
 /// Handle for tracking a submitted job.
 pub mod job;
 
-pub use client::CoordinatorClient;
+pub use client::{ApiClient, ApiKey, CoordinatorClient, COORDINATOR_API_KEY_ENV};
 pub use input_sender::{InputSender, InputSenderPushAdapter};
 pub use job::{Job, WatchHandle};

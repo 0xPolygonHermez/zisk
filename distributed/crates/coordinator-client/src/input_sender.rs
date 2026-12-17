@@ -7,7 +7,8 @@ use uuid::Uuid;
 use zisk_coordinator_api::grpc::proto::{
     InputChunk, PushJobHintsInputRequest, PushJobInputRequest,
 };
-use zisk_coordinator_api::grpc::ZiskCoordinatorApiClient;
+
+use crate::client::ApiClient;
 
 /// Maximum gRPC message payload per chunk (~3 MB, well under the 4 MB default).
 const MAX_CHUNK_BYTES: usize = 3 * 1024 * 1024;
@@ -28,10 +29,7 @@ pub struct InputSender {
 
 impl InputSender {
     /// Open a new stdin stream to the coordinator for `job_id`.
-    pub(crate) fn open(
-        job_id: Uuid,
-        mut client: ZiskCoordinatorApiClient<tonic::transport::Channel>,
-    ) -> Self {
+    pub(crate) fn open(job_id: Uuid, mut client: ApiClient) -> Self {
         let (tx, rx) = mpsc::channel::<Bytes>(16);
 
         let task = tokio::spawn(async move {
@@ -55,10 +53,7 @@ impl InputSender {
     }
 
     /// Open a new hints stream to the coordinator for `job_id`.
-    pub(crate) fn open_hints(
-        job_id: Uuid,
-        mut client: ZiskCoordinatorApiClient<tonic::transport::Channel>,
-    ) -> Self {
+    pub(crate) fn open_hints(job_id: Uuid, mut client: ApiClient) -> Self {
         let (tx, rx) = mpsc::channel::<Bytes>(16);
 
         let task = tokio::spawn(async move {

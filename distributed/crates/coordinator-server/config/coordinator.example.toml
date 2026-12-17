@@ -70,3 +70,37 @@ port = 50051
 # Optional: path to a coordinator core config file.
 # If omitted, the embedded coordinator uses its own built-in defaults.
 # config_file = "/etc/zisk/coordinator-core.toml"
+
+# ── API keys ──────────────────────────────────────────────────────────────────
+
+# With keys or a key file, the client-facing API refuses every call that does not
+# carry one of the keys as `authorization: Bearer <key>`, even while there are
+# none; with neither it takes every call. The coordinator keeps only each key's
+# SHA-256.
+#
+# Keys in the config, one entry per holder. This prints a new key, to hand to the
+# person, and its entry:
+#   zisk-coordinator api-key generate --name alice
+#
+# [[auth.api_keys]]
+# name = "alice"                                   # shown in the logs
+# sha256 = "<64 hex digits>"
+#
+# Keys created through the admin API, while the coordinator runs, are kept in a
+# file the coordinator writes with mode 0600:
+#   zisk-coordinator api-key create --name alice
+#   zisk-coordinator api-key list
+#   zisk-coordinator api-key revoke --name alice
+#
+# [auth]
+# keys_file = "/var/lib/zisk-coordinator/api-keys.toml"
+
+# ── Admin API ─────────────────────────────────────────────────────────────────
+
+# The operator's admin API, which creates and revokes keys. It listens only on a
+# Unix socket (mode 0660), never on the network, and takes connections only from
+# `allowed_uids`: the coordinator's own user by default.
+#
+# [admin]
+# socket = "/run/zisk-coordinator/admin.sock"
+# allowed_uids = [1001]

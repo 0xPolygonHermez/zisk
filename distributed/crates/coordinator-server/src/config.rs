@@ -5,13 +5,17 @@
 //! 2. TOML file (path from `--config` or `ZISK_COORDINATOR_CONFIG`)
 //! 3. CLI flags / env vars: --api-port, --cluster-port, --metrics-port, --log-level
 //!
-//! The flags themselves are [`CliArgs`], which the binary parses and hands
-//! straight to [`Config::load`].
+//! The flags themselves are [`CliArgs`], which the binary parses (as part of its
+//! command line) and hands straight to [`Config::load`].
+
+use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::Parser;
+use clap::Args;
 use serde::{Deserialize, Serialize};
 use zisk_cluster_common::{Environment, LoggingConfig};
+
+use crate::auth::KeyDigest;
 
 /// Top-level coordinator-server configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +33,73 @@ pub struct Config {
     pub backend: BackendConfig,
     /// Settings for the embedded coordinator core.
     pub coordinator: CoordinatorConfig,
+    /// API key authentication of the gRPC API.
+    #[serde(default)]
+    pub auth: AuthConfig,
+    /// The operator's admin API.
+    #[serde(default)]
+    pub admin: AdminConfig,
+}
+
+/// API key authentication of the gRPC API.
+///
+/// With neither keys nor a key file (the default), the API takes every call. With
+/// either, it takes only the calls that carry one of the keys, even while there are none.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthConfig {
+    /// The keys the API takes, one `[[auth.api_keys]]` per holder.
+    #[serde(default)]
+    pub api_keys: Vec<ApiKeyConfig>,
+    /// The file the keys created through the admin API are kept in. The coordinator
+    /// creates and writes it, and refuses to start if other users may change it.
+    #[serde(default)]
+    pub keys_file: Option<PathBuf>,
+}
+
+/// The operator's admin API: a gRPC service on a Unix socket, never on the network.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminConfig {
+    /// The Unix socket the admin API listens on, created with mode 0660. None (the
+    /// default): no admin API.
+    #[serde(default)]
+    pub socket: Option<PathBuf>,
+    /// The users, by uid, the admin API takes connections from. Empty (the default): only
+    /// the coordinator's own user.
+    #[serde(default)]
+    pub allowed_uids: Vec<u32>,
+}
+
+/// One key the API takes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApiKeyConfig {
+    /// Who holds the key, for the logs.
+    pub name: String,
+    /// The SHA-256 of the key, in hex (`printf %s "$KEY" | sha256sum`); the key itself
+    /// is not kept.
+    pub sha256: KeyDigest,
+}
+
+impl ApiKeyConfig {
+    /// The entry of `key`, held by `name`: it keeps only the key's SHA-256.
+    pub fn new(name: impl Into<String>, key: &str) -> Self {
+        Self { name: name.into(), sha256: KeyDigest::of(key) }
+    }
+
+    /// This key's `[[auth.api_keys]]` entry, as it goes in the config file.
+    pub fn to_toml_entry(&self) -> Result<String> {
+        #[derive(Serialize)]
+        struct File<'a> {
+            auth: Auth<'a>,
+        }
+        #[derive(Serialize)]
+        struct Auth<'a> {
+            api_keys: [&'a ApiKeyConfig; 1],
+        }
+        Ok(toml::to_string(&File { auth: Auth { api_keys: [self] } })?)
+    }
 }
 
 /// Service identity metadata.
@@ -99,14 +170,14 @@ pub struct CoordinatorConfig {
 /// config files.
 ///
 /// The flag set and the override set are the same thing, so they are one struct:
-/// the binary parses this and passes it to [`Config::load`] unchanged. Passing
+/// the binary parses this, flattened into its command line, and passes it to
+/// [`Config::load`] unchanged. Passing
 /// the fields positionally instead would put three adjacent `Option<u16>` ports
 /// in a row, where transposing two compiles cleanly and misbinds the server.
 ///
 /// Every field is optional: `None` leaves the value coming from the config file
 /// (or the built-in default) untouched.
-#[derive(Parser, Debug, Default, Clone)]
-#[command(name = "zisk-coordinator", about = "ZisK coordinator server", long_about = None, version)]
+#[derive(Args, Debug, Default, Clone)]
 pub struct CliArgs {
     /// Path to coordinator.toml configuration file.
     #[arg(
@@ -280,5 +351,62 @@ mod tests {
     fn grpc_addr_format() {
         let cfg = Config::load(CliArgs { api_port: Some(9000), ..Default::default() }).unwrap();
         assert_eq!(cfg.grpc_addr(), "0.0.0.0:9000");
+    }
+
+    /// Load the config with the file `contents` on top of the defaults.
+    fn load_file(name: &str, contents: &str) -> Result<Config> {
+        let path = std::env::temp_dir()
+            .join(format!("zisk-coordinator-config-{}-{name}.toml", std::process::id()));
+        std::fs::write(&path, contents).unwrap();
+        let config = Config::load(CliArgs {
+            config_file: Some(path.to_string_lossy().into_owned()),
+            ..Default::default()
+        });
+        std::fs::remove_file(&path).unwrap();
+        config
+    }
+
+    #[test]
+    fn no_api_keys_by_default() {
+        let cfg = Config::load(CliArgs::default()).unwrap();
+        assert!(cfg.auth.api_keys.is_empty());
+    }
+
+    #[test]
+    fn api_keys_load_from_file() {
+        let digest = "a".repeat(64);
+        let cfg = load_file(
+            "api-keys",
+            &format!("[[auth.api_keys]]\nname = \"alice\"\nsha256 = \"{digest}\"\n"),
+        )
+        .unwrap();
+        assert_eq!(cfg.auth.api_keys.len(), 1);
+        assert_eq!(cfg.auth.api_keys[0].name, "alice");
+        assert_eq!(format!("{:?}", cfg.auth.api_keys[0].sha256), digest);
+    }
+
+    #[test]
+    fn a_toml_entry_loads_back_as_the_same_key() {
+        let key = crate::auth::generate_key();
+        let entry = ApiKeyConfig::new("alice@example.com", &key).to_toml_entry().unwrap();
+        assert!(entry.starts_with("[[auth.api_keys]]\n"), "{entry}");
+        assert!(!entry.contains(&key), "the entry must not hold the key itself: {entry}");
+        let cfg = load_file("toml-entry", &entry).unwrap();
+        assert_eq!(cfg.auth.api_keys.len(), 1);
+        assert_eq!(cfg.auth.api_keys[0].name, "alice@example.com");
+        assert_eq!(
+            format!("{:?}", cfg.auth.api_keys[0].sha256),
+            format!("{:?}", KeyDigest::of(&key))
+        );
+    }
+
+    #[test]
+    fn an_api_key_that_is_not_a_sha256_is_refused() {
+        let err = load_file(
+            "bad-api-key",
+            "[[auth.api_keys]]\nname = \"alice\"\nsha256 = \"the-key-itself\"\n",
+        )
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("64 hex digits"), "{err:#}");
     }
 }

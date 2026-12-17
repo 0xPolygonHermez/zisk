@@ -17,7 +17,7 @@ use zisk_coordinator_api::dto::{
     deadline_from_now, DomainExecuteRequest, DomainInputChunk, DomainInputKind, DomainJobKind,
     DomainJobKindResponse, DomainProofKind, DomainProveRequest, DomainSetupRequest, TerminalStatus,
 };
-use zisk_coordinator_client::{CoordinatorClient, Job};
+use zisk_coordinator_client::{CoordinatorClient, Job, COORDINATOR_API_KEY_ENV};
 
 #[derive(Parser)]
 #[command(name = "zisk-prove-client", about = "Submit jobs to the ZisK coordinator")]
@@ -33,6 +33,11 @@ struct Cli {
     /// Per-request timeout in seconds (0 = no timeout)
     #[arg(long, default_value_t = 3600)]
     request_timeout: u64,
+
+    /// API key for a coordinator that takes only its API keys. Prefer the environment
+    /// variable: a flag shows in the process list
+    #[arg(long, env = COORDINATOR_API_KEY_ENV, hide_env_values = true)]
+    api_key: Option<String>,
 
     #[command(subcommand)]
     command: Commands,
@@ -153,8 +158,13 @@ fn connect(cli: &Cli) -> Result<CoordinatorClient> {
     } else {
         Duration::from_secs(cli.request_timeout)
     };
-    CoordinatorClient::connect(cli.coordinator.clone(), connect_timeout, request_timeout)
-        .with_context(|| format!("Failed to connect to coordinator at {}", cli.coordinator))
+    CoordinatorClient::connect_with_api_key(
+        cli.coordinator.clone(),
+        connect_timeout,
+        request_timeout,
+        cli.api_key.as_deref(),
+    )
+    .with_context(|| format!("Failed to connect to coordinator at {}", cli.coordinator))
 }
 
 fn register_elf(client: &CoordinatorClient, elf_path: &PathBuf) -> Result<(String, String)> {
