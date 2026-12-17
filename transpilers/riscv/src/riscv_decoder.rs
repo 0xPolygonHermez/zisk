@@ -1426,6 +1426,50 @@ mod tests {
     }
 
     #[test]
+    fn test_decode_lr_fields() {
+        // `lr.w`/`lr.d` x0, (x2): funct5 = 2, rs2 = 0. `lr` has no source register `rs2`, so its
+        // field must be 0; the `aq` (bit 26) and `rl` (bit 25) orderings are valid in any
+        // combination.
+        let cases = [(0x1001202f, RiscvInstName::LrW), (0x1001302f, RiscvInstName::LrD)];
+        for (base, name) in cases {
+            for ordering in [0, 1 << 26, 1 << 25, 3 << 25] {
+                assert_eq!(
+                    RiscvDecoder::decode_32(base | ordering),
+                    (RiscvInstType::A, name, 2),
+                    "{:#010x}",
+                    base | ordering
+                );
+            }
+            for rs2 in [1, 2, 31] {
+                for ordering in [0, 3 << 25] {
+                    let inst = base | (rs2 << 20) | ordering;
+                    assert_eq!(
+                        RiscvDecoder::decode_32(inst),
+                        (RiscvInstType::Invalid, RiscvInstName::Reserved, 2),
+                        "{inst:#010x}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_decode_jalr_funct3() {
+        // `jalr x0, 0(x1)`: only funct3 = 0 is `jalr`, every other funct3 of opcode 103 is
+        // reserved.
+        let base = 0x00008067;
+        assert_eq!(RiscvDecoder::decode_32(base), (RiscvInstType::I, RiscvInstName::Jalr, 0));
+        for funct3 in 1..8u32 {
+            let inst = base | (funct3 << 12);
+            assert_eq!(
+                RiscvDecoder::decode_32(inst),
+                (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
+                "{inst:#010x}"
+            );
+        }
+    }
+
+    #[test]
     fn test_decode_16() {
         let mut instruction: u16;
         let mut result: (RiscvInstType, RiscvInstName);

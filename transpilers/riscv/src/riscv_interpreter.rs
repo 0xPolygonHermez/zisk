@@ -708,6 +708,21 @@ mod tests {
     }
 
     #[test]
+    fn fence_i_ignores_its_fields() {
+        // `fence.i` is 0x0000100f; base implementations ignore its funct12 (bits 31:20), rs1
+        // (bits 19:15) and rd (bits 11:7), so it is `fence.i` whatever they hold.
+        let funct12 = 0xABC << 20;
+        let rs1 = 5 << 15;
+        let rd = 3 << 7;
+        for fields in [0, funct12, rs1, rd, funct12 | rs1 | rd] {
+            let inst: u32 = 0x0000100f | fields;
+            let insts = riscv_interpreter(0x8000_0000, &[inst as u16, (inst >> 16) as u16]);
+            assert_eq!(insts.len(), 1, "{inst:#010x}");
+            assert_eq!(insts[0].inst_name, RiscvInstName::FenceI, "{inst:#010x}");
+        }
+    }
+
+    #[test]
     fn incomplete_trailing_32bit_instruction_is_reserved() {
         // `addi x0, x0, 0`, then the first half of another (low bits 0b11) with nothing after it.
         // The incomplete instruction is reserved at its own address instead of a panic.
