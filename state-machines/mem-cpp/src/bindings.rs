@@ -280,7 +280,7 @@ unsafe extern "C" {
         mcp: *mut MemCountAndPlan,
         chunk_data: *mut MemCountersBusData,
         chunk_size: u32,
-    );
+    ) -> bool;
 }
 unsafe extern "C" {
     pub fn stats_mem_count_and_plan(mcp: *mut MemCountAndPlan);

@@ -112,13 +112,18 @@ MemContext::~MemContext() {
 #endif
 }
 
-void MemContext::add_chunk(MemCountersBusData *data, uint32_t count) {
+bool MemContext::add_chunk(MemCountersBusData *data, uint32_t count) {
     
     {
 #ifdef MEM_CONTEXT_CV
         std::lock_guard<std::mutex> lock(chunk_mutex);
 #endif
         uint32_t chunk_id = chunks_count.load(std::memory_order_relaxed);        
+        // chunks[] and every table indexed by chunk id hold MAX_CHUNKS entries.
+        if (chunk_id >= MAX_CHUNKS) {
+            fprintf(stderr, "MemContext::add_chunk ERROR: MAX_CHUNKS=%u exceeded\n", (uint32_t)MAX_CHUNKS);
+            return false;
+        }
         chunks[chunk_id].data = data;
         chunks[chunk_id].count = count;
         #ifdef CHUNK_STATS
@@ -135,6 +140,7 @@ void MemContext::add_chunk(MemCountersBusData *data, uint32_t count) {
 #elif defined(MEM_CONTEXT_CV)
     chunk_cv.notify_all();
 #endif
+    return true;
 }
 
 void MemContext::stats() {

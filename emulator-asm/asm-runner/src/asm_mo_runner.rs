@@ -535,18 +535,26 @@ impl AsmRunnerMO {
 
                     // Feed this chunk to whichever planner is active
                     #[cfg(gpu)]
-                    if let Some(ref gpu_count_and_plan) = gpu_count_and_plan_opt {
+                    let taken = if let Some(ref gpu_count_and_plan) = gpu_count_and_plan_opt {
                         fed_chunks.push((data_ptr as *const c_void, chunk.mem_ops_size));
                         if !gpu_count_and_plan
                             .add_chunk(chunk.mem_ops_size, data_ptr as *const c_void)
                         {
                             tracing::warn!("[gpu] the planner rejected chunk {} (n={}); the block is planned on the CPU", fed_chunks.len() - 1, chunk.mem_ops_size);
                         }
+                        true
                     } else {
-                        mem_planner.add_chunk(chunk.mem_ops_size, data_ptr as *const c_void);
-                    }
+                        mem_planner.add_chunk(chunk.mem_ops_size, data_ptr as *const c_void)
+                    };
                     #[cfg(not(gpu))]
-                    mem_planner.add_chunk(chunk.mem_ops_size, data_ptr as *const c_void);
+                    let taken =
+                        mem_planner.add_chunk(chunk.mem_ops_size, data_ptr as *const c_void);
+                    if !taken {
+                        signal_runner_failure();
+                        break Err(anyhow::anyhow!(
+                            "MO chunk stream has more chunks than the memory planner holds"
+                        ));
+                    }
 
                     if chunk.end == 1 {
                         break Ok(0);
@@ -619,14 +627,16 @@ impl AsmRunnerMO {
         #[cfg(gpu)]
         zisk_common::MEM_PLAN_CPU_FALLBACK
             .store(cpu_fallback || preloaded.gpu_planner_lost, Ordering::Release);
+        // The device stops taking chunks at its own cap; the CPU planner holds more, not without
+        // end.
+        #[cfg(gpu)]
+        let mut fallback_full = false;
         #[cfg(gpu)]
         if cpu_fallback {
             tracing::warn!("[gpu] no device plan for this block; planning it on the CPU");
             timer_start_info!(CPU_MOPS_FALLBACK);
             mem_planner.execute();
-            for (ptr, n) in &fed_chunks {
-                mem_planner.add_chunk(*n, *ptr);
-            }
+            fallback_full = !fed_chunks.iter().all(|(ptr, n)| mem_planner.add_chunk(*n, *ptr));
             mem_planner.set_completed();
             timer_stop_and_log_info!(CPU_MOPS_FALLBACK);
             gpu_metas_view = None;
@@ -701,6 +711,13 @@ impl AsmRunnerMO {
                     "ASM MO service trace_len ({}) exceeds allocated_len ({})",
                     response.trace_len,
                     response.allocated_len
+                ));
+            }
+
+            #[cfg(gpu)]
+            if fallback_full {
+                return Err(anyhow::anyhow!(
+                    "MO chunk stream has more chunks than the memory planner holds"
                 ));
             }
 

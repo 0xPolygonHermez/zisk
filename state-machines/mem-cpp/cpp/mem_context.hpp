@@ -61,7 +61,8 @@ public:
 #endif
     MemContext();
     ~MemContext();
-    void add_chunk(MemCountersBusData *data, uint32_t count);
+    // False, and the chunk dropped, once MAX_CHUNKS are held.
+    bool add_chunk(MemCountersBusData *data, uint32_t count);
     void init() {
         t_init_us = get_usec();
     }
