@@ -337,6 +337,8 @@ contract PilfflonkVerifier {
     uint256 constant lastMem = 2976;
 
     // `proof` has no name: the contract reads its words at the constant offsets above.
+    // False for a proof that fails a check; a revert when a precompile refuses its input (a point
+    // off the curve or outside G1), which also consumes all the gas forwarded to it.
     function verifyProof(bytes32[230] calldata, uint256[1] calldata) public view returns (bool) {
         assembly {
             mstore(0x60, q)
@@ -1385,7 +1387,9 @@ contract PilfflonkVerifier {
             }
 
             // G1MSM checks every point: canonical, on the curve and in G1. All the gas, as on BN254:
-            // a repricing must not make it refuse honest proofs.
+            // a repricing must not make it refuse honest proofs. An invalid point (W', which the
+            // transcript does not absorb, reaches it) burns that gas: callers that must not lose
+            // theirs bound it.
             function sumP(pP, m) {
                 let success := staticcall(sub(gas(), 2000), 0x0c, pP, sub(m, pP), pP, 128)
                 if iszero(and(success, eq(returndatasize(), 128))) {
