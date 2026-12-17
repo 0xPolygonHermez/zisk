@@ -77,10 +77,16 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
         // If this is a 32 bits instruction, then we need to read the next 16 bits
         else {
             // Build a 32-bit instruction from two consecutive 16-bit instructions
-            // Make sure the second part of the 32-bits instruction exists
+
+            // The code may end in the first half of a 32-bit instruction (with `compressed`, a
+            // segment need only hold whole 16-bit parcels). Its second half is not in the code,
+            // so it is no instruction: it is reserved, and running it halts.
             if code_index >= code_len {
-                // TODO: Should we panic or return a halt_with_error 16 bits instruction?
-                panic!("riscv_interpreter() found incomplete 32-bits instruction at the end of the code buffer at index={code_index}");
+                insts.push(RiscvInst::reserved(
+                    inst as u32,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
+                continue;
             }
             // Read the next chunk of 16 bits, i.e. the second half of the 32-bits instruction
             // It is also a potential 16 or 32 bits interleaved instruction, therefore its name
@@ -699,6 +705,18 @@ mod tests {
             assert_eq!(insts[1].inst_name, RiscvInstName::Addi);
             assert_eq!(insts[1].rom_address, 0x8000_0004);
         }
+    }
+
+    #[test]
+    fn incomplete_trailing_32bit_instruction_is_reserved() {
+        // `addi x0, x0, 0`, then the first half of another (low bits 0b11) with nothing after it.
+        // The incomplete instruction is reserved at its own address instead of a panic.
+        let insts = riscv_interpreter(0x8000_0000, &[0x0013, 0x0000, 0x0013]);
+        assert_eq!(insts.len(), 2);
+        assert_eq!(insts[0].inst_name, RiscvInstName::Addi);
+        assert_eq!(insts[1].inst_name, RiscvInstName::Reserved);
+        assert_eq!(insts[1].rom_address, 0x8000_0004);
+        assert_eq!(insts[1].rvinst, 0x0013);
     }
 
     #[test]
