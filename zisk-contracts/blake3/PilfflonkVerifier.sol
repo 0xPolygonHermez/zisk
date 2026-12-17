@@ -2,7 +2,7 @@
 pragma solidity >=0.7.0 <0.9.0;
 
 /// @title PilfflonkVerifier
-/// @notice Verifies the pilfflonk proofs of the vkey with digest 0xc4e7a05e0396d3f62ed4c2c19ba616164ab28e40b566f4a697aa8161226f3c48: its
+/// @notice Verifies the pilfflonk proofs of the vkey with digest 0x99f8cb6fd8b2bca673c675704609908f5edd4405ec6829d1f38ab3ac76e700ab: its
 ///         pilfflonk.vkey.json, from which `proofman-setup setup-pilfflonk --solidity` or
 ///         `proofman-setup pilfflonk-solidity` generated it.
 /// @dev    It accepts exactly the proofs the JS verifier (pilfflonk/js, verify.js) accepts, and its
@@ -31,31 +31,31 @@ contract PilfflonkVerifier {
     uint256 constant G2_6 = 0x606c4a02ea734cc32acd2b02bc28b99;
     uint256 constant G2_7 = 0xcb3e287e85a763af267492ab572e99ab3f370d275cec1da1aaa9075ff05f79be;
     // -[x]_2, the vkey's X_2 negated: the pairing checks e(P, [1]_2)·e([W'], -[x]_2) = 1
-    uint256 constant NX2_0 = 0x49a8df258ba603e9ba3a11b5f5e379a;
-    uint256 constant NX2_1 = 0x12a1b30f8832773e22e720b38e22b6211d1e3a5c7529db1627839332724ffacb;
-    uint256 constant NX2_2 = 0x1636289389f4b697816c9ab5003cab4;
-    uint256 constant NX2_3 = 0x620e756fd8dbf0cde19ac7c49e1aa6169f831724ec0a41d4e10e631ae6880e1d;
-    uint256 constant NX2_4 = 0x125248428b354f8a34538ae2a76a6419;
-    uint256 constant NX2_5 = 0x5acdabf63e2118d521c880491d7fd44f4e7564e9cafb7bd5f297c2b645025899;
-    uint256 constant NX2_6 = 0x122f8de0b4b49a12e8b2ccc4dacd33b4;
-    uint256 constant NX2_7 = 0x643469cfc49f5cd74b6013f53cee6f8d60a34558dbcc5628ebe96794dc781f80;
+    uint256 constant NX2_0 = 0x18a33f4f563b9f02d5463c5a9b858fb6;
+    uint256 constant NX2_1 = 0xb00ed99cc22e55711108ec8d2364f7e013bd08d75c2a8bdd3ee4556186341836;
+    uint256 constant NX2_2 = 0x12e16fae92bb7c5caf26a253db0078be;
+    uint256 constant NX2_3 = 0x351626eb33633a1e188c50611163bb310e669c21c0f44abc0b60a920db7e518;
+    uint256 constant NX2_4 = 0x2a8a4956a9928d803fd92f6c0234e21;
+    uint256 constant NX2_5 = 0xd575b68ba50edb947f9c8b9bf59cbd426241a0c2a8e7beb985fb536063b7e3db;
+    uint256 constant NX2_6 = 0xa5d73df9055ee8609d9a888a8c7411a;
+    uint256 constant NX2_7 = 0x225294cfb92bf718c08eebc10bdbaca4ea00ad4a50a2583419cf799625847bf;
 
     // The vkey's digest mod r, the first value of the transcript
-    uint256 constant DIGEST = 36626691633186285529371544361115380029733925981546007296934298840270564703303;
+    uint256 constant DIGEST = 17207572800062067895976535371059144315309405441316464697174621847261383426218;
 
     // The commitments of the fixed f_i, the vkey's: never the proof's
-    uint256 constant f0_0 = 0x10c44d7afe237509cf00d92211aac03e;
-    uint256 constant f0_1 = 0x250b5d589a9ec0c4463d4e0b5e9bc46936f831a70a9f9eabffac301ffc9aa121;
-    uint256 constant f0_2 = 0x13e1646ee1c6f12ce419282992f4a78a;
-    uint256 constant f0_3 = 0xf29a9edd62d13a1ae2a3de9974cd56a063566f740a8d3ea08913a44bd40b6ad9;
-    uint256 constant f1_0 = 0x16224275d0991bae4c3d996a8551090e;
-    uint256 constant f1_1 = 0x385fb819e1fa641be6d7770308c1f89d7890457b691bb2c187c8ac4a20265128;
-    uint256 constant f1_2 = 0x713caff3e3d3b90743c93a39b5cdb5f;
-    uint256 constant f1_3 = 0x4f2c76cd301279d4229ef8be236ed714c2c50a07279905c91a1b6cc8a5d3e34a;
-    uint256 constant f2_0 = 0x159e511b6187843f3ccf8bb6b75ad18c;
-    uint256 constant f2_1 = 0xc003386738f2bfb97d0cd7c7ffec38d32166f46f660dffb050b3f8ac0e3ab110;
-    uint256 constant f2_2 = 0xcd49728a94296df9c7e54a6787947c4;
-    uint256 constant f2_3 = 0x418172d9389a2cdb0dadfb1e269a7867bea5234f6ee97240e31b8f16b4a1f83f;
+    uint256 constant f0_0 = 0x178cd41cc105a1dd6a150433124be0db;
+    uint256 constant f0_1 = 0xd57dc19fcaf1665f235e239abd204dbd08020c9b333b4b26199673e694898a1a;
+    uint256 constant f0_2 = 0xc6ab2a669f8fdfc56210ba130ef64e9;
+    uint256 constant f0_3 = 0x15faaef3ebda94486771ea24395f7ebeaa60c0c19fdc4a90b37d563fb5671232;
+    uint256 constant f1_0 = 0x27f57281d6008eca4ec66e1db2c8fe1;
+    uint256 constant f1_1 = 0xcc4cae8d0d8160cf7150f822f8a0b4fe44a84874c9ad9b54a757b879a1df22b0;
+    uint256 constant f1_2 = 0x98e2212d1d83a2e972400a613708a91;
+    uint256 constant f1_3 = 0xf8e64989faad0c545553728f25beb6bbce1bb7d14b5f6019988b5d85b63146f1;
+    uint256 constant f2_0 = 0x102c85d1d33f996a8e04f94e22a1ca95;
+    uint256 constant f2_1 = 0xde19e5793ac4515af04085073bfd32120f9e95b6178d57d7caedcdba1257cc93;
+    uint256 constant f2_2 = 0x17932cca45483c35c37759c67541bc32;
+    uint256 constant f2_3 = 0xdc171d14bc0d31ee55adc6f11f349005bfd4f10af6f1afbbaa6da63c5b0b9d2d;
 
     // Proof calldata: the byte offset of every value (proof.rs, Proof::to_bytes)
     uint256 constant pF3 = 4; // [f3]_1, stage 1
@@ -344,6 +344,12 @@ contract PilfflonkVerifier {
             function fail() {
                 mstore(0, 0)
                 return(0, 0x20)
+            }
+
+            // A precompile failed (out of gas, missing, or refusing its input): a revert, not false,
+            // so that running out of gas there is no verdict and eth_estimateGas finds the limit.
+            function precompileFailed() {
+                revert(0, 0)
             }
 
             // elements.js, frFromObject: every scalar below r. bad is whether one is not, accumulated
@@ -1383,7 +1389,7 @@ contract PilfflonkVerifier {
             function sumP(pP, m) {
                 let success := staticcall(sub(gas(), 2000), 0x0c, pP, sub(m, pP), pP, 128)
                 if iszero(and(success, eq(returndatasize(), 128))) {
-                    fail()
+                    precompileFailed()
                 }
             }
 
@@ -1470,8 +1476,11 @@ contract PilfflonkVerifier {
                 store4(add(m, 384), NX2_0, NX2_1, NX2_2, NX2_3)
                 store4(add(m, 512), NX2_4, NX2_5, NX2_6, NX2_7)
                 let success := staticcall(sub(gas(), 2000), 0x0f, pP, 768, pP, 0x20)
+                if iszero(and(success, eq(returndatasize(), 0x20))) {
+                    precompileFailed()
+                }
                 // The precompile's answer, 32 bytes, is 1 (snarkjs takes any non-zero word).
-                isOk := and(and(success, eq(returndatasize(), 0x20)), eq(mload(pP), 1))
+                isOk := eq(mload(pP), 1)
             }
 
             mstore(0x40, lastMem)
