@@ -23,7 +23,7 @@
 #                                the macOS dylib files into build/dylib_input.
 #   RECURSIVE_JOBS / SETUP_JOBS  Setup pipeline concurrency.
 #   PTAU_PATH                    Powers-of-tau file for the snark setup
-#                                (default: ../powersOfTau28_hez_final_24.ptau).
+#                                (default: ../pot28_bls12381_0008_prepared_24.ptau).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/utils.sh"

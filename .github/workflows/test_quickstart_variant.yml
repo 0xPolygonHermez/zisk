@@ -64,8 +64,8 @@ jobs:
       ONLY_GPU: ${{ inputs.variant == 'gpu' && '1' || '0' }}
       # The powers-of-tau file lives in the persistent cache-setup directory,
       # bind-mounted into the container at /home/ziskuser/output.
-      PTAU_HOST_PATH: /home/gha/cache-setup/powersOfTau28_hez_final_24.ptau
-      PTAU_CONTAINER_PATH: /home/ziskuser/output/powersOfTau28_hez_final_24.ptau
+      PTAU_HOST_PATH: /home/gha/cache-setup/pot28_bls12381_0008_prepared_24.ptau
+      PTAU_CONTAINER_PATH: /home/ziskuser/output/pot28_bls12381_0008_prepared_24.ptau
       # Read by verify_proof (tools/test-env/utils.sh).
       VERIFY_WITH_RELEASE_KEYS: ${{ inputs.verify_with_release_keys && '1' || '0' }}
 
@@ -98,7 +98,8 @@ jobs:
 
       - name: Download the powers-of-tau file
         # Needed by the snark setup, which fails when it is missing instead of
-        # downloading it. It is ~18 GB, so it is kept in the persistent
+        # downloading it. It is the BLS12-381 ceremony file of snarkjs's README
+        # (~29 GB, blake2b checked), so it is kept in the persistent
         # cache-setup directory and only fetched the first time. It is moved into
         # place on success, so an interrupted run leaves no truncated file behind.
         run: |
@@ -109,7 +110,8 @@ jobs:
           fi
           echo "Downloading the powers-of-tau file to $PTAU_HOST_PATH..."
           sudo curl -fL -C - --retry 3 -o "${PTAU_HOST_PATH}.part" \
-            https://storage.googleapis.com/zkevm/ptau/powersOfTau28_hez_final_24.ptau
+            https://circom.info/pot28_bls12381_0008_prepared_24.ptau
+          echo "1cd54384db8f8401731d57dcad137bd08f2710be7c9644efbe160b092a73403cfd0aaf503fdc075545ed6ae613f76b7962d16bc8584154eac0f68fa48b7be3d4  ${PTAU_HOST_PATH}.part" | b2sum -c -
           sudo mv "${PTAU_HOST_PATH}.part" "$PTAU_HOST_PATH"
           sudo chown 1000:1000 "$PTAU_HOST_PATH"
 
