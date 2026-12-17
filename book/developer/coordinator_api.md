@@ -31,7 +31,7 @@ gRPC Service definition: [`coordinator_api.proto`](../../distributed/crates/coor
 enum ProofKind {
     Stark,
     StarkMinimal,
-    Snark, // the final SNARK, pilfflonk (PROOF_KIND_PLONK in the proto)
+    Snark, // the final SNARK, pilfflonk (PROOF_KIND_SNARK in the proto)
 }
 
 enum SnarkProtocol {
