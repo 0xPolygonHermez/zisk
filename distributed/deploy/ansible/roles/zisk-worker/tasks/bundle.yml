@@ -56,6 +56,9 @@
       {% if zisk_worker_ziskup_version | length > 0 %}--version {{ zisk_worker_ziskup_version }}{% endif %}
   changed_when: "'already installed' not in _zisk_ziskup_run.stdout"
   register: _zisk_ziskup_run
+  # A new bundle or SNARK key is loaded only at start: the worker must not keep serving
+  # with the old one. Run the play with `serial` to restart the workers a few at a time.
+  notify: restart zisk-worker
 
 - name: Remove ziskup temp dir
   ansible.builtin.file:

@@ -963,12 +963,15 @@ remote_md5() {
 }
 
 # snark_key_current SETUP_VERSION: whether provingKeySnark is installed and is that setup's,
-# the tarball the bucket has now (unchecked when its .md5 cannot be fetched, e.g. offline).
+# the tarball the bucket has now. When its .md5 cannot be fetched (e.g. offline), a key with
+# a recorded md5 is kept; one installed before ziskup recorded it (maybe BN254) is not.
 snark_key_current() {
   [[ -d "${ZISK_DIR}/provingKeySnark" && "$(bundle_get snark_setup_version)" == "$1" ]] || return 1
-  local remote
+  local local_md5 remote
+  local_md5="$(bundle_get snark_md5)"
+  [[ -n "${local_md5}" ]] || return 1
   remote="$(remote_md5 "${BUCKET_URL}/zisk-provingkey-pilfflonk-$1.tar.gz.md5")"
-  [[ -z "${remote}" || "${remote}" == "$(bundle_get snark_md5)" ]]
+  [[ -z "${remote}" || "${remote}" == "${local_md5}" ]]
 }
 
 # Install the SNARK proving key
@@ -982,16 +985,18 @@ install_setup_snark() {
     # Verify the md5 checksum
     ensure md5sum -c "${KEY_FILE}.md5"
 
-    # Delete old provingKey, verifyKey and cache folders
-    rm -rf "${ZISK_DIR}/provingKeySnark"
-
-    # Extract the key. --no-same-owner: see binary-tarball comment in main().
+    # Extract the key next to the installed one, then swap them, so that a running worker
+    # never sees a half-extracted key. --no-same-owner: see binary-tarball comment in main().
     step "Installing SNARK proving key version ${SETUP_VERSION}..."
-    if [ "${PLATFORM}" = "linux" ]; then
-      ensure tar --no-same-owner --overwrite -xf "${KEY_FILE}" -C "${ZISK_DIR}"
-    else
-      ensure tar --no-same-owner -xf "${KEY_FILE}" -C "${ZISK_DIR}"
+    local stage
+    stage="$(mktemp -d "${ZISK_DIR}/.provingKeySnark.XXXXXX")" || { err "cannot create a staging directory in ${ZISK_DIR}"; exit 1; }
+    ensure tar --no-same-owner -xf "${KEY_FILE}" -C "${stage}"
+    [[ -d "${stage}/provingKeySnark" ]] || { err "${KEY_FILE} has no provingKeySnark/"; exit 1; }
+    if [[ -d "${ZISK_DIR}/provingKeySnark" ]]; then
+      ensure mv "${ZISK_DIR}/provingKeySnark" "${stage}/provingKeySnark.old"
     fi
+    ensure mv "${stage}/provingKeySnark" "${ZISK_DIR}/provingKeySnark"
+    rm -rf "${stage}"
 
     bundle_set snark_md5 "$(awk '{print $1; exit}' "${KEY_FILE}.md5")"
     rm -f "${KEY_FILE}"
