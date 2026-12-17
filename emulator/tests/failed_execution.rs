@@ -71,13 +71,14 @@ fn compressed_ebreak_fails() {
 }
 
 /// trap_c_ebreak fails either way, but only with the `compressed` feature does the
-/// parcel decode as c.ebreak and reach its own transpiler arm: without it, every
-/// 16-bit parcel is c.halt. CI runs this file with `--features compressed` too.
+/// parcel decode as c.ebreak and reach its own transpiler arm: without it, a word
+/// whose low halfword is a 16-bit parcel is reserved as a whole. CI runs this file
+/// with `--features compressed` too.
 #[test]
 fn compressed_ebreak_takes_its_own_path() {
     let elf = std::fs::read(elf_path("trap_c_ebreak")).expect("committed ELF");
     let rom = program2rom(&elf).expect("ELF must transpile");
-    let expected = if cfg!(feature = "compressed") { "c.ebreak" } else { "c.halt" };
+    let expected = if cfg!(feature = "compressed") { "c.ebreak" } else { "reserved" };
     assert_eq!(rom.get_instruction(ROM_ADDR).riscv_inst.as_deref(), Some(expected));
 }
 

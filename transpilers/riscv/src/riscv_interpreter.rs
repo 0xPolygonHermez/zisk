@@ -650,7 +650,7 @@ mod tests {
     #[test]
     fn reserved_16bit_encodings_are_reserved() {
         // The all-zero halfword is a permanently-reserved illegal instruction;
-        // the interpreter maps it to CHalt.
+        // the interpreter maps it to CHalt with `compressed`, else to Reserved.
         assert_reserved(&[0x0000], "all-zero halfword");
         // Quadrant 0 (op=0b00), funct3=0b100: reserved compressed encoding.
         assert_reserved(&[0x8000], "quadrant-0 funct3=0b100");
@@ -673,7 +673,7 @@ mod tests {
     fn c_fldsp_rd_f0_is_valid() {
         // Unlike C.LDSP, C.FLDSP with rd=f0 is a valid encoding (f0 is a real
         // register), so it must not be classified as reserved. Gated on
-        // `compressed`, since otherwise every 16-bit parcel decodes as CHalt.
+        // `compressed`, since otherwise a 16-bit parcel makes its word Reserved.
         // 0x2002 = c.fldsp f0, 0(sp)
         let insts = riscv_interpreter(0x8000_0000, &[0x2002]);
         assert_eq!(insts.len(), 1);
