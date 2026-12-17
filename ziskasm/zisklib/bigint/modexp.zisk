@@ -415,10 +415,11 @@ bi_dp_zt:
 	sub(r6, r10) -> r7
 	sll(r7, 3) -> r7
 	sll(r10, 3) -> r5
-	copyb(0, BI_DP_OUT) -> r8
-	copyb(r8, 8[a + 0]) -> r8
-	add(r8, r5) -> r8
-	dma_xmemset(r8, r7) -> r5, j(0, 4)
+	; r6 (the width) is dead now; r8 is the caller's s0 and must survive
+	copyb(0, BI_DP_OUT) -> r6
+	copyb(r6, 8[a + 0]) -> r6
+	add(r6, r5) -> r6
+	dma_xmemset(r6, r7) -> r5, j(0, 4)
 	pop r1
 	ret
 

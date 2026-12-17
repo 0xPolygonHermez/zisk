@@ -315,8 +315,9 @@ int SqrtFpEcParity (
 
     _r[0] = sqrt_exists;
 
-    // Return the root with the requested parity, negating it otherwise
-    if ((r.v[0] & 1) != _parity)
+    // Return the root with the requested parity (its low bit, as the hinted root is
+    // checked against), negating it otherwise
+    if ((r.v[0] & 1) != (_parity & 1))
     {
         fec.neg(r, r);
     }
