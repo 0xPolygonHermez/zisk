@@ -4,13 +4,15 @@
 # beforehand (build_setup.sh) — this script requires build/provingKey, computes
 # the setup hash via `setup_build.sh --print-hash`, and skips the upload when the
 # bucket already holds that hash. The hash is published as the <name>.hash sidecar.
+# The SNARK key has its own: the digest of its pilfflonk vkey, so that a new SNARK
+# key over an unchanged proving key (another curve or ptau) is still published.
 #
 # Artifacts (<VER> = SETUP_VERSION):
 #   provingKey/                            -> zisk-provingkey-<VER>.tar.gz            (+ .md5)
 #   provingKey/.../vadcop_final{,_compressed}.verkey.bin
 #                                          -> zisk-verifykey-<VER>.tar.gz             (+ .md5)
 #   circom/            (if present)        -> zisk-circuits-<VER>.tar.gz              (+ .md5)
-#   provingKeySnark/   (if present)        -> zisk-provingkey-pilfflonk-<VER>.tar.gz  (+ .md5)
+#   provingKeySnark/   (if present)        -> zisk-provingkey-pilfflonk-<VER>.tar.gz  (+ .md5, .hash)
 #
 # Every tarball present is uploaded. circom/ comes out of the recursive setup;
 # provingKeySnark/ only when INCLUDE_SNARK=1.
@@ -139,6 +141,14 @@ main() {
       return 1
     fi
     HASH_FILE="${PROVINGKEY_FILE%.tar.gz}.hash"
+    SNARK_HASH_FILE="${SNARK_FILE%.tar.gz}.hash"
+    SNARK_DIGEST=""
+    if [[ -d build/provingKeySnark ]]; then
+      local snark_vkey=build/provingKeySnark/final/provingKey/final/pilfflonk/pilfflonk.vkey.json
+      SNARK_DIGEST="$(jq -r '.digest // empty' "${snark_vkey}" 2>/dev/null)"
+      [[ -n "${SNARK_DIGEST}" ]] || { err "${snark_vkey} has no digest: run setup-snark again"; return 1; }
+      info "SNARK vkey digest: ${SNARK_DIGEST}"
+    fi
     info "Publishing as ${PROVINGKEY_FILE} (gate: ${HASH_FILE})"
 
     if [[ "${FORCE_UPLOAD:-0}" != "1" ]]; then
@@ -146,10 +156,11 @@ main() {
       remote_hash="$(gcloud storage cat "${BUCKET}/${HASH_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
       if [[ "${remote_hash}" == "${SETUP_HASH}" ]]; then
         # The gate is the proving key's: a SNARK key built since must still be published.
-        # Both objects: a partial upload can leave the .md5 without its tarball.
-        if [[ -d build/provingKeySnark ]] && ! { gcloud storage ls "${BUCKET}/${SNARK_FILE}" >/dev/null 2>&1 &&
-          gcloud storage ls "${BUCKET}/${SNARK_FILE}.md5" >/dev/null 2>&1; }; then
-          info "${PROVINGKEY_FILE} already in ${BUCKET}, but ${SNARK_FILE} is not: uploading."
+        # Its .hash is written last, so a partial upload never matches.
+        local remote_snark
+        remote_snark="$(gcloud storage cat "${BUCKET}/${SNARK_HASH_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
+        if [[ -n "${SNARK_DIGEST}" && "${remote_snark}" != "${SNARK_DIGEST}" ]]; then
+          info "${PROVINGKEY_FILE} already in ${BUCKET}, but not this ${SNARK_FILE} (${remote_snark:-none}): uploading."
         else
           success "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches), nothing to do."
           return 0
@@ -170,7 +181,7 @@ main() {
     fi
 
     [[ -d "build/circom" ]] && total_steps=$((total_steps + 1))
-    [[ -d "build/provingKeySnark" ]] && total_steps=$((total_steps + 1))
+    [[ -d "build/provingKeySnark" ]] && total_steps=$((total_steps + 2))  # compress + its .hash
     [[ "${SETUP_PRUNE_LOCAL:-0}" == "1" ]] && total_steps=$((total_steps + 1))
 
     if [[ "$SETUP_ADD_DYLIBS" == "1" ]]; then
@@ -252,12 +263,19 @@ main() {
     step "Uploading proving key hash sidecar ${HASH_FILE}..."
     printf '%s' "${SETUP_HASH}" > "${OUTPUT_DIR}/${HASH_FILE}" || { err "failed to write ${HASH_FILE}"; return 1; }
     ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${HASH_FILE}" "${BUCKET}/" ) || return 1
+    local sidecars=("${HASH_FILE}")
+    if [[ -n "${SNARK_DIGEST}" ]]; then
+      step "Uploading SNARK key hash sidecar ${SNARK_HASH_FILE}..."
+      printf '%s' "${SNARK_DIGEST}" > "${OUTPUT_DIR}/${SNARK_HASH_FILE}" || { err "failed to write ${SNARK_HASH_FILE}"; return 1; }
+      ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${SNARK_HASH_FILE}" "${BUCKET}/" ) || return 1
+      sidecars+=("${SNARK_HASH_FILE}")
+    fi
 
     # Already in the bucket. In CI ${OUTPUT_DIR} is shared with the setup cache and
     # the ptau, so these must not pile up run after run.
     if [[ "${SETUP_PRUNE_LOCAL:-0}" == "1" ]]; then
       step "Removing uploaded artifacts from ${OUTPUT_DIR}..."
-      for f in "${ARTIFACTS[@]}" "${HASH_FILE}"; do
+      for f in "${ARTIFACTS[@]}" "${sidecars[@]}"; do
         rm -f "${OUTPUT_DIR}/${f}"
       done
     fi
