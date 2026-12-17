@@ -62,10 +62,10 @@ jobs:
       # Read by test_quickstart.sh to run only the --gpu combinations; the CPU
       # ones are covered by the CPU variant.
       ONLY_GPU: ${{ inputs.variant == 'gpu' && '1' || '0' }}
-      # The powers-of-tau file lives in the persistent cache-setup directory,
-      # bind-mounted into the container at /home/ziskuser/output.
-      PTAU_HOST_PATH: /home/gha/cache-setup/pot28_bls12381_0008_prepared_24.ptau
-      PTAU_CONTAINER_PATH: /home/ziskuser/output/pot28_bls12381_0008_prepared_24.ptau
+      # The powers-of-tau file (tools/ptau.env) lives in the persistent cache-setup
+      # directory, bind-mounted into the container at /home/ziskuser/output.
+      PTAU_HOST_DIR: /home/gha/cache-setup
+      PTAU_CONTAINER_DIR: /home/ziskuser/output
       # Read by verify_proof (tools/test-env/utils.sh).
       VERIFY_WITH_RELEASE_KEYS: ${{ inputs.verify_with_release_keys && '1' || '0' }}
 
@@ -99,7 +99,9 @@ jobs:
       - name: Download the powers-of-tau file
         # Needed by the snark setup, which fails when it is missing instead of
         # downloading it; kept in the persistent cache-setup directory.
-        run: .github/scripts/fetch_ptau.sh "$PTAU_HOST_PATH"
+        run: |
+          .github/scripts/fetch_ptau.sh "$PTAU_HOST_DIR"
+          grep '^PTAU_' tools/ptau.env >> "$GITHUB_ENV"
 
       - name: Give workspace ownership to container user
         run: |
@@ -157,7 +159,7 @@ jobs:
             -e SETUP_JOBS="4" \
             -e INSTALL_SETUP="1" \
             -e INCLUDE_SNARK="1" \
-            -e PTAU_PATH="${PTAU_CONTAINER_PATH}" \
+            -e PTAU_PATH="${PTAU_CONTAINER_DIR}/${PTAU_FILE}" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./build_setup.sh

@@ -446,11 +446,12 @@ case "$MODE" in
     PUBLICS_INFO="state-machines/publics.json"
     [ -f "$PUBLICS_INFO" ] || { echo "missing $PUBLICS_INFO — final.circom needs publics layout (nPublics, chunks, hasProgramVK)" >&2; exit 1; }
 
-    PTAU_PATH="${PTAU_PATH:-../pot28_bls12381_0008_prepared_24.ptau}"
+    source "$ROOT_DIR/tools/ptau.env"
+    PTAU_PATH="${PTAU_PATH:-../$PTAU_FILE}"
     if [ ! -f "$PTAU_PATH" ]; then
       echo "missing powers-of-tau file: $PTAU_PATH" >&2
       echo "download it (~29 GB) into the parent folder of the repo with:" >&2
-      echo "  (cd .. && curl -L -O https://circom.info/pot28_bls12381_0008_prepared_24.ptau)" >&2
+      echo "  (cd .. && curl -L -O $PTAU_URL)" >&2
       echo "or point PTAU_PATH=/path/to/ptau at an existing copy." >&2
       exit 1
     fi
