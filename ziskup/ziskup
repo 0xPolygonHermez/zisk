@@ -35,9 +35,6 @@ UNINSTALL=false
 #   snark_setup_version — setup version of the installed provingKeySnark. Written
 #                   when it lands; --with-snark reinstalls a key without it or of
 #                   another version (a pre-1.5 one may be PLONK, which 1.5 refuses).
-#   snark_md5     — md5 of the provingKeySnark tarball installed. A key whose bucket
-#                   .md5 differs is reinstalled: a setup version can be republished
-#                   with another SNARK key (another curve or ptau).
 #   manifest      — space-separated list of subdirs ziskup created (bin, zisk,
 #                   provingKey, provingKeySnark, toolchains, ...). --uninstall
 #                   only removes what's listed, so operator-supplied files in
@@ -273,7 +270,7 @@ main() {
         BUNDLE_PRESENT=true
         ZISK_VERSION="${installed}"
       elif $WITH_SNARK && ! snark_key_current "$(installed_setup_version "${installed}")"; then
-        step "Bundle present at ${installed}, but its SNARK key is missing, of another setup or not the bucket's — installing it."
+        step "Bundle present at ${installed}, but its SNARK key is missing or of another setup — installing it."
         SETUP_VERSION="$(installed_setup_version "${installed}")"
         install_setup_snark
         manifest_add provingKeySnark
@@ -953,25 +950,9 @@ installed_setup_version() {
   cat "${ZISK_DIR}/setup_version" 2>/dev/null || echo "${1#v}"
 }
 
-# remote_md5 URL: the md5 an .md5 file in the bucket holds; empty when it cannot be fetched.
-remote_md5() {
-  if check_cmd curl; then
-    curl -fsL "$1" 2>/dev/null | awk '{print $1; exit}'
-  elif check_cmd wget; then
-    wget -qO- "$1" 2>/dev/null | awk '{print $1; exit}'
-  fi
-}
-
-# snark_key_current SETUP_VERSION: whether provingKeySnark is installed and is that setup's,
-# the tarball the bucket has now. When its .md5 cannot be fetched (e.g. offline), a key with
-# a recorded md5 is kept; one installed before ziskup recorded it (maybe BN254) is not.
+# snark_key_current SETUP_VERSION: whether provingKeySnark is installed and is that setup's.
 snark_key_current() {
-  [[ -d "${ZISK_DIR}/provingKeySnark" && "$(bundle_get snark_setup_version)" == "$1" ]] || return 1
-  local local_md5 remote
-  local_md5="$(bundle_get snark_md5)"
-  [[ -n "${local_md5}" ]] || return 1
-  remote="$(remote_md5 "${BUCKET_URL}/zisk-provingkey-pilfflonk-$1.tar.gz.md5")"
-  [[ -z "${remote}" || "${remote}" == "${local_md5}" ]]
+  [[ -d "${ZISK_DIR}/provingKeySnark" && "$(bundle_get snark_setup_version)" == "$1" ]]
 }
 
 # Install the SNARK proving key
@@ -985,34 +966,17 @@ install_setup_snark() {
     # Verify the md5 checksum
     ensure md5sum -c "${KEY_FILE}.md5"
 
-    # Extract the key next to the installed one, then swap them, so that a running worker
-    # never sees a half-extracted key. --no-same-owner: see binary-tarball comment in main().
-    step "Installing SNARK proving key version ${SETUP_VERSION}..."
-    # On a failure the stage is removed and the installed key, if moved aside, put back.
-    local stage
-    stage="$(mktemp -d "${ZISK_DIR}/.provingKeySnark.XXXXXX")" || { err "cannot create a staging directory in ${ZISK_DIR}"; exit 1; }
-    if ! tar --no-same-owner -xf "${KEY_FILE}" -C "${stage}" || [[ ! -d "${stage}/provingKeySnark" ]]; then
-      rm -rf "${stage}"
-      err "could not extract provingKeySnark/ from ${KEY_FILE}"
-      exit 1
-    fi
-    if [[ -d "${ZISK_DIR}/provingKeySnark" ]] && ! mv "${ZISK_DIR}/provingKeySnark" "${stage}/provingKeySnark.old"; then
-      rm -rf "${stage}"
-      err "could not move the installed ${ZISK_DIR}/provingKeySnark aside"
-      exit 1
-    fi
-    if ! mv "${stage}/provingKeySnark" "${ZISK_DIR}/provingKeySnark"; then
-      if [[ -d "${stage}/provingKeySnark.old" ]] && ! mv "${stage}/provingKeySnark.old" "${ZISK_DIR}/provingKeySnark"; then
-        err "could not restore the previous key: it is in ${stage}/provingKeySnark.old"
-        exit 1
-      fi
-      rm -rf "${stage}"
-      err "could not install ${ZISK_DIR}/provingKeySnark"
-      exit 1
-    fi
-    rm -rf "${stage}"
+    # Delete old provingKey, verifyKey and cache folders
+    rm -rf "${ZISK_DIR}/provingKeySnark"
 
-    bundle_set snark_md5 "$(awk '{print $1; exit}' "${KEY_FILE}.md5")"
+    # Extract the key. --no-same-owner: see binary-tarball comment in main().
+    step "Installing SNARK proving key version ${SETUP_VERSION}..."
+    if [ "${PLATFORM}" = "linux" ]; then
+      ensure tar --no-same-owner --overwrite -xf "${KEY_FILE}" -C "${ZISK_DIR}"
+    else
+      ensure tar --no-same-owner -xf "${KEY_FILE}" -C "${ZISK_DIR}"
+    fi
+
     rm -f "${KEY_FILE}"
     rm -f "${KEY_FILE}.md5"
     bundle_set snark_setup_version "${SETUP_VERSION}"

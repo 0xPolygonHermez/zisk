@@ -54,13 +54,8 @@
       --yes
       {% if zisk_worker_with_snark %}--with-snark{% endif %}
       {% if zisk_worker_ziskup_version | length > 0 %}--version {{ zisk_worker_ziskup_version }}{% endif %}
-  # Only ziskup's bundle-level no-op: "SNARK proving key already installed" is also printed
-  # by an upgrade that replaced the binaries and the STARK key.
-  changed_when: "'Bundle already installed at' not in _zisk_ziskup_run.stdout"
+  changed_when: "'already installed' not in _zisk_ziskup_run.stdout"
   register: _zisk_ziskup_run
-  # A new bundle or SNARK key is loaded only at start: the worker must not keep serving
-  # with the old one. Run the play with `serial` to restart the workers a few at a time.
-  notify: restart zisk-worker
 
 - name: Remove ziskup temp dir
   ansible.builtin.file:

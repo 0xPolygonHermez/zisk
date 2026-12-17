@@ -4,20 +4,15 @@
 # beforehand (build_setup.sh) — this script requires build/provingKey, computes
 # the setup hash via `setup_build.sh --print-hash`, and skips the upload when the
 # bucket already holds that hash. The hash is published as the <name>.hash sidecar.
-# The SNARK key has its own: the setup hash and the digest of its pilfflonk vkey, so
-# that a new SNARK key over an unchanged proving key (another curve or ptau) is still
-# published, and so is one rebuilt with a new setup's witness libraries.
 #
 # Artifacts (<VER> = SETUP_VERSION):
 #   provingKey/                            -> zisk-provingkey-<VER>.tar.gz            (+ .md5)
 #   provingKey/.../vadcop_final{,_compressed}.verkey.bin
 #                                          -> zisk-verifykey-<VER>.tar.gz             (+ .md5)
 #   circom/            (if present)        -> zisk-circuits-<VER>.tar.gz              (+ .md5)
-#   provingKeySnark/   (if present)        -> zisk-provingkey-pilfflonk-<VER>.tar.gz  (+ .md5, .hash)
+#   provingKeySnark/   (if present)        -> zisk-provingkey-pilfflonk-<VER>.tar.gz  (+ .md5)
 #
-# Every tarball present is uploaded, behind its gate: the STARK artifacts unless the
-# bucket's .hash matches, the SNARK key unless its .hash (setup hash and vkey digest) does.
-# circom/ comes out of the recursive setup;
+# Every tarball present is uploaded. circom/ comes out of the recursive setup;
 # provingKeySnark/ only when INCLUDE_SNARK=1.
 #
 # Env vars:
@@ -102,31 +97,6 @@ pack_dir() {
     ARTIFACTS+=("${tarball}" "${tarball}.md5")
 }
 
-# gate_matches GATE VALUE TARBALL: whether ${BUCKET} holds GATE with VALUE, and TARBALL with
-# its .md5. A gate is written last and invalidated before its objects are replaced, so a
-# match means a complete upload; the objects are checked too, in case one was deleted.
-gate_matches() {
-    local gate="$1" value="$2" tarball="$3" remote
-    remote="$(gcloud storage cat "${BUCKET}/${gate}" 2>/dev/null | tr -d '[:space:]' || true)"
-    [[ "${remote}" == "${value}" ]] &&
-      gcloud storage ls "${BUCKET}/${tarball}" >/dev/null 2>&1 &&
-      gcloud storage ls "${BUCKET}/${tarball}.md5" >/dev/null 2>&1
-}
-
-# invalidate_gate GATE: overwrites GATE in ${BUCKET} with a value no build has, before what it
-# vouches for is replaced. Fails closed: a storage error stops the upload.
-invalidate_gate() {
-    local marker
-    marker="$(mktemp)" || return 1
-    printf 'invalidated' > "${marker}"
-    if ! gcloud storage cp "${marker}" "${BUCKET}/$1" >/dev/null; then
-      rm -f "${marker}"
-      err "could not invalidate ${BUCKET}/$1"
-      return 1
-    fi
-    rm -f "${marker}"
-}
-
 main() {
     info "▶️  Running $(basename "$0") script..."
 
@@ -169,73 +139,52 @@ main() {
       return 1
     fi
     HASH_FILE="${PROVINGKEY_FILE%.tar.gz}.hash"
-    SNARK_HASH_FILE="${SNARK_FILE%.tar.gz}.hash"
-    SNARK_DIGEST=""
-    if [[ -d build/provingKeySnark ]]; then
-      local snark_vkey=build/provingKeySnark/final/provingKey/final/pilfflonk/pilfflonk.vkey.json
-      SNARK_DIGEST="$(jq -r '.digest // empty' "${snark_vkey}" 2>/dev/null)"
-      [[ -n "${SNARK_DIGEST}" ]] || { err "${snark_vkey} has no digest: run setup-snark again"; return 1; }
-      info "SNARK vkey digest: ${SNARK_DIGEST}"
-    fi
-    # The SNARK key's gate: its vkey's digest, and the setup it was built over, whose witness
-    # libraries it packs too and which the digest does not identify.
-    SNARK_GATE="${SETUP_HASH}:${SNARK_DIGEST}"
     info "Publishing as ${PROVINGKEY_FILE} (gate: ${HASH_FILE})"
 
-    # What is published: the STARK artifacts (proving key, verify key, circuits) and the
-    # SNARK key, each behind its own gate. Only what changed is uploaded: a SNARK-only
-    # upload must not replace a proving key tarball that has the macOS libraries.
-    local stark_upload=1 snark_upload=0
-    [[ -n "${SNARK_DIGEST}" ]] && snark_upload=1
     if [[ "${FORCE_UPLOAD:-0}" != "1" ]]; then
-      gate_matches "${HASH_FILE}" "${SETUP_HASH}" "${PROVINGKEY_FILE}" && stark_upload=0
-      [[ ${snark_upload} -eq 1 ]] && gate_matches "${SNARK_HASH_FILE}" "${SNARK_GATE}" "${SNARK_FILE}" &&
-        snark_upload=0
-      if [[ ${stark_upload} -eq 0 && ${snark_upload} -eq 0 ]]; then
-        success "${PROVINGKEY_FILE}${SNARK_DIGEST:+ and ${SNARK_FILE}} already in ${BUCKET} (hash matches), nothing to do."
-        return 0
+      local remote_hash
+      remote_hash="$(gcloud storage cat "${BUCKET}/${HASH_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
+      if [[ "${remote_hash}" == "${SETUP_HASH}" ]]; then
+        # The gate is the proving key's: a SNARK key built since must still be published.
+        # Both objects: a partial upload can leave the .md5 without its tarball.
+        if [[ -d build/provingKeySnark ]] && ! { gcloud storage ls "${BUCKET}/${SNARK_FILE}" >/dev/null 2>&1 &&
+          gcloud storage ls "${BUCKET}/${SNARK_FILE}.md5" >/dev/null 2>&1; }; then
+          info "${PROVINGKEY_FILE} already in ${BUCKET}, but ${SNARK_FILE} is not: uploading."
+        else
+          success "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches), nothing to do."
+          return 0
+        fi
       fi
-      [[ ${stark_upload} -eq 0 ]] && info "${PROVINGKEY_FILE} already in ${BUCKET} (hash matches): uploading ${SNARK_FILE} only."
-      [[ -n "${SNARK_DIGEST}" && ${snark_upload} -eq 0 ]] && info "${SNARK_FILE} already in ${BUCKET} (gate matches): not uploading it."
     fi
 
     current_step=1
-    # Move, invalidate the gates, upload; the STARK's: compress the proving and verify keys,
-    # its .hash; the SNARK's: compress, its .hash.
-    total_steps=3
-    [[ ${stark_upload} -eq 1 ]] && total_steps=$((total_steps + 3))
-    [[ ${snark_upload} -eq 1 ]] && total_steps=$((total_steps + 2))
-    # The macOS libraries of each tree that is uploaded: the proving key's (from SETUP_DYLIB_DIR,
-    # else the macOS tarball), the SNARK key's (from SETUP_DYLIB_DIR/provingKeySnark).
-    local dylib_pk=0 dylib_snark=0
+    total_steps=5
     if [[ "${SETUP_ADD_DYLIBS:-0}" == "1" ]]; then
-      [[ ${stark_upload} -eq 1 ]] && dylib_pk=1
-      [[ ${snark_upload} -eq 1 && -n "${SETUP_DYLIB_DIR:-}" && -d "${SETUP_DYLIB_DIR}/provingKey" &&
-        -d "${SETUP_DYLIB_DIR}/provingKeySnark" ]] && dylib_snark=1
+      if [[ -n "${SETUP_DYLIB_DIR:-}" ]]; then
+        total_steps=$((total_steps + 1))
+        # Extra step only when both dylib subdirs exist (snark step is nested).
+        [[ -d "${SETUP_DYLIB_DIR}/provingKey" && -d "${SETUP_DYLIB_DIR}/provingKeySnark" ]] && total_steps=$((total_steps + 1))
+      else
+        total_steps=$((total_steps + 2))
+      fi
     fi
-    if [[ ${dylib_pk} -eq 1 ]]; then
-      if [[ -n "${SETUP_DYLIB_DIR:-}" ]]; then total_steps=$((total_steps + 1)); else total_steps=$((total_steps + 2)); fi
-    fi
-    [[ ${dylib_snark} -eq 1 ]] && total_steps=$((total_steps + 1))
 
-    [[ ${stark_upload} -eq 1 && -d "build/circom" ]] && total_steps=$((total_steps + 1))
+    [[ -d "build/circom" ]] && total_steps=$((total_steps + 1))
+    [[ -d "build/provingKeySnark" ]] && total_steps=$((total_steps + 1))
     [[ "${SETUP_PRUNE_LOCAL:-0}" == "1" ]] && total_steps=$((total_steps + 1))
 
-    if [[ "${SETUP_ADD_DYLIBS:-0}" == "1" && -n "${SETUP_DYLIB_DIR:-}" && ! -d "${SETUP_DYLIB_DIR}" ]]; then
-      err "SETUP_DYLIB_DIR=${SETUP_DYLIB_DIR} not found"
-      return 1
-    fi
-    if [[ ${dylib_snark} -eq 1 ]]; then
-      step "Adding macos snark libraries from ${SETUP_DYLIB_DIR}/provingKeySnark to build/provingKeySnark..."
-      require_tree build/provingKeySnark || return 1
-      copy_dylibs "${SETUP_DYLIB_DIR}/provingKeySnark" build/provingKeySnark
-    fi
-    if [[ ${dylib_pk} -eq 1 ]]; then
+    if [[ "$SETUP_ADD_DYLIBS" == "1" ]]; then
       if [[ -n "${SETUP_DYLIB_DIR:-}" ]]; then
+        [[ -d "${SETUP_DYLIB_DIR}" ]] || { err "SETUP_DYLIB_DIR=${SETUP_DYLIB_DIR} not found"; return 1; }
         if [[ -d "${SETUP_DYLIB_DIR}/provingKey" ]]; then
           step "Adding macos libraries from ${SETUP_DYLIB_DIR}/provingKey to build/provingKey..."
           require_tree build/provingKey || return 1
           copy_dylibs "${SETUP_DYLIB_DIR}/provingKey" build/provingKey
+          if [[ -d "${SETUP_DYLIB_DIR}/provingKeySnark" ]]; then
+            step "Adding macos snark libraries from ${SETUP_DYLIB_DIR}/provingKeySnark to build/provingKeySnark..."
+            require_tree build/provingKeySnark || return 1
+            copy_dylibs "${SETUP_DYLIB_DIR}/provingKeySnark" build/provingKeySnark
+          fi
         else
           step "Adding macos libraries from ${SETUP_DYLIB_DIR} to build/provingKey..."
           require_tree build/provingKey || return 1
@@ -259,35 +208,33 @@ main() {
 
     ARTIFACTS=()
 
-    if [[ ${stark_upload} -eq 1 ]]; then
-      step "Compress proving key..."
-      [[ -d provingKey ]] || { err "build/provingKey not found — run the setup first"; return 1; }
-      pack_dir provingKey "${PROVINGKEY_FILE}" \
-        --exclude='*.consttree' \
-        --exclude='*.consttree_gpu' \
-        --exclude='*.const_gpu' || return 1
+    step "Compress proving key..."
+    [[ -d provingKey ]] || { err "build/provingKey not found — run the setup first"; return 1; }
+    pack_dir provingKey "${PROVINGKEY_FILE}" \
+      --exclude='*.consttree' \
+      --exclude='*.consttree_gpu' \
+      --exclude='*.const_gpu' || return 1
 
-      step "Compress verify key..."
-      # One key per stage the setup builds.
-      local verkeys=(
-        provingKey/zisk/vadcop_final/vadcop_final.verkey.bin
-        provingKey/zisk/vadcop_final_compressed/vadcop_final_compressed.verkey.bin
-      )
-      local verkey
-      for verkey in "${verkeys[@]}"; do
-        [[ -f "${verkey}" ]] || { err "${verkey} not found"; return 1; }
-      done
-      ensure tar -czvf "${VERIFYKEY_FILE}" "${verkeys[@]}" || return 1
-      write_md5 "${VERIFYKEY_FILE}" > "${VERIFYKEY_FILE}.md5" || { err "md5 failed for ${VERIFYKEY_FILE}"; return 1; }
-      ARTIFACTS+=("${VERIFYKEY_FILE}" "${VERIFYKEY_FILE}.md5")
+    step "Compress verify key..."
+    # One key per stage the setup builds.
+    local verkeys=(
+      provingKey/zisk/vadcop_final/vadcop_final.verkey.bin
+      provingKey/zisk/vadcop_final_compressed/vadcop_final_compressed.verkey.bin
+    )
+    local verkey
+    for verkey in "${verkeys[@]}"; do
+      [[ -f "${verkey}" ]] || { err "${verkey} not found"; return 1; }
+    done
+    ensure tar -czvf "${VERIFYKEY_FILE}" "${verkeys[@]}" || return 1
+    write_md5 "${VERIFYKEY_FILE}" > "${VERIFYKEY_FILE}.md5" || { err "md5 failed for ${VERIFYKEY_FILE}"; return 1; }
+    ARTIFACTS+=("${VERIFYKEY_FILE}" "${VERIFYKEY_FILE}.md5")
 
-      if [[ -d circom ]]; then
-        step "Compress circom circuits..."
-        pack_dir circom "${CIRCUITS_FILE}" || return 1
-      fi
+    if [[ -d circom ]]; then
+      step "Compress circom circuits..."
+      pack_dir circom "${CIRCUITS_FILE}" || return 1
     fi
 
-    if [[ ${snark_upload} -eq 1 ]]; then
+    if [[ -d provingKeySnark ]]; then
       step "Compress snark proving key..."
       pack_dir provingKeySnark "${SNARK_FILE}" || return 1
     fi
@@ -298,34 +245,19 @@ main() {
       ensure mv "${f}" "${OUTPUT_DIR}" || return 1
     done
 
-    # A run that fails from here on leaves no gate that vouches for a partial upload.
-    step "Invalidating the gates of what is replaced..."
-    if [[ ${stark_upload} -eq 1 ]]; then invalidate_gate "${HASH_FILE}" || return 1; fi
-    if [[ ${snark_upload} -eq 1 ]]; then invalidate_gate "${SNARK_HASH_FILE}" || return 1; fi
-
     step "Uploading artifacts to ${BUCKET}/..."
     ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${ARTIFACTS[@]}" "${BUCKET}/" ) || return 1
 
-    # Publish the <name>.hash sidecars, the gates, once what they vouch for is uploaded.
-    local sidecars=()
-    if [[ ${stark_upload} -eq 1 ]]; then
-      step "Uploading proving key hash sidecar ${HASH_FILE}..."
-      printf '%s' "${SETUP_HASH}" > "${OUTPUT_DIR}/${HASH_FILE}" || { err "failed to write ${HASH_FILE}"; return 1; }
-      ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${HASH_FILE}" "${BUCKET}/" ) || return 1
-      sidecars+=("${HASH_FILE}")
-    fi
-    if [[ ${snark_upload} -eq 1 ]]; then
-      step "Uploading SNARK key hash sidecar ${SNARK_HASH_FILE}..."
-      printf '%s' "${SNARK_GATE}" > "${OUTPUT_DIR}/${SNARK_HASH_FILE}" || { err "failed to write ${SNARK_HASH_FILE}"; return 1; }
-      ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${SNARK_HASH_FILE}" "${BUCKET}/" ) || return 1
-      sidecars+=("${SNARK_HASH_FILE}")
-    fi
+    # Publish the <name>.hash sidecar (content = SETUP_HASH) — the gate file.
+    step "Uploading proving key hash sidecar ${HASH_FILE}..."
+    printf '%s' "${SETUP_HASH}" > "${OUTPUT_DIR}/${HASH_FILE}" || { err "failed to write ${HASH_FILE}"; return 1; }
+    ( cd "${OUTPUT_DIR}" && ensure gcloud storage cp "${HASH_FILE}" "${BUCKET}/" ) || return 1
 
     # Already in the bucket. In CI ${OUTPUT_DIR} is shared with the setup cache and
     # the ptau, so these must not pile up run after run.
     if [[ "${SETUP_PRUNE_LOCAL:-0}" == "1" ]]; then
       step "Removing uploaded artifacts from ${OUTPUT_DIR}..."
-      for f in "${ARTIFACTS[@]}" "${sidecars[@]}"; do
+      for f in "${ARTIFACTS[@]}" "${HASH_FILE}"; do
         rm -f "${OUTPUT_DIR}/${f}"
       done
     fi
