@@ -123,8 +123,9 @@ pub struct WitnessPhase<F: PrimeField64> {
     /// Witness computer for all instance types.
     witness_generator: WitnessGenerator,
 
-    /// Reusable ROM trace buffer (single allocation across runs).
-    trace_buffer_rom: Mutex<Vec<F>>,
+    /// The zeroed ROM trace buffer [`Self::reset`] prepares for the execution's first ROM witness;
+    /// `None` once that witness took it. See [`take_rom_trace_buffer`].
+    trace_buffer_rom: Mutex<Option<Vec<F>>>,
 
     /// The ROM witness may be recomputed in the same proof; the FROPS column is published once.
     frops_published: AtomicBool,
@@ -141,7 +142,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
     ) -> Self {
         let collector = ChunkDataCollector::new(sm_bundle.clone());
         let witness_generator = WitnessGenerator::new(chunk_size);
-        let trace_buffer_rom = Mutex::new(vec![F::ZERO; RomTrace::<F>::NUM_ROWS]);
+        let trace_buffer_rom = Mutex::new(Some(zeroed_rom_trace_buffer()));
         Self {
             sm_bundle,
             collector,
@@ -191,7 +192,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
 
     pub fn reset(&self) -> ExecutorResult<()> {
         *self.trace_buffer_rom.lock_or_poison("trace_buffer_rom")? =
-            vec![F::ZERO; RomTrace::<F>::NUM_ROWS];
+            Some(zeroed_rom_trace_buffer());
         self.frops_published.store(false, Ordering::Relaxed);
 
         Ok(())
@@ -389,8 +390,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
 
         let collectors =
             ctx.state.take_collectors_for_instance(global_id, instance.instance_type())?;
-        let trace_buffer =
-            std::mem::take(&mut *self.trace_buffer_rom.lock_or_poison("trace_buffer_rom")?);
+        let trace_buffer = take_rom_trace_buffer(&self.trace_buffer_rom)?;
 
         self.witness_generator
             .compute_secn_witness(
@@ -712,11 +712,31 @@ fn require_asm_rom_mode<F: PrimeField64>(
     }
 }
 
+/// A ROM trace buffer as the ROM witness needs it: every row, all zero. The witness writes only
+/// the rows of the instructions that ran.
+fn zeroed_rom_trace_buffer<F: PrimeField64>() -> Vec<F> {
+    vec![F::ZERO; RomTrace::<F>::NUM_ROWS]
+}
+
+/// The buffer for one computation of the ROM witness.
+///
+/// The first computation of an execution takes the one [`WitnessPhase::reset`] prepared, which
+/// becomes that witness's trace. A later one in the same execution gets a new zeroed buffer:
+/// proofman computes the ROM witness again when it no longer holds its trace, for instance to
+/// answer `get_instance_trace` after `stats`.
+///
+/// A free function so it can be exercised with no proof or witness context to construct.
+fn take_rom_trace_buffer<F: PrimeField64>(
+    prepared: &Mutex<Option<Vec<F>>>,
+) -> ExecutorResult<Vec<F>> {
+    Ok(prepared.lock_or_poison("trace_buffer_rom")?.take().unwrap_or_else(zeroed_rom_trace_buffer))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::witness::handlers::rom_rust::tests::{make_rom_instance, AIR_ID, GID};
-    use proofman_fields::Goldilocks;
+    use proofman_fields::{Field, Goldilocks};
     use zisk_asm_runner::{AsmRHData, AsmRunnerRH};
 
     type F = Goldilocks;
@@ -741,6 +761,30 @@ mod tests {
         assert!(
             matches!(err, ExecutorError::RomBackendDowngrade { global_id: GID }),
             "got {err:?}"
+        );
+    }
+
+    #[test]
+    fn rom_witness_computed_again_in_one_execution_gets_a_zeroed_buffer() {
+        let prepared = Mutex::new(Some(zeroed_rom_trace_buffer::<F>()));
+        let prepared_ptr = prepared.lock().unwrap().as_ref().map(|buffer| buffer.as_ptr());
+
+        let first = take_rom_trace_buffer(&prepared).unwrap();
+        assert_eq!(
+            Some(first.as_ptr()),
+            prepared_ptr,
+            "the first computation takes the prepared buffer"
+        );
+
+        let again = take_rom_trace_buffer(&prepared).unwrap();
+        assert_eq!(
+            again.len(),
+            RomTrace::<F>::NUM_ROWS,
+            "every ROM row, as the first computation got"
+        );
+        assert!(
+            again.iter().all(|value| *value == F::ZERO),
+            "all zero, as the first computation got"
         );
     }
 }
