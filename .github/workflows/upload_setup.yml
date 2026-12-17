@@ -103,6 +103,12 @@ jobs:
           echo "include_pilfflonk=$INCLUDE_PILFFLONK" >> "$GITHUB_OUTPUT"
           echo "include_pilfflonk: $INCLUDE_PILFFLONK"
 
+      - name: Download the powers-of-tau file
+        # The SNARK setup's, kept in the persistent cache-setup directory
+        # (/home/ziskuser/output in the container).
+        if: ${{ steps.resolve.outputs.include_pilfflonk == '1' }}
+        run: .github/scripts/fetch_ptau.sh /home/gha/cache-setup/pot28_bls12381_0008_prepared_24.ptau
+
       - name: Prepare staging root
         run: |
           # This workspace is shared with other workflows whose actions/checkout
