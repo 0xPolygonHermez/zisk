@@ -21,9 +21,8 @@ const ROM_END_ADDR: u64 = ROM_ADDR + ROM_SIZE;
 /// With the `compressed` feature the C extension is decoded, instructions are 2-byte
 /// units and IALIGN = 16 bits; a 4-byte requirement would reject valid entry points
 /// landing on a compressed instruction. Without it a 16-bit parcel is an illegal
-/// instruction (`riscv_interpreter` emits a CHalt rather than decoding it), so
-/// IALIGN = 32 bits and an entry at `% 4 == 2` would start in the middle of an
-/// uncompressed instruction. Reject that here instead of letting it halt at run time.
+/// instruction, so IALIGN = 32 bits and an entry at `% 4 == 2` would start in the
+/// middle of an uncompressed instruction.
 #[cfg(feature = "compressed")]
 const INSTRUCTION_ALIGN: u64 = 2;
 #[cfg(not(feature = "compressed"))]
@@ -211,10 +210,11 @@ pub fn collect_elf_payload_from_bytes(file_data: &[u8]) -> Result<ElfPayload, Bo
             }
 
             // Executable segments carry instructions only: they must be fully
-            // file-backed (no zero-fill tail) and have an even byte length, since
-            // each 16-bit half-word is decoded as (part of) an instruction.
-            // Rejecting here turns malformed code into a structured error instead of
-            // a later panic in `convert_vector` (which requires a multiple of 2).
+            // file-backed (no zero-fill tail) and hold whole instructions: a multiple
+            // of IALIGN bytes. Without the `compressed` feature a trailing 16-bit
+            // half-word is no instruction. Rejecting here turns malformed code into a
+            // structured error instead of a later panic in `convert_vector` (which
+            // requires a multiple of 2).
             if ph.p_memsz != ph.p_filesz {
                 return Err(format!(
                     "executable PT_LOAD segment at 0x{seg_start:x} has a zero-fill tail \
@@ -223,10 +223,10 @@ pub fn collect_elf_payload_from_bytes(file_data: &[u8]) -> Result<ElfPayload, Bo
                 )
                 .into());
             }
-            if file_bytes.len() % 2 != 0 {
+            if file_bytes.len() as u64 % INSTRUCTION_ALIGN != 0 {
                 return Err(format!(
-                    "executable PT_LOAD segment at 0x{seg_start:x} has an odd byte length ({}); \
-                     RISC-V instructions are 2- or 4-byte units",
+                    "executable PT_LOAD segment at 0x{seg_start:x} has a byte length ({}) that is \
+                     not a multiple of {INSTRUCTION_ALIGN}",
                     file_bytes.len()
                 )
                 .into());
@@ -311,12 +311,22 @@ fn print_xr_warning(address: u64) {
 /// Validates the guest entry point against the payload's loaded executable segments.
 ///
 /// ZisK reads `e_entry` (it does not boot from a fixed address), so the entry must
-/// be instruction-aligned (2 bytes, since ZisK decodes compressed instructions) and
-/// fall inside a loaded executable (`PF_X`) segment. This is applied only to the
-/// guest payload — a helper payload (e.g. the embedded float library) whose entry
-/// ZisK never jumps to is exempt.
+/// be set, instruction-aligned (IALIGN, `INSTRUCTION_ALIGN` bytes) and fall inside a
+/// loaded executable (`PF_X`) segment. This is applied only to the guest payload — a
+/// helper payload (e.g. the embedded float library) whose entry ZisK never jumps to is
+/// exempt.
 pub fn validate_entry_point(payload: &ElfPayload) -> Result<(), Box<dyn Error>> {
     let entry = payload.entry_point;
+    // Without `ziskos::entrypoint!(main);` the linker can't resolve `_start` to the
+    // ziskos boot thunk and emits `e_entry = 0`. Such an entry is in no executable
+    // segment (they are all in the ROM), so the checks below would reject it too; this
+    // one says why.
+    if entry == 0 {
+        return Err("Guest ELF has no entry point (e_entry=0x0). \
+                    Declare `#![no_main]` and `ziskos::entrypoint!(main);` \
+                    at the guest program root."
+            .into());
+    }
     if entry % INSTRUCTION_ALIGN != 0 {
         return Err(format!(
             "entry point 0x{entry:x} is not {INSTRUCTION_ALIGN}-byte (instruction) aligned"
@@ -571,7 +581,7 @@ mod tests {
         assert!(validate_entry_point(&p).is_ok());
     }
 
-    /// Without `compressed` a 16-bit parcel is illegal (riscv_interpreter emits a CHalt),
+    /// Without `compressed` a 16-bit parcel is illegal (riscv_interpreter reserves its word),
     /// so an entry at `% 4 == 2` would begin mid-instruction. It must be rejected here
     /// rather than transpiled into a run-time halt.
     #[test]
@@ -586,6 +596,14 @@ mod tests {
         // Aligned, but not within any executable segment (e.g. points into RO/RW).
         let p = payload_with_exec(ROM_ADDR + 0x1000, &[(ROM_ADDR, 0x100)]);
         assert!(validate_entry_point(&p).is_err());
+    }
+
+    #[test]
+    fn test_entry_point_zero_is_rejected() {
+        // `e_entry = 0`: the guest declares no entry point.
+        let p = payload_with_exec(0, &[(ROM_ADDR, 0x100)]);
+        let err = validate_entry_point(&p).unwrap_err().to_string();
+        assert!(err.contains("no entry point"), "unexpected error: {err}");
     }
 
     #[test]

@@ -38,16 +38,6 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
         let inst = code[code_index];
         code_index += 1;
 
-        // A 16-bit instruction with all bits zero is permanently reserved as an illegal instruction.
-        // 16 zero bits are used by some compilers (e.g. Go Lang compiler) to halt the system with
-        // an error.
-        if inst == 0 {
-            // println!("riscv_interpreter() found inst=0 at position s={} (index in u32 array)", s);
-            // This is a 16-bits invalid instruction, so we must HALT
-            insts.push(RiscvInst::c_halt(0, rom_address + (instruction_code_index * 2) as u64));
-            continue;
-        }
-
         /***********/
         /* 16 bits */
         /***********/
@@ -55,17 +45,31 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
         if (inst & 0x3) != 0x3 {
             #[cfg(feature = "compressed")]
             {
-                let i = riscv_get_instruction_16(inst, rom_address, instruction_code_index);
+                // A 16-bit instruction with all bits zero is permanently reserved as an illegal
+                // instruction. 16 zero bits are used by some compilers (e.g. Go Lang compiler) to
+                // halt the system with an error.
+                let i = if inst == 0 {
+                    RiscvInst::c_halt(0, rom_address + (instruction_code_index * 2) as u64)
+                } else {
+                    riscv_get_instruction_16(inst, rom_address, instruction_code_index)
+                };
                 insts.push(i);
             }
-            // Without the `compressed` feature the RISC-V C (compressed) extension is
-            // disabled (IALIGN = 32), so a 16-bit parcel is an illegal instruction: emit a
-            // halt-with-error (CHalt) instead of decoding it, aborting the run.
+            // Without the `compressed` feature the RISC-V C (compressed) extension is disabled
+            // (IALIGN = 32): every instruction is a 32-bit word, fetched whole. A word whose low
+            // halfword is not the start of a 32-bit instruction is an illegal instruction as a whole.
             #[cfg(not(feature = "compressed"))]
-            insts.push(RiscvInst::c_halt(
-                inst as u32,
-                rom_address + (instruction_code_index * 2) as u64,
-            ));
+            {
+                let mut rvinst = inst as u32;
+                if code_index < code_len {
+                    rvinst |= (code[code_index] as u32) << 16;
+                    code_index += 1;
+                }
+                insts.push(RiscvInst::reserved(
+                    rvinst,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
+            }
         }
         /***********/
         /* 32 bits */
@@ -73,10 +77,16 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
         // If this is a 32 bits instruction, then we need to read the next 16 bits
         else {
             // Build a 32-bit instruction from two consecutive 16-bit instructions
-            // Make sure the second part of the 32-bits instruction exists
+
+            // The code may end in the first half of a 32-bit instruction (with `compressed`, a
+            // segment need only hold whole 16-bit parcels). Its second half is not in the code,
+            // so it is no instruction: it is reserved, and running it halts.
             if code_index >= code_len {
-                // TODO: Should we panic or return a halt_with_error 16 bits instruction?
-                panic!("riscv_interpreter() found incomplete 32-bits instruction at the end of the code buffer at index={code_index}");
+                insts.push(RiscvInst::reserved(
+                    inst as u32,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
+                continue;
             }
             // Read the next chunk of 16 bits, i.e. the second half of the 32-bits instruction
             // It is also a potential 16 or 32 bits interleaved instruction, therefore its name
@@ -87,9 +97,13 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
             // Build the full 32-bits instruction
             let inst: u32 = (inst as u32) | ((interleaved_inst as u32) << 16);
 
+            // RISC-V reserves the all-ones word as an illegal instruction, as it is what erased
+            // memory (flash, ROM) reads as: running it must stop.
             if inst == 0xFFFFFFFF {
-                // This is a 32-bits invalid instruction, so we must HALT
-                insts.push(RiscvInst::c_halt(0, rom_address + (instruction_code_index * 2) as u64));
+                insts.push(RiscvInst::reserved(
+                    inst,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
                 continue;
             }
 
@@ -301,11 +315,9 @@ fn riscv_get_instruction_32(inst: u32, root_address: u64, code_index: usize) -> 
             i.succ = (inst & 0x00F00000) >> 20;
             i.inst_name = RiscvInstName::Fence;
         } else if i.funct3 == 1 {
-            if (inst & 0xFFFF8F80) != 0 {
-                i.inst_name = RiscvInstName::Reserved;
-            } else {
-                i.inst_name = RiscvInstName::FenceI;
-            }
+            // Per the Zifencei spec, base impls shall ignore FENCE.I's funct12, rs1 and rd,
+            // which standard software zeroes.
+            i.inst_name = RiscvInstName::FenceI;
         } else {
             i.inst_name = RiscvInstName::Reserved;
         }
@@ -622,8 +634,8 @@ mod tests {
     /// illegal encodings:
     /// * `Reserved`  — a reserved 32-bit encoding,
     /// * `CReserved` — a reserved 16-bit (compressed) encoding,
-    /// * `CHalt`     — the all-zeros (16-bit) and all-ones (32-bit) sentinels,
-    ///   which are permanently-reserved illegal encodings the toolchain emits to
+    /// * `CHalt`     — the all-zeros (16-bit) sentinel, with the `compressed`
+    ///   feature, a permanently-reserved illegal encoding the toolchain emits to
     ///   halt (see `riscv_interpreter`).
     ///
     /// `chunks` is the little-endian 16-bit parcel stream: one parcel for a
@@ -644,7 +656,7 @@ mod tests {
     #[test]
     fn reserved_16bit_encodings_are_reserved() {
         // The all-zero halfword is a permanently-reserved illegal instruction;
-        // the interpreter maps it to CHalt.
+        // the interpreter maps it to CHalt with `compressed`, else to Reserved.
         assert_reserved(&[0x0000], "all-zero halfword");
         // Quadrant 0 (op=0b00), funct3=0b100: reserved compressed encoding.
         assert_reserved(&[0x8000], "quadrant-0 funct3=0b100");
@@ -667,7 +679,7 @@ mod tests {
     fn c_fldsp_rd_f0_is_valid() {
         // Unlike C.LDSP, C.FLDSP with rd=f0 is a valid encoding (f0 is a real
         // register), so it must not be classified as reserved. Gated on
-        // `compressed`, since otherwise every 16-bit parcel decodes as CHalt.
+        // `compressed`, since otherwise a 16-bit parcel makes its word Reserved.
         // 0x2002 = c.fldsp f0, 0(sp)
         let insts = riscv_interpreter(0x8000_0000, &[0x2002]);
         assert_eq!(insts.len(), 1);
@@ -679,9 +691,53 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "compressed"))]
+    fn parcel_without_compressed_takes_the_whole_word() {
+        // A word whose low halfword is a 16-bit parcel (0x0001, then the all-zero one) and whose
+        // high halfword starts a 32-bit instruction (0x0013), then `addi x0, x0, 0`. Without
+        // `compressed`, the first word is reserved as a whole, and the `addi` is decoded at its
+        // own address, not swallowed by an instruction made of the two words' halves.
+        for low in [0x0001, 0x0000] {
+            let insts = riscv_interpreter(0x8000_0000, &[low, 0x0013, 0x0013, 0x0000]);
+            assert_eq!(insts.len(), 2, "low halfword {low:04x}");
+            assert_eq!(insts[0].inst_name, RiscvInstName::Reserved);
+            assert_eq!(insts[0].rom_address, 0x8000_0000);
+            assert_eq!(insts[1].inst_name, RiscvInstName::Addi);
+            assert_eq!(insts[1].rom_address, 0x8000_0004);
+        }
+    }
+
+    #[test]
+    fn fence_i_ignores_its_fields() {
+        // `fence.i` is 0x0000100f; base implementations ignore its funct12 (bits 31:20), rs1
+        // (bits 19:15) and rd (bits 11:7), so it is `fence.i` whatever they hold.
+        let funct12 = 0xABC << 20;
+        let rs1 = 5 << 15;
+        let rd = 3 << 7;
+        for fields in [0, funct12, rs1, rd, funct12 | rs1 | rd] {
+            let inst: u32 = 0x0000100f | fields;
+            let insts = riscv_interpreter(0x8000_0000, &[inst as u16, (inst >> 16) as u16]);
+            assert_eq!(insts.len(), 1, "{inst:#010x}");
+            assert_eq!(insts[0].inst_name, RiscvInstName::FenceI, "{inst:#010x}");
+        }
+    }
+
+    #[test]
+    fn incomplete_trailing_32bit_instruction_is_reserved() {
+        // `addi x0, x0, 0`, then the first half of another (low bits 0b11) with nothing after it.
+        // The incomplete instruction is reserved at its own address instead of a panic.
+        let insts = riscv_interpreter(0x8000_0000, &[0x0013, 0x0000, 0x0013]);
+        assert_eq!(insts.len(), 2);
+        assert_eq!(insts[0].inst_name, RiscvInstName::Addi);
+        assert_eq!(insts[1].inst_name, RiscvInstName::Reserved);
+        assert_eq!(insts[1].rom_address, 0x8000_0004);
+        assert_eq!(insts[1].rvinst, 0x0013);
+    }
+
+    #[test]
     fn reserved_32bit_encodings_are_reserved() {
         // The all-ones word is a permanently-reserved illegal instruction;
-        // the interpreter maps it to CHalt.
+        // the interpreter maps it to Reserved.
         assert_reserved(&[0xFFFF, 0xFFFF], "all-ones word");
         // MISC-MEM (opcode 0b0001111) with funct3=0b010: reserved.
         assert_reserved(&[0x200F, 0x0000], "misc-mem funct3=0b010");

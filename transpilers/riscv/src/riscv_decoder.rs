@@ -158,7 +158,8 @@ impl RiscvDecoder {
                 // Opcode 47
                 match (inst >> 12) & 0x7 {
                     2 => match (inst >> 27) & 0x1F {
-                        2 => (RiscvInstType::A, RiscvInstName::LrW, 2),
+                        // `lr` has no source register `rs2`: its field must be 0
+                        2 if (inst >> 20) & 0x1F == 0 => (RiscvInstType::A, RiscvInstName::LrW, 2),
                         3 => (RiscvInstType::A, RiscvInstName::ScW, 2),
                         1 => (RiscvInstType::A, RiscvInstName::AmoswapW, 2),
                         0 => (RiscvInstType::A, RiscvInstName::AmoaddW, 2),
@@ -172,7 +173,8 @@ impl RiscvDecoder {
                         _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 2),
                     },
                     3 => match (inst >> 27) & 0x1F {
-                        2 => (RiscvInstType::A, RiscvInstName::LrD, 2),
+                        // `lr` has no source register `rs2`: its field must be 0
+                        2 if (inst >> 20) & 0x1F == 0 => (RiscvInstType::A, RiscvInstName::LrD, 2),
                         3 => (RiscvInstType::A, RiscvInstName::ScD, 2),
                         1 => (RiscvInstType::A, RiscvInstName::AmoswapD, 2),
                         0 => (RiscvInstType::A, RiscvInstName::AmoaddD, 2),
@@ -486,10 +488,11 @@ impl RiscvDecoder {
                     _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
                 }
             }
-            103 => {
+            103 => match (inst >> 12) & 0x7 {
                 // Opcode 103
-                (RiscvInstType::I, RiscvInstName::Jalr, 0)
-            }
+                0 => (RiscvInstType::I, RiscvInstName::Jalr, 0),
+                _ => (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
+            },
             111 => {
                 // Opcode 111
                 (RiscvInstType::J, RiscvInstName::Jal, 0)
@@ -1420,6 +1423,50 @@ mod tests {
         instruction = 0x00017073; // csrrci x0, 0x001, 0
         result = RiscvDecoder::decode_32(instruction);
         assert_eq!(result, (RiscvInstType::C, RiscvInstName::Csrrci, 1));
+    }
+
+    #[test]
+    fn test_decode_lr_fields() {
+        // `lr.w`/`lr.d` x0, (x2): funct5 = 2, rs2 = 0. `lr` has no source register `rs2`, so its
+        // field must be 0; the `aq` (bit 26) and `rl` (bit 25) orderings are valid in any
+        // combination.
+        let cases = [(0x1001202f, RiscvInstName::LrW), (0x1001302f, RiscvInstName::LrD)];
+        for (base, name) in cases {
+            for ordering in [0, 1 << 26, 1 << 25, 3 << 25] {
+                assert_eq!(
+                    RiscvDecoder::decode_32(base | ordering),
+                    (RiscvInstType::A, name, 2),
+                    "{:#010x}",
+                    base | ordering
+                );
+            }
+            for rs2 in [1, 2, 31] {
+                for ordering in [0, 3 << 25] {
+                    let inst = base | (rs2 << 20) | ordering;
+                    assert_eq!(
+                        RiscvDecoder::decode_32(inst),
+                        (RiscvInstType::Invalid, RiscvInstName::Reserved, 2),
+                        "{inst:#010x}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_decode_jalr_funct3() {
+        // `jalr x0, 0(x1)`: only funct3 = 0 is `jalr`, every other funct3 of opcode 103 is
+        // reserved.
+        let base = 0x00008067;
+        assert_eq!(RiscvDecoder::decode_32(base), (RiscvInstType::I, RiscvInstName::Jalr, 0));
+        for funct3 in 1..8u32 {
+            let inst = base | (funct3 << 12);
+            assert_eq!(
+                RiscvDecoder::decode_32(inst),
+                (RiscvInstType::Invalid, RiscvInstName::Reserved, 1),
+                "{inst:#010x}"
+            );
+        }
     }
 
     #[test]

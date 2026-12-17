@@ -99,6 +99,17 @@ impl RiscvInst {
         }
     }
 
+    /// Creates a reserved 32-bit word
+    pub fn reserved(rvinst: u32, rom_address: u64) -> Self {
+        Self {
+            rvinst,
+            rom_address,
+            inst_type: RiscvInstType::Invalid,
+            inst_name: RiscvInstName::Reserved,
+            ..Default::default()
+        }
+    }
+
     /// Creates a human-readable string containing RISCV data fields that are non-zero
     pub fn to_text(&self) -> String {
         // Preallocate a string with a reasonable capacity to avoid multiple allocations
