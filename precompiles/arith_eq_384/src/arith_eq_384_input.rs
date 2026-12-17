@@ -1,7 +1,7 @@
 use zisk_common::{
-    OperationArith384ModData, OperationBls12_381ComplexAddData, OperationBls12_381ComplexMulData,
-    OperationBls12_381ComplexSubData, OperationBls12_381CurveAddData,
-    OperationBls12_381CurveDblData,
+    OPERATION_BUS_ARITH_384_MOD_DATA_SIZE, OPERATION_BUS_BLS12_381_COMPLEX_ADD_DATA_SIZE,
+    OPERATION_BUS_BLS12_381_COMPLEX_MUL_DATA_SIZE, OPERATION_BUS_BLS12_381_COMPLEX_SUB_DATA_SIZE,
+    OPERATION_BUS_BLS12_381_CURVE_ADD_DATA_SIZE, OPERATION_BUS_BLS12_381_CURVE_DBL_DATA_SIZE,
 };
 
 use crate::{ARITH_EQ_384_U64S, ARITH_EQ_384_U64S_DOUBLE};
@@ -32,7 +32,7 @@ pub struct Arith384ModInput {
 }
 
 impl Arith384ModInput {
-    pub fn from(values: &OperationArith384ModData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_ARITH_384_MOD_DATA_SIZE]) -> Self {
         Self {
             addr: values[3],
             a_addr: values[5],
@@ -59,7 +59,7 @@ pub struct Bls12_381CurveAddInput {
 }
 
 impl Bls12_381CurveAddInput {
-    pub fn from(values: &OperationBls12_381CurveAddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLS12_381_CURVE_ADD_DATA_SIZE]) -> Self {
         Self {
             p1_addr: values[2],
             p2_addr: values[3],
@@ -78,7 +78,7 @@ pub struct Bls12_381CurveDblInput {
 }
 
 impl Bls12_381CurveDblInput {
-    pub fn from(values: &OperationBls12_381CurveDblData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLS12_381_CURVE_DBL_DATA_SIZE]) -> Self {
         Self { addr: values[3], step: values[4], p1: values[5..17].try_into().unwrap() }
     }
 }
@@ -93,7 +93,7 @@ pub struct Bls12_381ComplexAddInput {
 }
 
 impl Bls12_381ComplexAddInput {
-    pub fn from(values: &OperationBls12_381ComplexAddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLS12_381_COMPLEX_ADD_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],
@@ -114,7 +114,7 @@ pub struct Bls12_381ComplexSubInput {
 }
 
 impl Bls12_381ComplexSubInput {
-    pub fn from(values: &OperationBls12_381ComplexSubData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLS12_381_COMPLEX_SUB_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],
@@ -135,7 +135,7 @@ pub struct Bls12_381ComplexMulInput {
 }
 
 impl Bls12_381ComplexMulInput {
-    pub fn from(values: &OperationBls12_381ComplexMulData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLS12_381_COMPLEX_MUL_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],

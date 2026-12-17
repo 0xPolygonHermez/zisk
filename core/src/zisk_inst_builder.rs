@@ -320,8 +320,8 @@ mod tests {
 
     /// `slli.uw` is proven by the binary extension assuming its operands reach the bus already
     /// zero-extended to 32 bits, which is what the m32 flag does (see `main.pil` and
-    /// `OperationBusData::from_instruction`). m32 is derived from the operation name, so this
-    /// pins the assumption: renaming the operation would silently drop the zero extension.
+    /// `OperationBusData::write_instruction_payload`). m32 is derived from the operation name, so
+    /// this pins the assumption: renaming the operation would silently drop the zero extension.
     #[test]
     fn sll_u_w_sets_m32() {
         let mut zib = ZiskInstBuilder::new(0);

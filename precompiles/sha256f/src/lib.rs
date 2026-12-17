@@ -14,7 +14,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::SHA_256_F_INSTANCE_COST,
     ops = [
-        (OperationSha256Data, Sha256fInput),
+        (SHA256, Sha256fInput),
     ],
 }
 

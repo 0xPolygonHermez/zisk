@@ -1,4 +1,8 @@
-use zisk_common::OperationBabyJubJubAddData;
+use zisk_common::{OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE, OPERATION_BUS_ED25519_ADD_DATA_SIZE};
+
+// One `from` serves both curves, so their payloads must keep the same size.
+const _: () =
+    assert!(OPERATION_BUS_ED25519_ADD_DATA_SIZE == OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE);
 
 use crate::executors::TwistedEdwardsCurve;
 
@@ -29,8 +33,8 @@ pub struct TwistedEdwardsAddInput {
 }
 
 impl TwistedEdwardsAddInput {
-    // `OperationEd25519AddData` is the same array type, so this serves both ops.
-    pub fn from(values: &OperationBabyJubJubAddData<u64>) -> Self {
+    // The Ed25519 payload has the same size (asserted above), so this serves both ops.
+    pub fn from(values: &[u64; OPERATION_BUS_BABYJUBJUB_ADD_DATA_SIZE]) -> Self {
         Self {
             p1_addr: values[2],
             p2_addr: values[3],

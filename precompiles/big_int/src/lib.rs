@@ -12,7 +12,7 @@ zisk_common::zisk_precompile! {
     num_available = ::zisk_pil::Add256Trace::<()>::NUM_ROWS,
     cost = ::zisk_pil::ADD_256_INSTANCE_COST,
     ops = [
-        (OperationAdd256Data, Add256Input),
+        (ADD256, Add256Input),
     ],
 }
 

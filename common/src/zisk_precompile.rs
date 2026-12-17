@@ -59,13 +59,17 @@
 //! ZiskOps that share an AIR. The macro treats mono-op as the degenerate
 //! 1-element case of multi-op. Each entry in the `ops = [...]` list is a
 //! tuple of the form
-//! `(ExtVariant, [EnumVariant =>] SubInputType)`:
+//! `(OP [| OP ...] [=> EnumVariant], SubInputType)`, where each `OP` names a
+//! [`ZiskOp`](zisk_core::zisk_ops::ZiskOp) opcode constant:
 //!
-//! * mono-op (no enum wrapping): `(OperationBlake2bData, Blake2bInput)`
-//! * multi-op (enum-wrapped):    `(OperationArith256Data => Arith256, Arith256Input)`
+//! * mono-op (no enum wrapping): `(BLAKE2B, Blake2bInput)`
+//! * multi-op (enum-wrapped):    `(BABYJUBJUB_ADD => BabyJubJubAdd, TwistedEdwardsAddInput)`
 //!
-//! When the optional `=> EnumVariant` is present, the per-op input gets
-//! wrapped into the aggregate enum named by `input = ...`.
+//! The collector routes each payload by its opcode to the entry that lists it,
+//! and builds the input with `SubInputType::from(&[u64; N])`, where `N` is the
+//! payload size of that operation. When the optional `=> EnumVariant` is
+//! present, the per-op input gets wrapped into the aggregate enum named by
+//! `input = ...`.
 //!
 //! ## Usage
 //!
@@ -136,7 +140,7 @@ macro_rules! zisk_precompile_explicit {
         ops = [
             $(
                 (
-                    $ext_variant:ident
+                    $( $op:ident )|+
                     $( => $enum_variant:ident )?
                     , $sub_input:ident
                 )
@@ -524,10 +528,11 @@ macro_rules! zisk_precompile_explicit {
             // ============================================================
             // Collector (witness-gen input gathering)
             //
-            // For each ops entry, pushes the per-op input into `inputs`.
-            // The optional 2nd tuple element (`$enum_variant`) controls
-            // whether the per-op input gets wrapped into an aggregate
-            // enum variant — present for multi-op, absent for mono-op.
+            // Routes each payload by its opcode to the ops entry that lists
+            // it and pushes the per-op input into `inputs`. The optional
+            // `=> $enum_variant` controls whether the per-op input gets
+            // wrapped into an aggregate enum variant — present for multi-op,
+            // absent for mono-op.
             // ============================================================
             pub struct [<$name Collector>] {
                 inputs: ::std::vec::Vec<$input>,
@@ -566,21 +571,20 @@ macro_rules! zisk_precompile_explicit {
                         return true;
                     }
 
-                    let data: $crate::ExtOperationData<u64> =
-                        data.try_into().expect("Regular Metrics: Failed to convert data");
-
-                    self.inputs.push(match data {
+                    self.inputs.push(match data[$crate::OP] as u8 {
                         $(
-                            $crate::ExtOperationData::$ext_variant(bus_data) => {
-                                let __converted = $sub_input::from(&bus_data);
+                            $( ::zisk_core::zisk_ops::ZiskOp::$op )|+ => {
+                                let __converted = $sub_input::from(data.try_into().expect(
+                                    concat!(stringify!($name), "Collector: wrong payload size"),
+                                ));
                                 $( let __converted = <$input>::$enum_variant(__converted); )?
                                 __converted
                             }
                         )*
-                        _ => panic!(concat!(
-                            stringify!($name),
-                            "Collector: unexpected ExtOperationData variant",
-                        )),
+                        op => panic!(
+                            concat!(stringify!($name), "Collector: unexpected operation {:#x}"),
+                            op,
+                        ),
                     });
 
                     self.inputs.len() < self.num_operations as usize
@@ -740,7 +744,7 @@ macro_rules! zisk_precompile {
         ops = [
             $(
                 (
-                    $ext_variant:ident
+                    $( $op:ident )|+
                     $( => $enum_variant:ident )?
                     , $sub_input:ident
                 )
@@ -769,7 +773,7 @@ macro_rules! zisk_precompile {
                 ],
                 ops = [
                     $(
-                        ( $ext_variant $( => $enum_variant )? , $sub_input )
+                        ( $( $op )|+ $( => $enum_variant )? , $sub_input )
                     ),*
                 ],
                 $( gpu_witness = { op = $gpu_op }, )?
@@ -787,7 +791,7 @@ macro_rules! zisk_precompile {
         ops = [
             $(
                 (
-                    $ext_variant:ident
+                    $( $op:ident )|+
                     $( => $enum_variant:ident )?
                     , $sub_input:ident
                 )
@@ -802,7 +806,7 @@ macro_rules! zisk_precompile {
             traces = [ ($trace, $num_available, $air_cost) ],
             ops = [
                 $(
-                    ( $ext_variant $( => $enum_variant )? , $sub_input )
+                    ( $( $op )|+ $( => $enum_variant )? , $sub_input )
                 ),*
             ],
             $( gpu_witness = { op = $gpu_op }, )?

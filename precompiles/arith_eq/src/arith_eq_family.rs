@@ -15,9 +15,8 @@ use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 use zisk_common::{
     BusDevice, BusDeviceMetrics, BusDeviceMode, BusId, CheckPoint, ChunkId, CollectCounter,
-    ComponentBuilder, ComponentPlanBuilder, ExtOperationData, Instance, InstanceCtx, InstanceType,
-    Metrics, PayloadType, Plan, Planner, SegmentId, StatsType, B, OP, OPERATION_BUS_ID, OP_TYPE,
-    STEP,
+    ComponentBuilder, ComponentPlanBuilder, Instance, InstanceCtx, InstanceType, Metrics,
+    PayloadType, Plan, Planner, SegmentId, StatsType, B, OP, OPERATION_BUS_ID, OP_TYPE, STEP,
 };
 use zisk_core::ZiskOperationType;
 use zisk_pil::ZISK_AIRGROUP_ID;
@@ -233,43 +232,42 @@ impl ArithEqCollector {
             return true;
         }
 
-        let ext: ExtOperationData<u64> =
-            data.try_into().expect("ArithEqCollector: failed to convert bus data");
-        let input = match ext {
-            ExtOperationData::OperationArith256Data(d) => {
-                ArithEqInput::Arith256(Arith256Input::from(&d))
+        // The opcode chose the sub-op; its input takes the payload at that operation's size.
+        fn sized<const N: usize>(data: &[PayloadType]) -> &[PayloadType; N] {
+            data.try_into().expect("ArithEqCollector: wrong payload size")
+        }
+        let input = match op {
+            ArithEqOp::Arith256 => ArithEqInput::Arith256(Arith256Input::from(sized(data))),
+            ArithEqOp::Arith256Mod => {
+                ArithEqInput::Arith256Mod(Arith256ModInput::from(sized(data)))
             }
-            ExtOperationData::OperationArith256ModData(d) => {
-                ArithEqInput::Arith256Mod(Arith256ModInput::from(&d))
+            ArithEqOp::Secp256k1Add => {
+                ArithEqInput::Secp256k1Add(Secp256k1AddInput::from(sized(data)))
             }
-            ExtOperationData::OperationSecp256k1AddData(d) => {
-                ArithEqInput::Secp256k1Add(Secp256k1AddInput::from(&d))
+            ArithEqOp::Secp256k1Dbl => {
+                ArithEqInput::Secp256k1Dbl(Secp256k1DblInput::from(sized(data)))
             }
-            ExtOperationData::OperationSecp256k1DblData(d) => {
-                ArithEqInput::Secp256k1Dbl(Secp256k1DblInput::from(&d))
+            ArithEqOp::Bn254CurveAdd => {
+                ArithEqInput::Bn254CurveAdd(Bn254CurveAddInput::from(sized(data)))
             }
-            ExtOperationData::OperationBn254CurveAddData(d) => {
-                ArithEqInput::Bn254CurveAdd(Bn254CurveAddInput::from(&d))
+            ArithEqOp::Bn254CurveDbl => {
+                ArithEqInput::Bn254CurveDbl(Bn254CurveDblInput::from(sized(data)))
             }
-            ExtOperationData::OperationBn254CurveDblData(d) => {
-                ArithEqInput::Bn254CurveDbl(Bn254CurveDblInput::from(&d))
+            ArithEqOp::Bn254ComplexAdd => {
+                ArithEqInput::Bn254ComplexAdd(Bn254ComplexAddInput::from(sized(data)))
             }
-            ExtOperationData::OperationBn254ComplexAddData(d) => {
-                ArithEqInput::Bn254ComplexAdd(Bn254ComplexAddInput::from(&d))
+            ArithEqOp::Bn254ComplexSub => {
+                ArithEqInput::Bn254ComplexSub(Bn254ComplexSubInput::from(sized(data)))
             }
-            ExtOperationData::OperationBn254ComplexSubData(d) => {
-                ArithEqInput::Bn254ComplexSub(Bn254ComplexSubInput::from(&d))
+            ArithEqOp::Bn254ComplexMul => {
+                ArithEqInput::Bn254ComplexMul(Bn254ComplexMulInput::from(sized(data)))
             }
-            ExtOperationData::OperationBn254ComplexMulData(d) => {
-                ArithEqInput::Bn254ComplexMul(Bn254ComplexMulInput::from(&d))
+            ArithEqOp::Secp256r1Add => {
+                ArithEqInput::Secp256r1Add(Secp256r1AddInput::from(sized(data)))
             }
-            ExtOperationData::OperationSecp256r1AddData(d) => {
-                ArithEqInput::Secp256r1Add(Secp256r1AddInput::from(&d))
+            ArithEqOp::Secp256r1Dbl => {
+                ArithEqInput::Secp256r1Dbl(Secp256r1DblInput::from(sized(data)))
             }
-            ExtOperationData::OperationSecp256r1DblData(d) => {
-                ArithEqInput::Secp256r1Dbl(Secp256r1DblInput::from(&d))
-            }
-            _ => return true,
         };
         self.inputs.push(input);
         true

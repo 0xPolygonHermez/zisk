@@ -18,7 +18,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::BLAKE_2_BR_INSTANCE_COST,
     ops = [
-        (OperationBlake2bData, Blake2bInput),
+        (BLAKE2B, Blake2bInput),
     ],
 }
 
@@ -32,7 +32,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::BLAKE_2_S_INSTANCE_COST,
     ops = [
-        (OperationBlake2sData, Blake2sInput),
+        (BLAKE2S, Blake2sInput),
     ],
 }
 

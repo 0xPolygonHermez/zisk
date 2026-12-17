@@ -7,7 +7,7 @@ use rayon::prelude::*;
 
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
-use zisk_common::OperationSha256Data;
+use zisk_common::OPERATION_BUS_SHA256F_DATA_SIZE;
 use zisk_pil::{Sha256fTraceRowOps, ZISK_AIRGROUP_ID};
 
 use super::sha256f_constants::*;
@@ -25,7 +25,7 @@ pub struct Sha256fInput {
 }
 
 impl Sha256fInput {
-    pub fn from(values: &OperationSha256Data<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_SHA256F_DATA_SIZE]) -> Self {
         // op,op_type,a,b,step,state[4],input[8]
         Self {
             step_main: values[4],

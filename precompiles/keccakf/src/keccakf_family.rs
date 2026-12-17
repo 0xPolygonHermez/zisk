@@ -27,9 +27,9 @@ use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::PrimeField64;
 use zisk_common::{
     plan_ladder, BusDevice, BusDeviceMetrics, BusDeviceMode, BusId, CheckPoint, ChunkId,
-    CollectSkipper, ComponentBuilder, ComponentPlanBuilder, ExtOperationData, InstCount, Instance,
-    InstanceCtx, InstanceType, Metrics, PayloadType, Plan, Planner, StatsType, B, OPERATION_BUS_ID,
-    OP_TYPE, STEP,
+    CollectSkipper, ComponentBuilder, ComponentPlanBuilder, InstCount, Instance, InstanceCtx,
+    InstanceType, Metrics, PayloadType, Plan, Planner, StatsType, B, OPERATION_BUS_ID, OP_TYPE,
+    STEP,
 };
 use zisk_core::{keccakf_dedup_index, keccakf_dedup_is_replica, ZiskOperationType};
 use zisk_pil::{
@@ -215,14 +215,9 @@ impl KeccakfCollector {
             return true;
         }
 
-        let data: ExtOperationData<u64> =
-            data.try_into().expect("KeccakfCollector: failed to convert bus data");
-        match data {
-            ExtOperationData::OperationKeccakData(bus_data) => {
-                self.inputs.push(KeccakfInput::from(&bus_data));
-            }
-            _ => panic!("KeccakfCollector: unexpected ExtOperationData variant"),
-        }
+        self.inputs.push(KeccakfInput::from(
+            data.try_into().expect("KeccakfCollector: wrong payload size"),
+        ));
 
         self.inputs.len() < self.num_operations as usize
     }
