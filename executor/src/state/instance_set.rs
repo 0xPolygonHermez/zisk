@@ -17,7 +17,10 @@ pub struct InstanceSet<F: PrimeField64> {
     pub main_instances: RwLock<HashMap<usize, Arc<MainInstance<F>>>>,
 
     /// Secondary state machine instances, indexed by their global ID.
-    pub secn_instances: RwLock<HashMap<usize, Box<dyn Instance<F>>>>,
+    // `Arc` values, as for main: a reader clones the instance out and drops the
+    // guard before collecting or computing, so the second registration round's
+    // write is never held behind a secondary witness in flight.
+    pub secn_instances: RwLock<HashMap<usize, Arc<dyn Instance<F>>>>,
 }
 
 impl<F: PrimeField64> InstanceSet<F> {

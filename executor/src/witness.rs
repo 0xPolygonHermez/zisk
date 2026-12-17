@@ -234,13 +234,33 @@ impl<F: PrimeField64> WitnessPhase<F> {
         state: &ExecutionState<F>,
         plans: Vec<Plan>,
     ) -> ExecutorResult<()> {
+        // Built before the write lock, which only inserts them: every reader waits while it is
+        // held, and building takes milliseconds when the collects keep every core busy. Both
+        // registration rounds run on this thread, the only writer, so the check still holds at
+        // the insert.
+        let missing = {
+            let secn_instances =
+                state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+            let mut missing = Vec::with_capacity(plans.len());
+            for plan in plans {
+                let global_id =
+                    plan.global_id.ok_or(ExecutorError::SecnPlanMissing { phase: "populate" })?;
+                if !secn_instances.contains_key(&global_id) {
+                    missing.push((global_id, plan));
+                }
+            }
+            missing
+        };
+        let mut built: Vec<(usize, Arc<dyn Instance<F>>)> = Vec::with_capacity(missing.len());
+        for (global_id, plan) in missing {
+            let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
+            built.push((global_id, Arc::from(instance)));
+        }
+
         let mut secn_instances =
             state.instance_set.secn_instances.write_or_poison("secn_instances")?;
-        for plan in plans {
-            let global_id =
-                plan.global_id.ok_or(ExecutorError::SecnPlanMissing { phase: "populate" })?;
+        for (global_id, instance) in built {
             if let Entry::Vacant(e) = secn_instances.entry(global_id) {
-                let instance = self.sm_bundle.build_instance(InstanceCtx::new(global_id, plan))?;
                 e.insert(instance);
             }
         }
@@ -356,10 +376,16 @@ impl<F: PrimeField64> WitnessPhase<F> {
         air_id: usize,
         stats_scope_id: u64,
     ) -> ExecutorResult<()> {
-        let secn_instances =
-            ctx.state.instance_set.secn_instances.read_or_poison("secn_instances")?;
-        let secn_instance =
-            secn_instances.get(&global_id).ok_or(ExecutorError::InstanceNotFound { global_id })?;
+        // Cloned out so the guard drops before the collect and the witness, as for the other
+        // secondary instances.
+        let secn_instance = ctx
+            .state
+            .instance_set
+            .secn_instances
+            .read_or_poison("secn_instances")?
+            .get(&global_id)
+            .cloned()
+            .ok_or(ExecutorError::InstanceNotFound { global_id })?;
 
         let needs_collection = !ctx
             .state
@@ -368,7 +394,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
             .read_or_poison("collector_store")?
             .contains_key(&global_id);
 
-        let instance = &**secn_instance;
+        let instance = &*secn_instance;
 
         // The ROM backend is picked when the instance is built; this is where an
         // ASM execution finds out it got the wrong one. See `require_asm_rom_mode`.
@@ -428,8 +454,15 @@ impl<F: PrimeField64> WitnessPhase<F> {
         is_asm_emulator: bool,
         mode: CollectMode,
     ) -> ExecutorResult<()> {
-        let secn_instances_guard =
-            state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+        // Cloned out and the guard dropped at once: the collect below is long, and the second
+        // registration round's write waits for every reader in flight.
+        let secn_instances: handlers::SecnInstanceMap<F> = {
+            let guard = state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+            global_ids
+                .iter()
+                .filter_map(|gid| guard.get(gid).map(|instance| (*gid, Arc::clone(instance))))
+                .collect()
+        };
 
         let mut instances_to_collect = HashMap::new();
 
@@ -449,7 +482,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
                     registry.announce_witness_ready(GlobalId(global_id));
                 } else {
                     handlers::rom_rust::pre_calculate(
-                        &secn_instances_guard,
+                        &secn_instances,
                         &mut instances_to_collect,
                         global_id,
                         info.air_id,
@@ -459,7 +492,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
                 self.handle_secondary_pre_calculate(
                     registry,
                     state,
-                    &secn_instances_guard,
+                    &secn_instances,
                     &mut instances_to_collect,
                     global_id,
                 )?;
@@ -499,7 +532,7 @@ impl<F: PrimeField64> WitnessPhase<F> {
         // The waves wait for proofman's witness threads, which read the instances too: hold the
         // instances only while each wave is collected, never across a wait.
         drop(instances_to_collect);
-        drop(secn_instances_guard);
+        drop(secn_instances);
         self.collect_waves(pctx, state, plan)
     }
 
@@ -625,18 +658,23 @@ impl<F: PrimeField64> WitnessPhase<F> {
             let take = collect_budget::next_wave(rest, budget.saturating_sub(held.bytes()));
             let (wave, tail) = rest.split_at(take);
             {
-                let secn_instances =
-                    state.instance_set.secn_instances.read_or_poison("secn_instances")?;
-                let wave_instances = wave
-                    .iter()
-                    .map(|p| {
-                        secn_instances
-                            .get(&p.global_id)
-                            .map(|instance| (p.global_id, &**instance))
-                            .ok_or(ExecutorError::InstanceNotFound { global_id: p.global_id })
-                    })
-                    .collect::<ExecutorResult<HashMap<_, _>>>()?;
-                self.collector.collect(pctx, state, wave_instances)?;
+                // Cloned out and the guard dropped before the collect, as for every other
+                // collect and witness of the secondary instances.
+                let wave_instances: handlers::SecnInstanceMap<F> = {
+                    let secn_instances =
+                        state.instance_set.secn_instances.read_or_poison("secn_instances")?;
+                    wave.iter()
+                        .map(|p| {
+                            secn_instances
+                                .get(&p.global_id)
+                                .map(|instance| (p.global_id, Arc::clone(instance)))
+                                .ok_or(ExecutorError::InstanceNotFound { global_id: p.global_id })
+                        })
+                        .collect::<ExecutorResult<_>>()?
+                };
+                let wave_refs =
+                    wave_instances.iter().map(|(&gid, instance)| (gid, &**instance)).collect();
+                self.collector.collect(pctx, state, wave_refs)?;
             }
             held.add(wave);
             waves += 1;
