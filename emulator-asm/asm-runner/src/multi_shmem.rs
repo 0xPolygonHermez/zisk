@@ -174,6 +174,17 @@ impl<H: AsmShmemHeader> AsmMultiShmem<H> {
             return Ok(false);
         }
 
+        // The header is the producer's word: a size past the reservation would map files over
+        // whatever this process holds after it.
+        if allocated_size > self.reserved_size {
+            return Err(anyhow!(
+                "Multi-shmem '{}': the header claims {} bytes, more than the {} reserved",
+                self.base_name,
+                allocated_size,
+                self.reserved_size
+            ));
+        }
+
         // Calculate how many files should exist
         let files_needed = if allocated_size <= self.initial_size {
             1
@@ -213,6 +224,49 @@ impl<H: AsmShmemHeader> AsmMultiShmem<H> {
         let open_flags = if self.read_write { libc::O_RDWR } else { libc::O_RDONLY };
         let fd = shmem_sys::open(&file_name, open_flags)?;
 
+        // Calculate the offset where this file should be mapped
+        let offset = if file_idx == 0 {
+            0
+        } else {
+            self.initial_size + (file_idx - 1) * self.incremental_size
+        };
+
+        let file_size = if file_idx == 0 { self.initial_size } else { self.incremental_size };
+
+        // MAP_FIXED replaces whatever is mapped at the target, so the file must stay inside the
+        // reservation.
+        if !offset.checked_add(file_size).is_some_and(|end| end <= self.reserved_size) {
+            unsafe { close(fd) };
+            return Err(anyhow!(
+                "Multi-shmem '{}': file {} ({} bytes at offset {}) does not fit in the {} reserved",
+                self.base_name,
+                file_idx,
+                file_size,
+                offset,
+                self.reserved_size
+            ));
+        }
+
+        // A file shorter than its slot maps without error, and the first read past its end
+        // raises SIGBUS.
+        let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+        if unsafe { libc::fstat(fd, stat.as_mut_ptr()) } != 0 {
+            let err = io::Error::last_os_error();
+            unsafe { close(fd) };
+            return Err(anyhow!("fstat failed for '{}': {}", file_name, err));
+        }
+        // SAFETY: fstat returned 0, so it filled `stat`.
+        let file_len = unsafe { stat.assume_init() }.st_size;
+        if file_len < file_size as libc::off_t {
+            unsafe { close(fd) };
+            return Err(anyhow!(
+                "Shared memory '{}' holds {} bytes, less than the {} it is mapped as",
+                file_name,
+                file_len,
+                file_size
+            ));
+        }
+
         unsafe {
             // For _0, validate that the header has a non-zero allocated size
             if file_idx == 0 {
@@ -232,15 +286,6 @@ impl<H: AsmShmemHeader> AsmMultiShmem<H> {
                     return Err(anyhow!("Shared memory '{}' has zero allocated size", file_name));
                 }
             }
-
-            // Calculate the offset where this file should be mapped
-            let offset = if file_idx == 0 {
-                0
-            } else {
-                self.initial_size + (file_idx - 1) * self.incremental_size
-            };
-
-            let file_size = if file_idx == 0 { self.initial_size } else { self.incremental_size };
 
             let target_addr = self.reserved_ptr.add(offset);
 
@@ -380,5 +425,110 @@ mod tests {
         let base = format!("ZISK_unittest_multibad_{}", std::process::id());
         assert!(AsmMultiShmem::<TestHeader>::open_and_map(&base, 8192, 4096, 4096, true, false)
             .is_err());
+    }
+
+    const PAGE: usize = 4096;
+
+    /// Writes `allocated` as the header's size in `{base}_0`, `initial` bytes long.
+    fn set_allocated(base: &str, initial: usize, allocated: usize) {
+        let w = ShmemWriter::new(&format!("{base}_0"), initial, true).unwrap();
+        w.write_u64_at(0, allocated as u64).unwrap();
+    }
+
+    /// Creates `{base}_N` with the given sizes, `{base}_0` with a header claiming its own size.
+    fn create_files(base: &str, sizes: &[usize]) {
+        for (idx, size) in sizes.iter().enumerate() {
+            create_segment(&format!("{base}_{idx}"), *size);
+        }
+        set_allocated(base, sizes[0], sizes[0]);
+    }
+
+    fn unlink_files(base: &str, count: usize) {
+        for idx in 0..count {
+            unlink_segment(&format!("{base}_{idx}"));
+        }
+    }
+
+    #[test]
+    fn check_size_changed_maps_growth_inside_the_reservation() {
+        let base = format!("ZISK_unittest_multigrow_{}", std::process::id());
+        create_files(&base, &[PAGE, PAGE]);
+
+        let mut m =
+            AsmMultiShmem::<TestHeader>::open_and_map(&base, PAGE, PAGE, PAGE * 4, true, false)
+                .unwrap();
+        set_allocated(&base, PAGE, 2 * PAGE);
+        let grown = m.check_size_changed();
+        let total = m.total_mapped_size();
+        drop(m);
+        unlink_files(&base, 2);
+
+        assert!(grown.unwrap());
+        assert_eq!(total, 2 * PAGE);
+    }
+
+    #[test]
+    fn check_size_changed_rejects_a_size_past_the_reservation() {
+        // Every file the size asks for exists: only the reservation can refuse it.
+        let base = format!("ZISK_unittest_multipast_{}", std::process::id());
+        create_files(&base, &[PAGE; 5]);
+
+        let mut m =
+            AsmMultiShmem::<TestHeader>::open_and_map(&base, PAGE, PAGE, PAGE * 4, true, false)
+                .unwrap();
+        set_allocated(&base, PAGE, PAGE * 4 + 1);
+        let grown = m.check_size_changed();
+        let total = m.total_mapped_size();
+        drop(m);
+        unlink_files(&base, 5);
+
+        assert!(grown.is_err());
+        assert_eq!(total, PAGE);
+    }
+
+    #[test]
+    fn check_size_changed_rejects_a_file_past_the_reservation() {
+        // A reservation that is not a whole number of increments: the size fits, the file
+        // that holds it would not.
+        let base = format!("ZISK_unittest_multitail_{}", std::process::id());
+        create_files(&base, &[PAGE, 2 * PAGE]);
+
+        let mut m =
+            AsmMultiShmem::<TestHeader>::open_and_map(&base, PAGE, 2 * PAGE, 2 * PAGE, true, false)
+                .unwrap();
+        set_allocated(&base, PAGE, 2 * PAGE);
+        let grown = m.check_size_changed();
+        drop(m);
+        unlink_files(&base, 2);
+
+        assert!(grown.is_err());
+    }
+
+    #[test]
+    fn check_size_changed_rejects_a_short_file() {
+        let base = format!("ZISK_unittest_multishort_{}", std::process::id());
+        create_files(&base, &[PAGE, PAGE / 2]);
+
+        let mut m =
+            AsmMultiShmem::<TestHeader>::open_and_map(&base, PAGE, PAGE, PAGE * 4, true, false)
+                .unwrap();
+        set_allocated(&base, PAGE, 2 * PAGE);
+        let grown = m.check_size_changed();
+        drop(m);
+        unlink_files(&base, 2);
+
+        assert!(grown.is_err());
+    }
+
+    #[test]
+    fn open_and_map_rejects_a_short_initial_file() {
+        let base = format!("ZISK_unittest_multishort0_{}", std::process::id());
+        create_files(&base, &[PAGE]);
+
+        let opened =
+            AsmMultiShmem::<TestHeader>::open_and_map(&base, 2 * PAGE, PAGE, PAGE * 4, true, false);
+        unlink_files(&base, 1);
+
+        assert!(opened.is_err());
     }
 }

@@ -94,11 +94,14 @@ void MemCountAndPlan::prepare(uint32_t rom_rows, uint32_t input_rows, uint32_t r
 #endif
 }
 
-void MemCountAndPlan::add_chunk(MemCountersBusData *chunk_data, uint32_t chunk_size) {
-    context->add_chunk(chunk_data, chunk_size);
+bool MemCountAndPlan::add_chunk(MemCountersBusData *chunk_data, uint32_t chunk_size) {
+    if (!context->add_chunk(chunk_data, chunk_size)) {
+        return false;
+    }
     #ifdef SAVE_MEM_BUS_DATA_ASM
     save_chunk_data(context->size() - 1, chunk_data, chunk_size);
     #endif
+    return true;
 }
 
 void MemCountAndPlan::execute(void) {
@@ -300,9 +303,9 @@ void save_chunk_data(uint32_t chunk_id, MemCountersBusData *chunk_data, uint32_t
     close(fd);
 }
 
-void add_chunk_mem_count_and_plan(MemCountAndPlan *mcp, MemCountersBusData *chunk_data, uint32_t chunk_size)
+bool add_chunk_mem_count_and_plan(MemCountAndPlan *mcp, MemCountersBusData *chunk_data, uint32_t chunk_size)
 {
-     mcp->add_chunk(chunk_data, chunk_size);
+     return mcp->add_chunk(chunk_data, chunk_size);
 }
 
 void stats_mem_count_and_plan(MemCountAndPlan *mcp)

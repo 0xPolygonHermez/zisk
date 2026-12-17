@@ -70,7 +70,7 @@ public:
     ~MemCountAndPlan();
     void clear();
     void prepare(uint32_t rom_rows, uint32_t input_rows, uint32_t ram_rows);
-    void add_chunk(MemCountersBusData *chunk_data, uint32_t chunk_size);
+    bool add_chunk(MemCountersBusData *chunk_data, uint32_t chunk_size);
     void detach_execute();
     void execute(void);
     void detach_execute_mem_align_counter();

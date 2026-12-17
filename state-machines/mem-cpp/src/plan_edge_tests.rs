@@ -55,7 +55,7 @@ fn cpu_plans(chunks: &[Vec<u64>]) -> Vec<Plan> {
     let p = MemPlanner::new();
     p.execute();
     for c in chunks {
-        p.add_chunk(c.len() as u64, c.as_ptr() as *const c_void);
+        assert!(p.add_chunk(c.len() as u64, c.as_ptr() as *const c_void), "the planner is full");
     }
     p.set_completed();
     let mut align = p.wait_mem_align_plans();

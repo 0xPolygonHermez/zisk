@@ -39,7 +39,7 @@ impl Default for MemPlanner {
 /// - `new()`: Creates and prepares a new memory planner instance.
 /// - `inner(&self)`: Returns a raw pointer to the underlying C++ planner object.
 /// - `execute(&self)`: Starts execution, spawning internal threads for processing.
-/// - `add_chunk(&self, len, data)`: Adds a chunk of memory data to the planner.
+/// - `add_chunk(&self, len, data)`: Adds a chunk of memory data to the planner; false once it is full.
 /// - `stats(&self)`: Prints or collects statistics from the planner.
 /// - `set_completed(&self)`: Signals that all chunks have been added and processing can complete.
 /// - `wait_mem_align_plans(&self)`: Waits for internal processing to finish and retrieves memory alignment plans.
@@ -80,14 +80,16 @@ impl MemPlanner {
         unsafe { bindings::execute_mem_count_and_plan(self.inner) };
     }
 
-    /// Adds a chunk of memory data
-    pub fn add_chunk(&self, len: u64, data: *const c_void) {
+    /// Adds a chunk of memory data. False when the planner already holds as many chunks as it
+    /// can plan: the chunk is not taken, and the block cannot be planned.
+    #[must_use]
+    pub fn add_chunk(&self, len: u64, data: *const c_void) -> bool {
         unsafe {
             bindings::add_chunk_mem_count_and_plan(
                 self.inner,
                 data as *mut bindings::MemCountersBusData,
                 len as u32,
-            );
+            )
         }
     }
 
@@ -347,5 +349,22 @@ impl Drop for MemPlanner {
         unsafe {
             bindings::destroy_mem_count_and_plan(self.inner);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn add_chunk_refuses_chunks_past_the_planner_capacity() {
+        let planner = MemPlanner::new();
+        let word = 0u64;
+        let data = &word as *const u64 as *const c_void;
+        // Never started, so nothing reads the chunks: empty ones only fill the table.
+        let limit = 1usize << 24;
+        let taken = (0..limit).take_while(|_| planner.add_chunk(0, data)).count();
+        assert!(taken > 0 && taken < limit, "the planner took {taken} chunks");
+        assert!(!planner.add_chunk(0, data), "a full planner took another chunk");
     }
 }
