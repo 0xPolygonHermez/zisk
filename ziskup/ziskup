@@ -988,14 +988,28 @@ install_setup_snark() {
     # Extract the key next to the installed one, then swap them, so that a running worker
     # never sees a half-extracted key. --no-same-owner: see binary-tarball comment in main().
     step "Installing SNARK proving key version ${SETUP_VERSION}..."
+    # On a failure the stage is removed and the installed key, if moved aside, put back.
     local stage
     stage="$(mktemp -d "${ZISK_DIR}/.provingKeySnark.XXXXXX")" || { err "cannot create a staging directory in ${ZISK_DIR}"; exit 1; }
-    ensure tar --no-same-owner -xf "${KEY_FILE}" -C "${stage}"
-    [[ -d "${stage}/provingKeySnark" ]] || { err "${KEY_FILE} has no provingKeySnark/"; exit 1; }
-    if [[ -d "${ZISK_DIR}/provingKeySnark" ]]; then
-      ensure mv "${ZISK_DIR}/provingKeySnark" "${stage}/provingKeySnark.old"
+    if ! tar --no-same-owner -xf "${KEY_FILE}" -C "${stage}" || [[ ! -d "${stage}/provingKeySnark" ]]; then
+      rm -rf "${stage}"
+      err "could not extract provingKeySnark/ from ${KEY_FILE}"
+      exit 1
     fi
-    ensure mv "${stage}/provingKeySnark" "${ZISK_DIR}/provingKeySnark"
+    if [[ -d "${ZISK_DIR}/provingKeySnark" ]] && ! mv "${ZISK_DIR}/provingKeySnark" "${stage}/provingKeySnark.old"; then
+      rm -rf "${stage}"
+      err "could not move the installed ${ZISK_DIR}/provingKeySnark aside"
+      exit 1
+    fi
+    if ! mv "${stage}/provingKeySnark" "${ZISK_DIR}/provingKeySnark"; then
+      if [[ -d "${stage}/provingKeySnark.old" ]] && ! mv "${stage}/provingKeySnark.old" "${ZISK_DIR}/provingKeySnark"; then
+        err "could not restore the previous key: it is in ${stage}/provingKeySnark.old"
+        exit 1
+      fi
+      rm -rf "${stage}"
+      err "could not install ${ZISK_DIR}/provingKeySnark"
+      exit 1
+    fi
     rm -rf "${stage}"
 
     bundle_set snark_md5 "$(awk '{print $1; exit}' "${KEY_FILE}.md5")"
