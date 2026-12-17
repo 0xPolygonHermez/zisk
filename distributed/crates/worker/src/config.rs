@@ -194,6 +194,8 @@ pub struct ProverServiceConfigDto {
     pub unlock_mapped_memory: bool,
     /// Write the ASM emulator output to a file instead of shared memory.
     pub asm_out_file: bool,
+    /// Run ASM services that are not fully sandboxed, instead of refusing them.
+    pub allow_unsandboxed_asm: bool,
     /// Verbosity level (`0` = quiet).
     pub verbose: u8,
     /// Constraint-debug selector (see the prover backend's debug info).

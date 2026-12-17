@@ -1,5 +1,6 @@
 use super::segments::{ActiveProgram, SegmentsClaim, SetOnDrop, SharedSegments};
 use super::stdio::{Launch, StdioService};
+use super::Sandbox;
 use crate::{
     process_prefix_for, sem_prefix_for, shm_prefix_for, AsmRunError, AsmRunnerOptions,
     MemoryOperationsResponse, MinimalTraceResponse, RomHistogramResponse,
@@ -270,11 +271,24 @@ impl AsmServices {
             segments,
         };
 
-        for service in &Self::SERVICES {
-            inner
+        // All are ready before any is checked: a service shut down before it is ready
+        // recreates its shutdown semaphore afterwards, and the teardown of a refusal waits for
+        // the one it replaced until it times out.
+        let mut sandboxes = [Sandbox::Unreported; 3];
+        for (service, sandbox) in Self::SERVICES.iter().zip(&mut sandboxes) {
+            *sandbox = inner
                 .service
                 .send_status_request(service)
-                .with_context(|| format!("Service {service} failed to respond to ping"))?;
+                .with_context(|| format!("Service {service} failed to respond to ping"))?
+                .sandbox;
+        }
+        for (service, sandbox) in Self::SERVICES.iter().zip(sandboxes) {
+            inner.service.check_sandbox(service, sandbox)?;
+        }
+        if sandboxes.iter().all(|sandbox| *sandbox == Sandbox::Full) {
+            tracing::info!(
+                "[{world_rank}] ASM services sandboxed: seccomp filter, files confined to /dev/shm"
+            );
         }
 
         Ok((AsmServices { inner: Arc::new(inner) }, claim))

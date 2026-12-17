@@ -394,6 +394,7 @@ impl<Out> EmbeddedClientBuilder<Out> {
             asm_opts.unlock_mapped_memory,         // unlock_mapped_memory
             asm_opts.asm_out_file,                 // asm_out_file
             asm_opts.no_auto_setup,                // no_auto_setup
+            asm_opts.require_sandbox,              // require_sandbox
             backend_opts.build_proofman_options(), // options
             false,                                 // is_distributed
             None,                                  // logging_config

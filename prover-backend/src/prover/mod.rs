@@ -52,6 +52,9 @@ pub struct AsmOptions {
     pub asm_out_file: bool,
     /// Run the ASM backend in distributed (multi-process) mode.
     pub is_distributed: bool,
+    /// Refuse ASM services that are not fully sandboxed, with a seccomp filter and their files
+    /// confined to `/dev/shm`, instead of warning about them.
+    pub require_sandbox: bool,
 }
 
 impl AsmOptions {
@@ -82,6 +85,12 @@ impl AsmOptions {
     /// Enable [`is_distributed`](Self::is_distributed).
     pub fn is_distributed(mut self) -> Self {
         self.is_distributed = true;
+        self
+    }
+
+    /// Enable [`require_sandbox`](Self::require_sandbox).
+    pub fn require_sandbox(mut self) -> Self {
+        self.require_sandbox = true;
         self
     }
 }

@@ -146,6 +146,28 @@ mod tests {
         assert_eq!(r.result, 3);
     }
 
+    /// The fourth word of a pong holds the flags of `sandbox_state` (emulator-asm/src/sandbox.hpp);
+    /// a binary built before the sandbox leaves it 0.
+    #[test]
+    fn a_pong_says_how_the_service_is_sandboxed() {
+        let r = PingResponse::from_response_payload([CMD_PING_RESPONSE_ID, 1, 4096, 0b111, 0]);
+        assert_eq!((r.generation_method, r.allocated_size), (1, 4096));
+        for (flags, sandbox) in [
+            (0b000, Sandbox::Unreported),
+            (0b001, Sandbox::Off),
+            (0b101, Sandbox::Off),
+            (0b011, Sandbox::SyscallsOnly),
+            (0b111, Sandbox::Full),
+        ] {
+            let r = PingResponse::from_response_payload([CMD_PING_RESPONSE_ID, 0, 0, flags, 0]);
+            assert_eq!(r.sandbox, sandbox, "flags {flags:#05b}");
+        }
+        assert_eq!(Sandbox::Full.shortfall(), None);
+        for lacking in [Sandbox::Unreported, Sandbox::Off, Sandbox::SyscallsOnly] {
+            assert!(lacking.shortfall().is_some(), "{lacking:?} says what it lacks");
+        }
+    }
+
     #[test]
     fn each_response_expects_its_own_command_id() {
         assert_eq!(PingResponse::RESPONSE_ID, CMD_PING_RESPONSE_ID);

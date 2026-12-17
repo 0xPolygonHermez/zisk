@@ -49,6 +49,18 @@ pub enum AsmRunError {
     /// Errors related to unexpected conditions, such as unwrapping an `Arc` that has been dropped.
     #[error("Arc unwrap failed")]
     ArcUnwrap,
+
+    /// A service is not fully sandboxed, which [`AsmRunnerOptions::require_sandbox`] requires.
+    /// It is stopped.
+    #[error("ASM service {service} ({binary}) is not fully sandboxed, as required: {why}")]
+    NotSandboxed {
+        /// The service, as its binary is named: `mo`, `mt` or `rh`.
+        service: String,
+        /// The service's binary.
+        binary: String,
+        /// What it lacks, and why.
+        why: &'static str,
+    },
 }
 
 /// Enum representing the level of tracing to be performed during assembly execution, with options for no tracing, basic tracing, and extended tracing.
@@ -88,6 +100,11 @@ pub struct AsmRunnerOptions {
 
     /// Enables or disables redirecting assembly output to a file, which can be useful for debugging or record-keeping.
     pub asm_out_file: bool,
+
+    /// Refuses, and stops, a service that is not fully sandboxed, with a seccomp filter and
+    /// its files confined to `/dev/shm`, instead of warning about it. See
+    /// `emulator-asm/src/sandbox.c`.
+    pub require_sandbox: bool,
 }
 
 impl Default for AsmRunnerOptions {
@@ -108,6 +125,7 @@ impl AsmRunnerOptions {
             local_rank: 0,
             unlock_mapped_memory: false,
             asm_out_file: false,
+            require_sandbox: false,
         }
     }
 
@@ -156,6 +174,12 @@ impl AsmRunnerOptions {
     /// Enables or disables redirecting assembly output to a file.
     pub fn with_asm_out_file(mut self, value: bool) -> Self {
         self.asm_out_file = value;
+        self
+    }
+
+    /// Refuses services that are not fully sandboxed; see [`Self::require_sandbox`].
+    pub fn with_require_sandbox(mut self, value: bool) -> Self {
+        self.require_sandbox = value;
         self
     }
 
@@ -235,6 +259,7 @@ mod tests {
         assert!(!o.keccak_trace);
         assert!(!o.unlock_mapped_memory);
         assert!(!o.asm_out_file);
+        assert!(!o.require_sandbox);
         assert_eq!(o.local_rank, 0);
         assert!(matches!(o.trace_level, AsmRunnerTraceLevel::None));
         // Default must equal `new()`.
@@ -252,10 +277,11 @@ mod tests {
             .with_local_rank(3)
             .with_unlock_mapped_memory(true)
             .with_asm_out_file(true)
+            .with_require_sandbox(true)
             .keccak_trace(true)
             .with_trace_level(AsmRunnerTraceLevel::ExtendedTrace);
         assert!(o.verbose && o.metrics && o.log_output);
-        assert!(o.unlock_mapped_memory && o.asm_out_file && o.keccak_trace);
+        assert!(o.unlock_mapped_memory && o.asm_out_file && o.keccak_trace && o.require_sandbox);
         assert_eq!(o.local_rank, 3);
         assert!(matches!(o.trace_level, AsmRunnerTraceLevel::ExtendedTrace));
     }
