@@ -249,9 +249,7 @@ impl StaticCounts {
                         }
                         ZiskOperationType::Keccak => totals.keccak += executions,
                         // Counted by the emulator (DMA, jump_dest) or not counted at all
-                        ZiskOperationType::Dma
-                        | ZiskOperationType::Evm
-                        | ZiskOperationType::PubOut => {}
+                        ZiskOperationType::Dma | ZiskOperationType::Evm => {}
                         other
                             if other > ZiskOperationType::Internal
                                 && other < ZiskOperationType::FcallParam =>

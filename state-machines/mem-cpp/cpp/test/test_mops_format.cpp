@@ -32,7 +32,7 @@ static const uint64_t WORDS[] = {
     0x3b3b3b3b3b3b3b3bull, 0x3c3c3c3c3c3c3c3cull, 0x3d3d3d3d3d3d3d3dull, 0x3e3e3e3e3e3e3e3eull,
     0xd5e6f02ea0200000ull, 0x0000000000000000ull, 0x0000000000000042ull, 0xc091a2d010000000ull,
     0x0000000000000042ull, 0x8800005010000000ull, 0x8091a2913ffffff8ull, 0xfffff82ec0000000ull,
-    0x0000000000000000ull, 0x4242424242424242ull
+    0x0000000000000000ull, 0x4242424242424242ull, 0x80000412c0410000ull
 };
 struct Expect { uint32_t len; uint64_t addr; uint32_t mode; int count; int64_t step; const char* name; };
 static const Expect EXPECT[] = {
@@ -55,6 +55,7 @@ static const Expect EXPECT[] = {
     {1u, 0x010000000ull, 0x28u, -1, 0x00000, "free-input read, light"},
     {1u, 0x13ffffff8ull, 0x08u, -1, 0x12345, "read_8 at the last word of RAM"},
     {3u, 0x0c0000000ull, 0x0fu, 1, 0xfffff, "value block, step field all ones (header bit 62)"},
+    {1u, 0x0c0410000ull, 0x09u, 32, -1, "public output reads 32, header only, step implicit"},
 };
 
 int main() {
@@ -68,14 +69,15 @@ int main() {
         const uint32_t len = mops_record_len(hdr);
         const MemCountersBusData d = mops_decode_record(&WORDS[k]);
         const uint32_t low = d.flags & 0x0F;
-        const bool block = low >= 0x0A && low != 0x0C && low != 0x0D;
+        const bool block = (low >= 0x0A && low != 0x0C && low != 0x0D) || low == MOPS_PUBLIC_OUTPUTS_READ;
         const int count = block ? (int)(d.flags >> MOPS_BLOCK_COUNT_SBITS) : -1;
         const uint32_t mode = block ? low : (d.flags & 0x3F);
         // The step, as the GPU planner reads it (the CPU decode above does not carry it): value
         // blocks keep it in the header above the flags bits, other blocks in the payload word.
         const uint32_t raw_low = (uint32_t)(hdr >> MOPS_MODE_SHIFT) & 0x0F;
         int64_t step;
-        if (raw_low == MOPS_BLOCK_VALUES) step = mops_values_step_field(hdr);
+        if (raw_low == MOPS_PUBLIC_OUTPUTS_READ) step = -1;
+        else if (raw_low == MOPS_BLOCK_VALUES) step = mops_values_step_field(hdr);
         else if (raw_low >= 0x0A && raw_low != 0x0C && raw_low != 0x0D)
             step = len == 2 ? (int64_t)mops_hdr_step_field(WORDS[k + 1]) : -1;
         else step = (int64_t)mops_hdr_step_field(hdr);

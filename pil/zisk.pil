@@ -200,7 +200,10 @@ airgroup Zisk {
     virtual DualRange(id: DUAL_RANGE_BYTE_ID, min1: 0, max1: P2_8-1, min2: 0, max2: P2_8-1) alias DualByte;
 
     // Public Inputs
+    // Each 64-bit public is the final content of the word at OUTPUT_ADDR + 8 * i. It is read from
+    // memory with an 8-byte load placed after every access of the execution (see
+    // global_mem_load_at_end), so the program publishes a value just by writing it there.
     for (int i = 0; i < PUBLIC_INPUTS_64_BITS; i++) {
-        direct_global_update_proves(OPERATION_BUS_ID, [OP_PUBOUT, i, 0, inputs[i*2], inputs[i*2 + 1], inputs[i*2], inputs[i*2 + 1]], surname: PIOP_SURNAME_DYNAMIC);
+        global_mem_load_at_end(addr: OUTPUT_ADDR + i * 8, value: [inputs[i*2], inputs[i*2 + 1]]);
     }
 }

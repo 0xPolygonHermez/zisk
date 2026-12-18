@@ -12,8 +12,9 @@ use crate::{
     frops_asm::{self, FropsCallSite, FropsOperand, FropsSpec},
     zisk_ops::ZiskOp,
     ZiskInst, ZiskRom, EXTRA_PARAMS_ADDR, FLOAT_LIB_ROM_ADDR, FREE_INPUT_ADDR, INPUT_ADDR, M64,
-    REGS_IN_MAIN_TO, ROM_ADDR, ROM_ENTRY, SRC_C, SRC_IMM, SRC_IND, SRC_MEM, SRC_REG, STORE_IND,
-    STORE_MEM, STORE_NONE, STORE_REG, UART_ADDR, ZISKLIB_ROM_ADDR,
+    OUTPUT_ADDR, PUBLIC_OUTPUT_WORDS, REGS_IN_MAIN_TO, ROM_ADDR, ROM_ENTRY, SRC_C, SRC_IMM,
+    SRC_IND, SRC_MEM, SRC_REG, STORE_IND, STORE_MEM, STORE_NONE, STORE_REG, UART_ADDR,
+    ZISKLIB_ROM_ADDR,
 };
 use crate::{
     zisk_ops::blake2b_gap_is_provable, BLAKE2B_RD_CHAIN, BLAKE2B_ROUND_MASK, BLAKE2B_WR_CHAIN,
@@ -187,6 +188,10 @@ const F_MOPS_READ_8_VALUE: u64 = (0x28 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 const F_MOPS_ALIGNED_WRITE: u64 = (0x0D << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 // const F_MOPS_ALIGNED_BLOCK_READ: u64 = 0x0000_000E_0000_0000;
 const F_MOPS_ALIGNED_BLOCK_WRITE: u64 = (0x0F << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
+/// The public output reads: a block read of `count` words at `OUTPUT_ADDR`, emitted by the END
+/// instruction, whose step is `PUBLIC_OUTPUTS_MAIN_STEP` (not one of the chunk). A header word in
+/// both forms: the step is implicit.
+const F_MOPS_PUBLIC_OUTPUTS_READ: u64 = (0x09 << F_MOPS_MODE_SHIFT) | F_MOPS_TAG;
 // Light form: a write header without a value word, a block header without a step word.
 const F_MOPS_NO_VALUE_BIT: u64 = 59;
 const F_MOPS_NO_PAYLOAD_BIT: u64 = 62;
@@ -2877,6 +2882,7 @@ impl ZiskRom2Asm {
             *code +=
                 &format!("\tdec {} {}\n", REG_STEP, ctx.comment_str("decrement step count down"));
             if instruction.end {
+                Self::public_outputs_at_end(ctx, code);
                 *code += &format!("\tmov {}, 1 {}\n", ctx.mem_end, ctx.comment_str("end = 1"));
                 *code += &format!(
                     "\tmov {}, 0x{:08x} {}\n",
@@ -2918,6 +2924,7 @@ impl ZiskRom2Asm {
         }
         if ctx.fast() || ctx.rom_histogram() || ctx.op_counts() {
             if instruction.end {
+                Self::public_outputs_at_end(ctx, code);
                 *code += &format!("\tmov {}, 1 {}\n", ctx.mem_end, ctx.comment_str("end = 1"));
             }
             Self::set_pc(ctx, instruction, code, "nz", rom);
@@ -2993,7 +3000,6 @@ impl ZiskRom2Asm {
 
         match zisk_op {
             ZiskOp::CopyB
-            | ZiskOp::PubOut
             | ZiskOp::FcallParam
             | ZiskOp::Fcall
             | ZiskOp::FcallGet
@@ -5920,13 +5926,6 @@ impl ZiskRom2Asm {
                 ctx.c.is_saved = true;
                 ctx.flag_is_always_zero = true;
             }
-            ZiskOp::PubOut => {
-                assert!(ctx.store_b_in_c);
-                ctx.c.is_constant = ctx.b.is_constant;
-                ctx.c.constant_value = ctx.b.constant_value;
-                ctx.c.is_saved = true;
-                ctx.flag_is_always_zero = true;
-            }
             ZiskOp::Arith256 => {
                 *code += &ctx.full_line_comment("Arith256".to_string());
 
@@ -8639,6 +8638,51 @@ impl ZiskRom2Asm {
             Self::mops_store_record(ctx, code, REG_VALUE, Some("rcx"));
         } else {
             *code += &format!("\tor {REG_VALUE}, rcx {}\n", ctx.comment_str("header |= step bits"));
+            Self::mops_store_record(ctx, code, REG_VALUE, None);
+        }
+    }
+
+    /// The public output reads of the END instruction: the global constraint of `zisk.pil` reads
+    /// the `PUBLIC_OUTPUT_WORDS` words at `OUTPUT_ADDR` at `PUBLIC_OUTPUTS_MAIN_STEP`, after every
+    /// access of the execution. The minimal trace gets their values at the end of the last chunk;
+    /// the memory-ops trace one `PUBLIC_OUTPUTS_READ` record; op counts a RAM row each, since they
+    /// never share a dual row.
+    fn public_outputs_at_end(ctx: &mut ZiskAsmContext, code: &mut String) {
+        if ctx.minimal_trace() {
+            *code += &ctx.full_line_comment("Public output reads".to_string());
+            *code += &format!(
+                "\tmov {REG_ADDRESS}, 0x{OUTPUT_ADDR:x} {}\n",
+                ctx.comment_str("address = OUTPUT_ADDR")
+            );
+            for i in 0..PUBLIC_OUTPUT_WORDS {
+                *code += &format!(
+                    "\tmov {REG_VALUE}, [{REG_ADDRESS} + {}] {}\n",
+                    i * 8,
+                    ctx.comment(format!("value = output[{i}]"))
+                );
+                *code += &format!(
+                    "\tmov [{REG_MEM_READS_ADDRESS} + {REG_MEM_READS_SIZE}*8 + {}], {REG_VALUE} {}\n",
+                    i * 8,
+                    ctx.comment(format!("mem_reads[@+size*8+{}] = value", i * 8))
+                );
+            }
+            *code += &format!(
+                "\tadd {REG_MEM_READS_SIZE}, {PUBLIC_OUTPUT_WORDS} {}\n",
+                ctx.comment_str("mem_reads_size += PUBLIC_OUTPUT_WORDS")
+            );
+        } else if ctx.op_counts() {
+            *code += &format!(
+                "\tadd {OP_COUNTS_REG_ROWS}, {PUBLIC_OUTPUT_WORDS} {}\n",
+                ctx.comment_str("op counts: a RAM row per public output read")
+            );
+        } else if ctx.mem_op() {
+            *code += &format!(
+                "\tmov {REG_VALUE}, 0x{:x} {}\n",
+                F_MOPS_PUBLIC_OUTPUTS_READ
+                    | (PUBLIC_OUTPUT_WORDS << F_MOPS_BLOCK_LENGTH_SHIFT)
+                    | OUTPUT_ADDR,
+                ctx.comment_str("value = public outputs read record")
+            );
             Self::mops_store_record(ctx, code, REG_VALUE, None);
         }
     }

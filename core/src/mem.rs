@@ -262,6 +262,9 @@ pub const SYS_SIZE: u64 = 0x10000;
 pub const OUTPUT_ADDR: u64 = SYS_ADDR + SYS_SIZE;
 /// Size of the output RW memory
 pub const OUTPUT_MAX_SIZE: u64 = 0x20000; // 128K
+/// Number of 64-bit words of the output area that become the proof's public outputs: the global
+/// constraint of `zisk.pil` reads them from memory at `PUBLIC_OUTPUTS_MAIN_STEP`.
+pub const PUBLIC_OUTPUT_WORDS: u64 = 32;
 /// First general purpose RW memory address: .data, .bss and the heap of the guest, after the
 /// float library and ZisK library RAM regions
 pub const GENERAL_RAM_ADDR: u64 = ZISKLIB_RAM_ADDR + ZISKLIB_RAM_SIZE;

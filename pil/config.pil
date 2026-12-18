@@ -6,3 +6,5 @@ const int REG_STEP_BITS = MAIN_STEP_BITS + 2;
 const int ADDR_BITS = 33;
 const int ADDR_W_BITS = ADDR_BITS - 3;
 const int EXTRA_PARAMS_ADDR = 0xC0400F00;
+// Public outputs area: RAM_ADDR + STACK_SIZE + SYS_SIZE, must match OUTPUT_ADDR in core/src/mem.rs.
+const int OUTPUT_ADDR = 0xC041_0000;

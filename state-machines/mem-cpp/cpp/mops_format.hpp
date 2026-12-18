@@ -42,6 +42,7 @@
 //   READ_8_VALUE                           header, value          (the free-input word's read, see below)
 //   block read                             header, step field     (the payload word holds the step
 //                                                                  field at bits 39-58, tag clear)
+//   public output reads (0x09)             header                 (both forms, step implicit)
 //   block write = BLOCK_VALUES (0x07)      header, mask, value[0..n)
 //        header: aligned address | 0x07 at 33 | n at bits 37-42 (n <= 63) | step field at bits
 //        43-62 (slot 3); mask: bit i = bit 63 of value[i]; the values with bit 63 cleared. A block
@@ -76,6 +77,14 @@
 #define MOPS_ALIGNED_BLOCK_READ 0x0E
 #define MOPS_ALIGNED_BLOCK_WRITE 0x0F
 #define MOPS_BLOCK_VALUES 0x07
+// The public output reads (core/src/zisk_rom_2_asm.rs, F_MOPS_PUBLIC_OUTPUTS_READ): a block read of
+// `count` aligned words at OUTPUT_ADDR, the last record of the last chunk, emitted by the END
+// instruction. Its step is not one of the chunk but PUBLIC_OUTPUTS_MEM_STEP (slot 2 of main step
+// 2^36 - 1), so it is a header word in both forms and its reads never pair as dual with an
+// earlier access of the chunk: the pending row of the address closes and each read takes a row.
+#define MOPS_PUBLIC_OUTPUTS_READ 0x09
+// Mem step of the public output reads: 1 + 4 * (2^36 - 1) + 2 (mem-common PUBLIC_OUTPUTS_MEM_STEP)
+#define MOPS_PUBLIC_OUTPUTS_MEM_STEP ((1ULL << 38) - 1)
 // Field positions of the header word, see above
 #define MOPS_ADDR_BITS 33
 #define MOPS_ADDR_MASK ((1ULL << MOPS_ADDR_BITS) - 1)
@@ -105,7 +114,7 @@ MOPS_HD uint32_t mops_record_len(uint64_t hdr) {
     const uint32_t mode = (uint32_t)(hdr >> MOPS_MODE_SHIFT) & 0x3F;
     const uint32_t low  = mode & 0x0F;
     const int single = (low == 1 || low == 2 || low == 4 || low == 8);
-    if (low == MOPS_ALIGNED_READ) return 1;
+    if (low == MOPS_ALIGNED_READ || low == MOPS_PUBLIC_OUTPUTS_READ) return 1;
     if (mode == MOPS_READ_8_VALUE) return ((hdr >> MOPS_NO_VALUE_BIT) & 1) ? 1 : 2;
     if (single && (mode & MOPS_WRITE_FLAG) == 0) return 1;
     if (single || low == MOPS_ALIGNED_WRITE) return ((hdr >> MOPS_NO_VALUE_BIT) & 1) ? 1 : 2;
@@ -116,7 +125,7 @@ MOPS_HD uint32_t mops_record_len(uint64_t hdr) {
 MOPS_HD int mops_record_is_light(uint64_t hdr) {
     const uint32_t low = (uint32_t)(hdr >> MOPS_MODE_SHIFT) & 0x0F;
     if (((uint32_t)(hdr >> MOPS_MODE_SHIFT) & 0x3F) == MOPS_READ_8_VALUE) return (int)((hdr >> MOPS_NO_VALUE_BIT) & 1);
-    if (low == MOPS_BLOCK_VALUES || low == MOPS_ALIGNED_READ) return 0;
+    if (low == MOPS_BLOCK_VALUES || low == MOPS_ALIGNED_READ || low == MOPS_PUBLIC_OUTPUTS_READ) return 0;
     if (low == 1 || low == 2 || low == 4 || low == 8 || low == MOPS_ALIGNED_WRITE) return (int)((hdr >> MOPS_NO_VALUE_BIT) & 1);
     return (int)((hdr >> MOPS_NO_PAYLOAD_BIT) & 1);
 }

@@ -18,9 +18,9 @@ use zisk_core::zisk_ops::ZiskOp;
 use zisk_core::SRC_SP;
 use zisk_core::{
     EmulationMode, InstContext, Mem, ZiskInst, ZiskOperationType, ZiskRom, FREG_F0, FREG_INST,
-    FREG_RA, FREG_X0, OUTPUT_ADDR, RAM_ADDR, REGS_IN_MAIN_TO, REGS_IN_MAIN_TOTAL_NUMBER, ROM_ENTRY,
-    SRC_C, SRC_IMM, SRC_IND, SRC_MEM, SRC_REG, STORE_IND, STORE_MEM, STORE_NONE, STORE_REG,
-    SYS_ADDR,
+    FREG_RA, FREG_X0, OUTPUT_ADDR, PUBLIC_OUTPUT_WORDS, RAM_ADDR, REGS_IN_MAIN_TO,
+    REGS_IN_MAIN_TOTAL_NUMBER, ROM_ENTRY, SRC_C, SRC_IMM, SRC_IND, SRC_MEM, SRC_REG, STORE_IND,
+    STORE_MEM, STORE_NONE, STORE_REG, SYS_ADDR,
 };
 use zisk_pil::{IndexedFill, MainTraceRowOps};
 use zisk_riscv::RiscVRegisters;
@@ -2411,6 +2411,9 @@ impl<'a> Emu<'a> {
 
         // If this is the last instruction, stop executing
         self.ctx.inst_ctx.end = instruction.end;
+        if instruction.end {
+            self.public_outputs_mem_reads_generate(mem_reads);
+        }
 
         emu_full_trace_vec.last_c = self.ctx.inst_ctx.c;
         emu_full_trace_vec.end = self.ctx.inst_ctx.end;
@@ -2456,6 +2459,33 @@ impl<'a> Emu<'a> {
 
         // Increment step counter
         self.ctx.inst_ctx.step += 1;
+    }
+
+    /// Appends the public output words to the minimal trace of the chunk that runs the END
+    /// instruction. The global constraint of `zisk.pil` reads them from memory after the whole
+    /// execution (`PUBLIC_OUTPUTS_MAIN_STEP`); the replay of the chunk sends these reads to the
+    /// memory bus, and the public outputs are taken from them.
+    #[inline(always)]
+    fn public_outputs_mem_reads_generate(&self, mem_reads: &mut Vec<u64>) {
+        for index in 0..PUBLIC_OUTPUT_WORDS {
+            mem_reads.push(self.ctx.inst_ctx.mem.read(OUTPUT_ADDR + 8 * index, 8));
+        }
+    }
+
+    /// Consumes the public output words that follow the END instruction in the minimal trace
+    /// and sends their reads to the memory bus.
+    #[inline(always)]
+    fn public_outputs_mem_reads_consume_databus<T, DB: DataBusTrait<u64, T>>(
+        mem_reads: &[u64],
+        mem_reads_index: &mut usize,
+        data_bus: &mut DB,
+    ) {
+        for index in 0..PUBLIC_OUTPUT_WORDS {
+            let value = mem_reads[*mem_reads_index];
+            *mem_reads_index += 1;
+            let payload = MemHelpers::public_output_load(index, value);
+            data_bus.write_to_bus(MEM_BUS_ID, &payload, &[]);
+        }
     }
 
     /// Performs one single step of the emulation
@@ -2527,6 +2557,9 @@ impl<'a> Emu<'a> {
         self.set_sp(instruction);
         self.set_pc(instruction);
         self.ctx.inst_ctx.end = instruction.end;
+        if instruction.end {
+            Self::public_outputs_mem_reads_consume_databus(mem_reads, mem_reads_index, data_bus);
+        }
 
         self.ctx.inst_ctx.step += 1;
         //trace_step.steps += 1;
@@ -2599,6 +2632,10 @@ impl<'a> Emu<'a> {
         self.set_sp(instruction);
         self.set_pc(instruction);
         self.ctx.inst_ctx.end = instruction.end;
+        if instruction.end {
+            // The public output reads are counted from the memory-ops trace on this path
+            *mem_reads_index += PUBLIC_OUTPUT_WORDS as usize;
+        }
 
         self.ctx.inst_ctx.step += 1;
         //trace_step.steps += 1;
@@ -2744,6 +2781,9 @@ impl<'a> Emu<'a> {
         self.set_sp(instruction);
         self.set_pc(instruction);
         self.ctx.inst_ctx.end = instruction.end;
+        if instruction.end {
+            Self::public_outputs_mem_reads_consume_databus(mem_reads, mem_reads_index, data_bus);
+        }
 
         self.ctx.inst_ctx.step += 1;
 

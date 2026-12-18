@@ -6,7 +6,7 @@
 //!      against it, closed it, and pushed the bus onto a shared `Vec`;
 //!   2. collected errors from any failed task into a side `Vec`;
 //!   3. after the scope ended, sorted the per-chunk results by
-//!      `ChunkId`, drained `pub_outs` from each bus, and flattened
+//!      `ChunkId` and flattened
 //!      `into_devices` into `CountersChunkMetrics`.
 //!
 //! This module pulls steps 1–3 out so:
@@ -33,7 +33,6 @@ use ziskemu::ZiskEmulator;
 
 use crate::{
     error::{ExecutorError, ExecutorResult},
-    pub_outs_collector::PubOutsCollector,
     CountersChunkMetrics, StaticDataBus,
 };
 
@@ -44,8 +43,7 @@ use crate::{
 ///   * during the scope, rayon tasks call
 ///     [`Self::process_chunk`] once per chunk;
 ///   * after the scope, the caller calls [`Self::finalize`] to drain
-///     the collected per-chunk buses into chunk-indexed counters and
-///     accumulated `pub_outs`.
+///     the collected per-chunk buses into chunk-indexed counters.
 pub struct MtChunkProcessor<F: PrimeField64> {
     /// Per-chunk databuses, pushed in arbitrary order. `finalize` sorts
     /// by `ChunkId` before draining.
@@ -94,13 +92,11 @@ impl<F: PrimeField64> MtChunkProcessor<F> {
         }
     }
 
-    /// Drain recorded results into chunk-indexed counters + accumulated
-    /// `pub_outs`. Consumes `self`.
+    /// Drain recorded results into chunk-indexed counters. Consumes `self`.
     ///
     /// Returns the combined error log if any chunk task recorded a
-    /// failure; otherwise returns sorted-by-chunk counters and the
-    /// concatenated `pub_outs`.
-    pub fn finalize(self) -> ExecutorResult<(CountersChunkMetrics, PubOutsCollector)> {
+    /// failure; otherwise returns sorted-by-chunk counters.
+    pub fn finalize(self) -> ExecutorResult<CountersChunkMetrics> {
         let err_vec = self
             .errors
             .into_inner()
@@ -123,10 +119,8 @@ impl<F: PrimeField64> MtChunkProcessor<F> {
         data_buses.sort_by_key(|(chunk_id, _)| chunk_id.0);
 
         let mut counters: CountersChunkMetrics = HashMap::new();
-        let mut pub_outs = PubOutsCollector::new();
 
-        for (chunk_id, mut data_bus) in data_buses {
-            pub_outs.0.extend(data_bus.take_pub_outs().0);
+        for (chunk_id, data_bus) in data_buses {
             let databus_counters = data_bus.into_devices(false);
 
             for (idx, counter) in databus_counters.into_iter() {
@@ -134,7 +128,7 @@ impl<F: PrimeField64> MtChunkProcessor<F> {
             }
         }
 
-        Ok((counters, pub_outs))
+        Ok(counters)
     }
 
     /// Helper: append a pre-formatted error message to the internal
@@ -173,17 +167,15 @@ mod tests {
     #[test]
     fn new_processor_finalizes_to_empty() {
         let p: MtChunkProcessor<F> = MtChunkProcessor::new();
-        let (counters, pub_outs) = p.finalize().expect("empty processor finalizes Ok");
+        let counters = p.finalize().expect("empty processor finalizes Ok");
         assert!(counters.is_empty(), "no chunks recorded → no counters");
-        assert!(pub_outs.0.is_empty(), "no chunks recorded → no pub_outs");
     }
 
     #[test]
     fn default_matches_new() {
         let p: MtChunkProcessor<F> = MtChunkProcessor::default();
-        let (counters, pub_outs) = p.finalize().expect("default ok");
+        let counters = p.finalize().expect("default ok");
         assert!(counters.is_empty());
-        assert!(pub_outs.0.is_empty());
     }
 
     #[test]

@@ -6,9 +6,10 @@
 //! indirect-call table, control cells, linear memory and the call/operand stack), and pick which
 //! of the 32 Zisk registers play which role.
 
-use zisk_core::{GENERAL_RAM_ADDR, PC_REACH_END, RAM_ADDR, RAM_SIZE};
+use zisk_core::{GENERAL_RAM_ADDR, PC_REACH_END, PUBLIC_OUTPUT_WORDS, RAM_ADDR, RAM_SIZE};
 
-pub const WASM_PUBLIC_OUTPUT_BYTES: u64 = 32 * 8;
+/// Bytes of the output region that become public outputs (read by the END instruction).
+pub const WASM_PUBLIC_OUTPUT_BYTES: u64 = PUBLIC_OUTPUT_WORDS * 8;
 
 /// Base of the Zisk general-purpose RW region, i.e. the first address above the output region
 /// and the float / ZisK library RAM. The wasm runtime areas below are carved out of it.

@@ -82,6 +82,9 @@ constexpr uint32_t POT_KIND_UNKNOWN = 3;
 constexpr uint32_t POT_META_OFF_SHIFT   = 2;
 constexpr uint32_t POT_META_WIDTH_SHIFT = 5;
 constexpr uint32_t POT_META_STEP_SHIFT  = 9;
+// Above the 20-bit step field (bits 9-28): the access is a public output read
+// (MOPS_PUBLIC_OUTPUTS_READ), whose mem step is MOPS_PUBLIC_OUTPUTS_MEM_STEP, not one of the chunk.
+constexpr uint32_t POT_META_PUBLIC_OUTPUT = 1u << 29;
 static_assert(MOPS_STEP_SHIFT + MOPS_STEP_FIELD_BITS <= MOPS_NO_VALUE_BIT, "step field must fit op_flags()");
 static_assert(MOPS_VALUES_STEP_SHIFT + MOPS_STEP_FIELD_BITS <= 63, "value-block step must end below the tag");
 // Step field of a record: bits 39-58 of the header for non-block modes, of the payload for blocks.
@@ -255,6 +258,14 @@ bool decode(MemOp op,
         case MOPS_BLOCK_VALUES + 0x20: case MOPS_BLOCK_VALUES + 0x30:
             *count_out = (op_flags(op) >> MOPS_BLOCK_COUNT_SBITS) & 63u; return true;
 
+        case MOPS_PUBLIC_OUTPUTS_READ + 0x00: case MOPS_PUBLIC_OUTPUTS_READ + 0x10:
+        case MOPS_PUBLIC_OUTPUTS_READ + 0x20: case MOPS_PUBLIC_OUTPUTS_READ + 0x30:
+            if (op_addr(op) & 0x07u) {
+                atomicOr(d_invalid_mode_flag, INVALID_ADDRESS);
+                *count_out = 0; return false;
+            }
+            *count_out = op_flags(op) >> MOPS_BLOCK_COUNT_SBITS; return true;
+
         default:
             atomicOr(d_invalid_mode_flag, INVALID_MODE);
             *count_out = 0;
@@ -287,6 +298,16 @@ void emit_one_r(uint64_t aligned, PotentialEmit* out, uint32_t step, uint64_t ta
     out[0].aligned_addr_packed = pack_aligned(aligned);
     out[0].meta  = pot_meta(POT_KIND_READ, 0, 0, step);
     out[0].value = tag;   // a read's value field: the old-word slot of its MemAlign access, or 0
+}
+
+// A public output read: a read for the witness (kind and value), but always a row of its own for the
+// pairing (POT_FLAG_KIND_W, which only the RAM sort key reads), since its step is far after the
+// chunk's and the Mem air pairs only accesses of one chunk.
+__device__ __forceinline__
+void emit_public_output_r(uint64_t aligned, PotentialEmit* out) {
+    out[0].aligned_addr_packed = pack_aligned(aligned) | POT_FLAG_KIND_W;
+    out[0].meta  = pot_meta(POT_KIND_READ, 0, 0, 0) | POT_META_PUBLIC_OUTPUT;
+    out[0].value = 0;
 }
 
 __device__ __forceinline__
@@ -417,6 +438,13 @@ void decode_emit_inline(MemOp op, PotentialEmit* out, bool skip_block, const uin
             const uint32_t count = op_flags(op) >> MOPS_BLOCK_COUNT_SBITS;
             const uint32_t bstep = mops_step_field(op, true);
             for (uint32_t i = 0; i < count; i++) emit_one_w(addr + i * 8, out + i, bstep, POT_KIND_UNKNOWN, 0);
+            break;
+        }
+        case MOPS_PUBLIC_OUTPUTS_READ + 0x00: case MOPS_PUBLIC_OUTPUTS_READ + 0x10:
+        case MOPS_PUBLIC_OUTPUTS_READ + 0x20: case MOPS_PUBLIC_OUTPUTS_READ + 0x30: {
+            if (addr & 0x07u) break;   // rejected by decode()
+            const uint32_t count = op_flags(op) >> MOPS_BLOCK_COUNT_SBITS;
+            for (uint32_t i = 0; i < count; i++) emit_public_output_r(addr + i * 8, out + i);
             break;
         }
         case MOPS_BLOCK_VALUES + 0x00: case MOPS_BLOCK_VALUES + 0x10:
@@ -670,9 +698,10 @@ __global__ void retain_ram_kernel(const PotentialEmit* __restrict__ d_potentials
     const uint32_t pos = d_sorted_packed[t] & 0x7FFFFFFFu;
     const PotentialEmit p = d_potentials[pos];
     const size_t k = base + t;
-    const uint32_t field = p.meta >> POT_META_STEP_SHIFT;             // (step_in_chunk << 2) | slot
+    const uint32_t field = (p.meta & ~POT_META_PUBLIC_OUTPUT) >> POT_META_STEP_SHIFT;   // (step_in_chunk << 2) | slot
     const uint64_t main_step = ((uint64_t)chunk << chunk_size_bits) + (field >> 2);
-    const uint64_t mem_step  = 1ull + (main_step << 2) + (field & 3u);
+    const uint64_t mem_step  = (p.meta & POT_META_PUBLIC_OUTPUT) ? MOPS_PUBLIC_OUTPUTS_MEM_STEP
+                                                                 : 1ull + (main_step << 2) + (field & 3u);
     const uint64_t kind  = p.meta & 3u;
     const uint64_t off   = (p.meta >> POT_META_OFF_SHIFT) & 7u;
     const uint64_t width = (p.meta >> POT_META_WIDTH_SHIFT) & 15u;
@@ -693,9 +722,10 @@ __global__ void retain_other_kernel(const PotentialEmit* __restrict__ d_potentia
     const uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n || d_flag[i] == 0) return;
     const PotentialEmit p = d_potentials[i];
-    const uint32_t field = p.meta >> POT_META_STEP_SHIFT;
+    const uint32_t field = (p.meta & ~POT_META_PUBLIC_OUTPUT) >> POT_META_STEP_SHIFT;
     const uint64_t main_step = ((uint64_t)chunk << chunk_size_bits) + (field >> 2);
-    const uint64_t mem_step  = 1ull + (main_step << 2) + (field & 3u);
+    const uint64_t mem_step  = (p.meta & POT_META_PUBLIC_OUTPUT) ? MOPS_PUBLIC_OUTPUTS_MEM_STEP
+                                                                 : 1ull + (main_step << 2) + (field & 3u);
     const uint64_t kind  = p.meta & 3u;
     const uint64_t off   = (p.meta >> POT_META_OFF_SHIFT) & 7u;
     const uint64_t width = (p.meta >> POT_META_WIDTH_SHIFT) & 15u;

@@ -86,6 +86,7 @@ public:
     inline void update_addr_count(uint32_t &count, bool is_aligned, bool is_write, bool is_ram);
     inline uint32_t init_addr_count(bool is_aligned, bool is_write, bool is_ram);
     void incr_counter(uint64_t addr, uint32_t chunk_id, bool is_aligned, bool is_write);
+    void incr_counter_public_output(uint64_t addr, uint32_t chunk_id);
     inline uint32_t incr_st_counter_aligned(uint32_t count, bool is_write);
     inline uint32_t incr_st_counter_unaligned(uint32_t count, bool is_write);
 

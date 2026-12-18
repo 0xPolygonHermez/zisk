@@ -17,6 +17,8 @@ mod gpu_mem_witness;
 mod gpu_mem_witness_stub;
 #[cfg(all(test, gpu))]
 mod plan_edge_tests;
+#[cfg(test)]
+mod public_outputs_tests;
 
 pub use mem_checkpoints::*;
 pub use mem_planner::*;

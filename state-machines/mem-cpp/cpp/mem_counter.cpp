@@ -230,6 +230,21 @@ void MemCounter::execute_chunk(uint32_t chunk_id, const MemCountersBusData *chun
                 break;
             }
 
+            case MOPS_PUBLIC_OUTPUTS_READ: {
+                assert((addr & 0x07) == 0);
+                const uint32_t count = chunk_data->flags >> MOPS_BLOCK_COUNT_SBITS;
+                uint64_t to_addr = addr + (uint64_t)count * 8;
+                uint64_t c_addr = (addr & ~(uint64_t)ADDR_MASK) + addr_mask;
+                if (c_addr < addr) {
+                    c_addr += (MAX_THREADS * 8);
+                }
+                while (c_addr < to_addr) {
+                    incr_counter_public_output(c_addr, chunk_id);
+                    c_addr += (MAX_THREADS * 8);
+                }
+                break;
+            }
+
             case MOPS_ALIGNED_BLOCK_READ:
             case MOPS_ALIGNED_BLOCK_WRITE: {
                 assert((addr & 0x07) == 0);
@@ -330,6 +345,21 @@ void MemCounter::incr_counter(uint64_t addr, uint32_t chunk_id, bool is_aligned,
         addr_slots[pos + 3] = init_addr_count(is_aligned, is_write, is_ram);
         addr_count_table[offset].pos = pos + 2;
     }
+}
+
+// A public output read (MOPS_PUBLIC_OUTPUTS_READ): an aligned RAM read that never shares a dual row.
+// If the address was accessed in this chunk, its pending row closes and the read takes one more,
+// leaving no pending state (MemCounters::public_output_counter in mem-common). Otherwise it is
+// the address's only access in the chunk, a read whose row closes at the end like any other.
+void MemCounter::incr_counter_public_output(uint64_t addr, uint32_t chunk_id) {
+    uint32_t offset = addr_to_offset(addr, current_chunk);
+    uint32_t pos = addr_count_table[offset].pos;
+    if (pos != 0 && addr_slots[pos] == chunk_id) {
+        uint32_t &count = addr_slots[pos + 1];
+        count = (count & ST_X_TO_INI_MASK) + ((count >> ST_BITS_OFFSET) ? 1 : 0) + 1;
+        return;
+    }
+    incr_counter(addr, chunk_id, true, false);
 }
 
 void MemCounter::update_addr_count(uint32_t &count, bool is_aligned, bool is_write, bool is_ram) {

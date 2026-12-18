@@ -168,6 +168,22 @@ impl MemCounters {
             }
         }
     }
+    /// Counts a public output read (an aligned 8-byte load at `PUBLIC_OUTPUTS_MEM_STEP`). It sits
+    /// in the last chunk but far outside it in steps, so it cannot share a dual row with an
+    /// earlier access: the pending access of the address closes its own row, and the read takes
+    /// one more. It is the last access of its address, so it leaves no pending state.
+    #[inline(always)]
+    pub fn public_output_counter(count: u32) -> u32 {
+        Self::close_st_counter(count) + 1
+    }
+    fn public_output_measure(&mut self, addr_w: u32, is_dual: bool) {
+        self.addr
+            .entry(addr_w)
+            .and_modify(|count| {
+                *count = if is_dual { Self::public_output_counter(*count) } else { *count + 1 };
+            })
+            .or_insert(1);
+    }
     fn close_st_counter(count: u32) -> u32 {
         match (count >> ST_BITS_OFFSET) as u8 {
             ST_INI => count,
@@ -180,6 +196,11 @@ impl MemCounters {
         let bytes = MemBusData::get_bytes(data);
         let addr_w = MemHelpers::get_addr_w(addr);
         let is_dual = MemHelpers::is_dual(addr);
+
+        if MemHelpers::is_public_output_step(MemBusData::get_step(data)) {
+            self.public_output_measure(addr_w, is_dual);
+            return;
+        }
 
         if MemHelpers::is_aligned(addr, bytes) {
             if is_dual {

@@ -409,12 +409,12 @@ fn padding_after_an_access_to_the_last_word_of_memory_stays_inside_it() {
 }
 
 /// @[last_step_bound]: the two chunks the segment hands over rebuild the step, and the largest
-/// step a memory operation can carry -- the last main step is END, which touches no memory --
+/// step a memory operation can carry -- the public output reads, slot 2 of the last main step --
 /// still fits them, so no extra bit is needed.
 #[test]
 fn the_last_step_splits_into_two_range_checked_chunks() {
-    assert_eq!(MAX_MEM_STEP, (1 << 38) - 4);
-    for step in [0u64, 1, (1 << 22) - 1, 1 << 22, (1 << 38) - 5, MAX_MEM_STEP] {
+    assert_eq!(MAX_MEM_STEP, (1 << 38) - 1);
+    for step in [0u64, 1, (1 << 22) - 1, 1 << 22, (1 << 38) - 2, MAX_MEM_STEP] {
         let [low, high] = split_last_step(step);
         assert!(low < 1 << 22 && high < 1 << 16, "step {step}: a chunk is out of its range");
         assert_eq!(

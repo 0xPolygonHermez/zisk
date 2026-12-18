@@ -110,6 +110,25 @@ impl MemModuleCollector {
         }
     }
 
+    /// Closes the dual row left open by the last access of `addr_w`, before a public output read
+    /// of it. That read is in the last chunk but its step is far after every access of the
+    /// execution, so it never shares a dual row: the counters close the pending row and give the
+    /// read a row of its own (`MemCounters::public_output_counter`), and the skip and to_count
+    /// of the check point are in those rows. The read itself then starts from `Ini`.
+    fn close_pending_dual(&mut self, addr_w: u32) {
+        if addr_w == self.mem_check_point.from_addr && self.skip > 0 {
+            if self.state_from != DualState::Ini {
+                self.state_from = DualState::Ini;
+                self.skip -= 1;
+            }
+            return;
+        }
+        if addr_w == self.mem_check_point.to_addr && self.state_to != DualState::Ini {
+            self.state_to = DualState::Ini;
+            self.to_count = self.to_count.saturating_sub(1);
+        }
+    }
+
     fn discard_align_addr(&mut self, addr_w: u32) -> bool {
         // Check if the address is out of the range of the current checkpoint, or
         // out of memory area.
@@ -496,6 +515,9 @@ impl MemModuleCollector {
             }
 
             let is_write = MemHelpers::is_write(MemBusData::get_op(data));
+            if self.is_dual && MemHelpers::is_public_output_step(MemBusData::get_step(data)) {
+                self.close_pending_dual(addr_w);
+            }
             let action = self.action_addr(addr_w, is_write);
             if action != InputAction::Discard {
                 let step = MemBusData::get_step(data);
@@ -596,5 +618,121 @@ mod tests {
         let collector = MemModuleCollector::new(&check_point, 0, SegmentId(0), true, false);
         assert_eq!(MemModuleCollector::reserved_inputs(&check_point), 1400);
         assert_eq!(collector.inputs.capacity(), MemModuleCollector::reserved_inputs(&check_point));
+    }
+
+    use zisk_common::MEM_BUS_ID;
+    use zisk_core::{OUTPUT_ADDR, PUBLIC_OUTPUTS_MAIN_STEP};
+    use zisk_sm_mem_common::{MemCounters, PUBLIC_OUTPUTS_MEM_STEP};
+
+    /// One access of the test address: (is_write, mem step).
+    type Access = (bool, u64);
+
+    /// The bus payload of an aligned access of `OUTPUT_ADDR`; a step of `PUBLIC_OUTPUTS_MEM_STEP`
+    /// is the public output read.
+    fn payload(&(is_write, step): &Access) -> [u64; 7] {
+        if step == PUBLIC_OUTPUTS_MEM_STEP {
+            return MemHelpers::public_output_load(0, 0x5EED);
+        }
+        let main_step = MemHelpers::mem_step_to_main_step(step);
+        if is_write {
+            MemHelpers::mem_write(OUTPUT_ADDR, main_step, 2, 8, step, [0, 0])
+        } else {
+            MemHelpers::mem_load(OUTPUT_ADDR, main_step, 0, 8, [step, 0])
+        }
+    }
+
+    /// The rows of the Mem air for `accesses`, as `mem_sm` pairs them: a read joins the row of
+    /// the access before it when that row holds one access and both are in the same chunk.
+    fn rows(accesses: &[Access]) -> Vec<Vec<Access>> {
+        let mut rows: Vec<Vec<Access>> = Vec::new();
+        let mut open = false;
+        for &access in accesses {
+            let (is_write, step) = access;
+            let pairs = open
+                && !is_write
+                && MemHelpers::mem_steps_belongs_to_same_chunk(rows.last().unwrap()[0].1, step);
+            if pairs {
+                rows.last_mut().unwrap().push(access);
+                open = false;
+            } else {
+                rows.push(vec![access]);
+                open = true;
+            }
+        }
+        rows
+    }
+
+    /// The accesses a collector of the dual RAM accepts from one chunk.
+    fn collect(check_point: &MemModuleCheckPoint, accesses: &[Access]) -> Vec<Access> {
+        let mut collector = MemModuleCollector::new(check_point, 0, SegmentId(0), true, true);
+        for access in accesses {
+            collector.process_data(&MEM_BUS_ID, &payload(access));
+        }
+        collector.inputs.iter().map(|input| (input.is_write, input.step)).collect()
+    }
+
+    /// Every sequence of up to 7 reads and writes of one address in the last chunk, with and
+    /// without the public output read after them. The counters, the collectors of two segments
+    /// cut at every row, and the pairing of `mem_sm` must agree: the public output read is far
+    /// after the chunk in steps, so it never shares a dual row.
+    #[test]
+    fn the_public_output_read_takes_a_row_of_its_own() {
+        assert_eq!(
+            PUBLIC_OUTPUTS_MEM_STEP,
+            MemHelpers::main_step_to_precompiled_mem_step(PUBLIC_OUTPUTS_MAIN_STEP, false)
+        );
+        let addr_w = MemHelpers::get_addr_w(OUTPUT_ADDR);
+        let first_step = MemHelpers::main_step_to_mem_step(1 << 20, 0);
+        for len in 0..=7u32 {
+            for writes in 0..(1u32 << len) {
+                for with_public_output in [false, true] {
+                    let mut accesses: Vec<Access> = (0..len)
+                        .map(|i| {
+                            let is_write = (writes >> i) & 1 == 1;
+                            (is_write, first_step + 4 * i as u64 + if is_write { 2 } else { 0 })
+                        })
+                        .collect();
+                    if with_public_output {
+                        accesses.push((false, PUBLIC_OUTPUTS_MEM_STEP));
+                    }
+                    if accesses.is_empty() {
+                        continue;
+                    }
+                    let rows = rows(&accesses);
+
+                    let mut counters = MemCounters::new();
+                    for access in &accesses {
+                        counters.process_data(&MEM_BUS_ID, &payload(access));
+                    }
+                    counters.close();
+                    let counted: u32 = counters.addr_sorted.iter().flatten().map(|&(_, c)| c).sum();
+                    assert_eq!(counted as usize, rows.len(), "rows of {accesses:?}");
+
+                    for cut in 0..=rows.len() {
+                        let first = MemModuleCheckPoint::init(
+                            &mut MemModuleCheckPoint::new(addr_w, 0, 0),
+                            addr_w,
+                            0,
+                            addr_w,
+                            cut as u32,
+                            cut as u32,
+                        );
+                        let rest = (rows.len() - cut) as u32;
+                        let second = MemModuleCheckPoint::init(
+                            &mut MemModuleCheckPoint::new(addr_w, 0, 0),
+                            addr_w,
+                            cut as u32,
+                            addr_w,
+                            rest,
+                            rest,
+                        );
+                        let expected: Vec<Access> = rows[..cut].concat();
+                        assert_eq!(collect(&first, &accesses), expected, "{accesses:?} cut {cut}");
+                        let expected: Vec<Access> = rows[cut..].concat();
+                        assert_eq!(collect(&second, &accesses), expected, "{accesses:?} cut {cut}");
+                    }
+                }
+            }
+        }
     }
 }

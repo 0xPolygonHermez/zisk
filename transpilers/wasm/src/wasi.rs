@@ -50,40 +50,10 @@ pub(crate) const R_G: u64 = 20;
 pub(crate) const R_H: u64 = 21;
 pub(crate) const R_END: u64 = 25;
 
-/// Emits the public-output publication loop followed by a jump to `ROM_EXIT`.  Terminates the
-/// program.  Mirrors the finalization sequence of the RISC-V entry/exit code.
-pub fn emit_pubout_exit(code: &mut Code) {
-    code.load_imm_to_reg(11, WASM_PUBLIC_OUTPUT_BYTES / 8); // output length, in 8-byte words
-    code.load_imm_to_reg(12, 0); // index
-    code.load_imm_to_reg(13, OUTPUT_ADDR); // data pointer
-    let head = code.new_label();
-    let end = code.new_label();
-    code.bind(head);
-    code.cmp_reg_branch("eq", 11, 12, end, true); // index == length -> done
-                                                  // c = mem[reg13] (load the chunk into last-c)
-    let mut zib = ZiskInstBuilder::new(0);
-    zib.src_a("reg", 13, false);
-    zib.src_b("ind", 0, false);
-    zib.ind_width(8);
-    zib.op("copyb").unwrap();
-    zib.store("none", 0, false, false);
-    zib.j(4, 4);
-
-    code.push_raw(zib, super::emit::Fixup::None);
-    // pubout: a = index, b = last c
-    let mut zib = ZiskInstBuilder::new(0);
-    zib.src_a("reg", 12, false);
-    zib.src_b("lastc", 0, false);
-    zib.op("pubout").unwrap();
-    zib.store("none", 0, false, false);
-    zib.j(4, 4);
-
-    code.push_raw(zib, super::emit::Fixup::None);
-    code.alu_ri("add", 13, 13, 8);
-    code.alu_ri("add", 12, 12, 1);
-    code.jump(head);
-    code.bind(end);
-    // Jump to ROM_EXIT (the final end instruction).
+/// Emits the successful exit: a jump to `ROM_EXIT`, whose END instruction reads the public
+/// outputs from memory (`PUBLIC_OUTPUT_WORDS` words at `OUTPUT_ADDR`).  Terminates the program.
+/// Mirrors the finalization sequence of the RISC-V entry/exit code.
+pub fn emit_exit(code: &mut Code) {
     let mut zib = ZiskInstBuilder::new(0);
     zib.src_a("imm", 0, false);
     zib.src_b("imm", ROM_EXIT, false);
@@ -492,7 +462,7 @@ pub fn build_wasi_stub(module: &WasmModule, import_index: usize) -> Result<Code,
             code.load_slot_to_reg(R_A, local_offset(0));
             code.alu_ri("and", R_A, R_A, 0xFFFF_FFFF);
             code.cmp_imm_branch("eq", R_A, 0, failed, false);
-            emit_pubout_exit(&mut code);
+            emit_exit(&mut code);
             code.bind(failed);
             emit_console_str(&mut code, "wasm: guest exited with a non-zero status\n");
             code.trap();

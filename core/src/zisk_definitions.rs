@@ -3,6 +3,14 @@
 pub const DEFAULT_MAX_STEPS: u64 = 0xF_FFFF_FFFF;
 pub const DEFAULT_MAX_STEPS_STR: &str = "68719476735"; // 2^36 - 1
 
+/// Bits of a main step, `MAIN_STEP_BITS` in `pil/config.pil`
+pub const MAIN_STEP_BITS: u64 = 36;
+/// Main step of the public output reads, `MAX_STEPS - 1` in `pil/config.pil`: the global
+/// constraint of `zisk.pil` reads the public outputs from memory at this step (slot 2, the
+/// precompiled read slot), after any access of the execution. The emulators place these reads at
+/// the end of the last chunk.
+pub const PUBLIC_OUTPUTS_MAIN_STEP: u64 = (1 << MAIN_STEP_BITS) - 1;
+
 pub const CHUNK_SIZE_BITS: usize = 18;
 pub const CHUNK_SIZE: u64 = 1 << CHUNK_SIZE_BITS;
 

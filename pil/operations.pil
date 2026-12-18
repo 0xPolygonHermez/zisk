@@ -28,7 +28,6 @@
       - Misc:
         - 0x00 (FLAG)
         - 0x01 (COPYB)
-        - 0xA0 (PUBOUT)
         - 0xF6-0xF8 (Function Calls)
         - 0xFF (HALT)
     ==========================
@@ -121,8 +120,6 @@ const int OP_SH3ADD = 0x58;
 // ZisK-only alignment predicate, proven by Binary: c = flag = 1 iff a or b is not a multiple of 8
 // (i.e. some of the 3 low bits of a | b is set). No m32 variant
 const int OP_UNAL8 = 0x5A;
-
-const int OP_PUBOUT = 0xA0;
 
 const int OP_MULU = 0xB0;
 const int OP_MULUH = 0xB1;
