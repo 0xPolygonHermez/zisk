@@ -190,6 +190,48 @@ fn reads_input() {
 }
 
 #[test]
+fn fd_read_fills_each_iovec_and_stops_at_the_input_length() {
+    // 29 input bytes, 1..=29, read into memory 64..160 (preset to 0xee) by three calls:
+    //   1. two iovecs, 5 bytes at 67 and 13 at 80 (a word and a tail, nothing aligned);
+    //   2. 64 bytes asked at 101, of which only the 11 left arrive;
+    //   3. 8 bytes asked at 120 at EOF, none arrives.
+    // The three counts are published after the memory.
+    let wat = r#"(module
+      (import "wasi_snapshot_preview1" "fd_read"
+        (func $fd_read (param i32 i32 i32 i32) (result i32)))
+      (import "wasi_snapshot_preview1" "fd_write"
+        (func $fd_write (param i32 i32 i32 i32) (result i32)))
+      (memory 1)
+      (func (export "_start")
+        (memory.fill (i32.const 64) (i32.const 0xee) (i32.const 96))
+        (i32.store (i32.const 0) (i32.const 67)) (i32.store (i32.const 4) (i32.const 5))
+        (i32.store (i32.const 8) (i32.const 80)) (i32.store (i32.const 12) (i32.const 13))
+        (drop (call $fd_read (i32.const 0) (i32.const 0) (i32.const 2) (i32.const 160)))
+        (i32.store (i32.const 0) (i32.const 101)) (i32.store (i32.const 4) (i32.const 64))
+        (drop (call $fd_read (i32.const 0) (i32.const 0) (i32.const 1) (i32.const 164)))
+        (i32.store (i32.const 0) (i32.const 120)) (i32.store (i32.const 4) (i32.const 8))
+        (i32.store (i32.const 168) (i32.const -1))
+        (drop (call $fd_read (i32.const 0) (i32.const 0) (i32.const 1) (i32.const 168)))
+        (i32.store (i32.const 0) (i32.const 64)) (i32.store (i32.const 4) (i32.const 108))
+        (drop (call $fd_write (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 200)))))"#;
+    // The blob holds more than the length prefix declares: the surplus is not input.
+    let mut input = Vec::new();
+    input.extend_from_slice(&29u64.to_le_bytes());
+    input.extend((1..=29u8).chain([0xff; 3]));
+    let out = run(&wat::parse_str(wat).unwrap(), &input);
+
+    let mut memory = [0xeeu8; 96];
+    for (at, bytes) in [(67, 1..=5u8), (80, 6..=18), (101, 19..=29)] {
+        for (i, byte) in bytes.enumerate() {
+            memory[at - 64 + i] = byte;
+        }
+    }
+    assert_eq!(out[..96], memory);
+    let nread = |i: usize| u32::from_le_bytes(out[96 + 4 * i..100 + 4 * i].try_into().unwrap());
+    assert_eq!([nread(0), nread(1), nread(2)], [18, 11, 0]);
+}
+
+#[test]
 fn memory_copy_overlapping_forward_and_backward() {
     // Fill 0..16 with 0..15, then shift up by 3 (dst > src: must copy backward) and read the
     // 8 bytes at 3, then shift down by 5 (dst < src) and read the 8 bytes at 0.
