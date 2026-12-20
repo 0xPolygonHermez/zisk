@@ -296,7 +296,8 @@ fn body_fd_write(code: &mut Code, fault: LabelId, done: LabelId) {
 
 /// `fd_read(fd, iovs, iovs_len, nread) -> errno`.  Reads from the Zisk input region (length-prefixed
 /// at `INPUT_ADDR`) into the iovecs, advancing a persistent cursor; returns 0 bytes at EOF.  The
-/// bytes move eight at a time: the input is the one thing every guest reads in full.
+/// bytes move eight at a time, from aligned addresses: the input is the one thing every guest
+/// reads in full.
 fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     // locals: 0=fd, 1=iovs, 2=iovs_len, 3=nread
     const R_NREAD: u64 = 26; // absolute address of *nread
@@ -336,10 +337,13 @@ fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     code.load_mem_to_reg("copyb", R_H, R_F, 4, 4); // len
     checked_linear(code, R_G, Len::Reg(R_H), fault);
 
-    // n = min(len, input length - cursor) bytes from INPUT_ADDR + 16 + cursor, eight at a time
-    // and then the rest: 7 steps a word, where a byte at a time took 11 a byte.  (Not the DMA
-    // `memcpy`: under a length prefix that claims more than the input holds it would read
-    // memory the emulator does not have.)
+    // n = min(len, input length - cursor) bytes from INPUT_ADDR + 16 + cursor: one at a time
+    // until the source is 8-byte aligned, then eight at a time, then the rest.  7 steps a word,
+    // where a byte at a time took 11 a byte.  The words are loaded from aligned addresses
+    // because, under a length prefix that claims more than the input holds, the copy runs off
+    // the input into the zeros of the window: a load across that end belongs to neither, and
+    // the emulator reads all of it as zeros.  (Not the DMA `memcpy`: under such a prefix it
+    // would read memory the emulator does not have.)
     let (src, tmp) = (23u64, 24u64);
     code.alu_rr("sub", tmp, R_A, R_B);
     let fits = code.new_label();
@@ -349,9 +353,12 @@ fn body_fd_read(code: &mut Code, fault: LabelId, done: LabelId) {
     code.alu_ri("add", src, R_B, INPUT_DATA_ADDR as i64);
     code.alu_rr("add", R_B, R_B, R_H);
     code.alu_rr("add", R_C, R_C, R_H);
-    for width in [8, 1] {
+    for (width, aligning) in [(1, true), (8, false), (1, false)] {
         let (head, end) = (code.new_label(), code.new_label());
         code.bind(head);
+        if aligning {
+            code.cmp_imm_branch("unal8", src, 0, end, false);
+        }
         code.cmp_imm_branch("ltu", R_H, width, end, true);
         code.load_mem_to_reg("copyb", tmp, src, 0, width as u64);
         code.store_reg_to_mem(R_G, 0, tmp, width as u64);

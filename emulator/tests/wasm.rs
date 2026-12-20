@@ -1589,6 +1589,38 @@ fn fd_read_tolerates_a_bogus_input_length_prefix() {
 }
 
 #[test]
+fn fd_read_past_a_bogus_prefix_keeps_the_input_before_the_zeros() {
+    // A 3-byte iovec leaves the cursor unaligned, and the next one runs past the real input: a
+    // load that takes the zeros after the input must not take its last bytes with them.
+    let wat = r#"(module
+      (import "wasi_snapshot_preview1" "fd_read"
+        (func $fd_read (param i32 i32 i32 i32) (result i32)))
+      (import "wasi_snapshot_preview1" "fd_write"
+        (func $fd_write (param i32 i32 i32 i32) (result i32)))
+      (memory 1)
+      (func (export "_start")
+        (memory.fill (i32.const 64) (i32.const 0xee) (i32.const 24))
+        (i32.store (i32.const 0) (i32.const 64))
+        (i32.store (i32.const 4) (i32.const 3))
+        (i32.store (i32.const 8) (i32.const 67))
+        (i32.store (i32.const 12) (i32.const 21))
+        (drop (call $fd_read (i32.const 0) (i32.const 0) (i32.const 2) (i32.const 40)))
+        ;; publish the 24 bytes read followed by nread (as a u64)
+        (i64.store (i32.const 88) (i64.extend_i32_u (i32.load (i32.const 40))))
+        (i32.store (i32.const 0) (i32.const 64))
+        (i32.store (i32.const 4) (i32.const 32))
+        (drop (call $fd_write (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 48)))))"#;
+    let data: Vec<u8> = (1..=16).collect();
+    let mut input = Vec::new();
+    input.extend_from_slice(&u64::MAX.to_le_bytes()); // bogus length prefix
+    input.extend_from_slice(&data);
+    let out = run(&wat::parse_str(wat).unwrap(), &input);
+    assert_eq!(out[..16], data[..], "the real input comes first");
+    assert_eq!(out[16..24], [0u8; 8], "bytes past the real input must read as zeros");
+    assert_eq!(u64::from_le_bytes(out[24..32].try_into().unwrap()), 24, "nread");
+}
+
+#[test]
 fn nonzero_exit_status_is_a_failure() {
     let wat = r#"(module
       (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32)))
