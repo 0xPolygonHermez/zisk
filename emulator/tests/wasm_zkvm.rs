@@ -82,6 +82,46 @@ fn hashes_match_their_reference_digests() {
 }
 
 #[test]
+fn keccak256_absorbs_full_blocks_at_any_alignment() {
+    use tiny_keccak::Hasher;
+    // The rate is 136 bytes. The first block is copied into the state and each later full block
+    // is absorbed by keccak_xor: straight from an 8-byte aligned message, through a copy from any
+    // other. Lengths on both sides of one, two and three blocks, at every alignment; a module
+    // hashes the eight lengths, which is what the public output holds.
+    const BASE: u32 = 4096;
+    const FILL: u32 = 1024;
+    const LENS: [u32; 8] = [135, 136, 271, 272, 273, 407, 408, 1000];
+    let message: Vec<u8> = (0..FILL).map(|i| (i * 167 + 13) as u8).collect();
+    for offset in 0..8 {
+        let mut body = format!(
+            r#"(local $i i32)
+            (loop $fill
+              (i32.store8 (i32.add (i32.const {BASE}) (local.get $i))
+                (i32.add (i32.mul (local.get $i) (i32.const 167)) (i32.const 13)))
+              (br_if $fill
+                (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1)))
+                          (i32.const {FILL}))))"#
+        );
+        for (k, len) in LENS.iter().enumerate() {
+            body += &format!(
+                "(drop (call $keccak256 (i32.const {}) (i32.const {len}) (i32.const {})))",
+                BASE + offset,
+                101 + 32 * k
+            );
+        }
+        let out = run(&module(HASHES, &body, 101, 256));
+        for (k, len) in LENS.iter().enumerate() {
+            let mut expected = [0u8; 32];
+            let mut keccak = tiny_keccak::Keccak::v256();
+            keccak.update(&message[offset as usize..][..*len as usize]);
+            keccak.finalize(&mut expected);
+            let digest = &out[32 * k..32 * (k + 1)];
+            assert_eq!(hex(digest), hex(&expected), "{len} bytes at offset {offset}");
+        }
+    }
+}
+
+#[test]
 fn keccak_f1600_permutes_an_unaligned_state_in_place() {
     // Keccak-f[1600] of the all-zero state; its first lane is 0xF1258F7940E1DDE7.
     let imports = r#"(import "env" "zkvm_keccak_f1600" (func $keccak_f (param i32) (result i32)))"#;
