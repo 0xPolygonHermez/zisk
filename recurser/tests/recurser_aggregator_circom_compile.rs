@@ -26,16 +26,16 @@ const STUB_VERIFIER_FILENAME: &str = "stub_verifier.circom";
 type BranchCase = (&'static str, Option<NormalizeCircuit>, &'static str, usize, Vec<[String; 4]>);
 
 /// Stub STARK verifier: exposes only what the aggregator touches — `publics[69]`
-/// and a `rootC[4]` input driven by its rootC mux.
+/// and a `rootCIn[4]` input driven by its rootC mux.
 const STUB_VERIFIER: &str = r#"pragma circom 2.1.0;
 template StubVerifier() {
     signal input publics[69];
-    signal input rootC[4];
+    signal input rootCIn[4];
     // Consume inputs so circom does not warn/error on unused signals.
     signal sink;
     var acc = 0;
     for (var i = 0; i < 69; i++) { acc += publics[i]; }
-    for (var i = 0; i < 4; i++) { acc += rootC[i]; }
+    for (var i = 0; i < 4; i++) { acc += rootCIn[i]; }
     sink <== acc;
 }"#;
 
@@ -67,7 +67,7 @@ template IsZero() {
 const STUB_PUBLICS_HELPERS: &str = r#"pragma circom 2.1.0;"#;
 
 /// Declares what the aggregator reads (`a_sv_publics`/`b_sv_publics`) and
-/// instantiates the stub verifier so its `vA.rootC`/`vB.rootC` writes resolve.
+/// instantiates the stub verifier so its `vA.rootCIn`/`vB.rootCIn` writes resolve.
 fn stub_stark() -> StarkInputBlocks<'static> {
     StarkInputBlocks {
         define_a: "    signal input a_sv_publics[69];\n    component vA = StubVerifier();",

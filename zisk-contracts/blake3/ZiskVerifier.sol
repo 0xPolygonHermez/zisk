@@ -22,10 +22,10 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     function getRootCVadcopFinal() external pure returns (bytes32) {
         return bytes32(
             abi.encodePacked(
-                uint64(4262358767655420767),
-                uint64(11572023801648816993),
-                uint64(17196391648695284234),
-                uint64(16719313202497610070)));
+                uint64(14687081186670610867),
+                uint64(6823439871339837045),
+                uint64(13512209238490890429),
+                uint64(9148444723968477339)));
     }
 
     /// @dev The order of BLS12-381's scalar field, which the final circuit reduces the digest to.

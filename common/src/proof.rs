@@ -540,6 +540,7 @@ fn zisk_publics_info() -> &'static PublicsInfo {
             n_values,
             chunks: [1, 64],
             verification_key,
+            avoid_alias: false,
         };
         PublicsInfo {
             n_publics: PROGRAM_VK_LEN + ZISK_PUBLICS,
@@ -547,7 +548,6 @@ fn zisk_publics_info() -> &'static PublicsInfo {
                 section("rom_root", 0, PROGRAM_VK_LEN, true),
                 section("inputs", PROGRAM_VK_LEN, ZISK_PUBLICS, false),
             ],
-            has_program_vk: true,
         }
     })
 }
