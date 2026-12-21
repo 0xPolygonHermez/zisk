@@ -202,6 +202,26 @@ pub const MAX_MO_INIT_DATA_MARGIN: u64 = 64 << 20;
 /// The most memory-ops bytes one step can write (constants.hpp TRACE_TARGET_MO mirrors it): the
 /// runner keeps that much room before the end of the mapped stream.
 pub const MAX_MO_BYTES_PER_STEP: u64 = 1024;
+/// Minimal-trace bytes one step may write without checking the room left in the trace
+/// (MAX_BYTES_DIRECT_MTRACE in constants.hpp and dma/dma_constants.inc): a DMA operation that needs
+/// more checks it first (check_dynamic_mtrace).
+pub const MAX_MT_DIRECT_BYTES: u64 = 256;
+/// Minimal-trace bytes the operand reads of one step can add on top of its operation's input
+/// (MAX_MTRACE_REGS_ACCESS_SIZE in constants.hpp and dma/dma_constants.inc).
+pub const MAX_MT_OPERANDS_BYTES: u64 = (2 + 2 + 3) * 8;
+/// The most bytes an operation adds to the minimal trace in one step, besides its operand reads
+/// (MAX_BYTES_OP_INPUT_MTRACE in constants.hpp and dma/dma_constants.inc): the largest input size
+/// of the operation table, or the direct DMA bytes if larger. Today keccak_xor: 25 state words, 17
+/// block words and the dedup word, 344 bytes.
+pub const MAX_MT_OP_INPUT_BYTES: u64 = if ZiskOp::MAX_INPUT_SIZE > MAX_MT_DIRECT_BYTES {
+    ZiskOp::MAX_INPUT_SIZE
+} else {
+    MAX_MT_DIRECT_BYTES
+};
+/// The most minimal-trace bytes one step can write (MAX_BYTES_MTRACE_STEP in constants.hpp and
+/// dma/dma_constants.inc). The chunk loop keeps CHUNK_SIZE times this much room before the end of
+/// the mapped trace, checked only at chunk ends, so no step may write more.
+pub const MAX_MT_BYTES_PER_STEP: u64 = MAX_MT_OP_INPUT_BYTES + MAX_MT_OPERANDS_BYTES;
 // The step field of a record holds the step in its chunk and 2 slot bits in 20 bits.
 const _: () = assert!(crate::CHUNK_SIZE_BITS + 2 <= 20);
 

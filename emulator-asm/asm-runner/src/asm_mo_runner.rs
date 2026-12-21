@@ -456,13 +456,10 @@ impl AsmRunnerMO {
         stats_begin!(_stats, &_runner_scope, _process_scope, "MO_PROCESS_CHUNKS", 0);
 
         // Threshold (in bytes) used to detect when we need to check for new shared memory files.
-        // Must match MAX_CHUNK_TRACE_SIZE from main.c to ensure we check before the producer
-        // reallocates. Constants from main.c:
-        //   MAX_MTRACE_REGS_ACCESS_SIZE = (2 + 2 + 3) * 8 = 56
-        //   MAX_BYTES_DIRECT_MTRACE = 256
-        //   MAX_BYTES_MTRACE_STEP = 256 + 56 = 312
-        //   MAX_TRACE_CHUNK_INFO = chunk header + 3 words + 32 (asm_mt.rs)
+        // Must match MAX_CHUNK_TRACE_SIZE of the memory-ops target in constants.hpp to ensure we
+        // check before the producer reallocates:
         //   MAX_CHUNK_TRACE_SIZE = (chunk_size * MAX_BYTES_MTRACE_STEP) + MAX_TRACE_CHUNK_INFO
+        //                          + MAX_MO_INIT_DATA_MARGIN
         // The most memory-ops bytes one step can write (constants.hpp TRACE_TARGET_MO mirrors it).
         const MAX_BYTES_MO_STEP: usize = zisk_core::MAX_MO_BYTES_PER_STEP as usize;
         let threshold_bytes = (chunk_size as usize * MAX_BYTES_MO_STEP)

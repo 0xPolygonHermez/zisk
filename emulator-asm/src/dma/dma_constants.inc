@@ -23,7 +23,14 @@
 .equ MT_CHUNK_REGS, 39
 .equ MAX_TRACE_CHUNK_INFO, (((4 + MT_CHUNK_REGS + 4 + 3) * 8) + 32)
 .equ MAX_BYTES_DIRECT_MTRACE, 256
-.equ MAX_BYTES_MTRACE_STEP, (MAX_BYTES_DIRECT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)
+# The most bytes one operation adds to the minimal trace in a step, besides its operand reads, as in
+# constants.hpp (keccak_xor: 25 state words, 17 block words and the dedup word). The per-step worst
+# case must match the chunk loop's room, or check_dynamic_mtrace misjudges it; asm_mt.rs checks it.
+.equ MAX_BYTES_OP_INPUT_MTRACE, 344
+.if MAX_BYTES_OP_INPUT_MTRACE < MAX_BYTES_DIRECT_MTRACE
+.error "MAX_BYTES_OP_INPUT_MTRACE must cover MAX_BYTES_DIRECT_MTRACE"
+.endif
+.equ MAX_BYTES_MTRACE_STEP, (MAX_BYTES_OP_INPUT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)
 .equ MAX_CHUNK_TRACE_SIZE, CHUNK_SIZE * MAX_BYTES_MTRACE_STEP + MAX_TRACE_CHUNK_INFO
 .equ FAST_ENCODE_TABLE_WO_NEQ_SIZE, 8 * 8 * 16
 

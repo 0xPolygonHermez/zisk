@@ -131,13 +131,15 @@
 #define CHUNK_SIZE (1ULL << 18)
 
 // Maximum trace chunk size, used to determine when the trace address is close to the end of the
-// currently mapped trace memory and the next chunk must be mapped.  It is calculated based on the
-// maximum number of bytes that can be generated in a chunk
-// Worst case: every chunk instruction is a keccak operation, with an input data of 200 bytes
-// (let's use 256 bytes to be safe), and the trace includes the access to 2 source registers, 2
-// destination registers and 3 memory addresses (e.g. for a keccak operation with 3 memory operands),
-//  which are the maximum number of registers and memory addresses that can be accessed by a chunk
-// instruction, according to the ZisK assembly code generation configuration.
+// currently mapped trace memory and the next chunk must be mapped. The check runs only at chunk
+// ends, so it keeps room for a whole chunk in which every step writes the most it can:
+// MAX_BYTES_MTRACE_STEP = the largest operation input plus the operand reads (2 source registers,
+// 2 destination registers and 3 memory addresses).
+//
+// These values mirror zisk_core (core/src/zisk_rom_2_asm.rs, MAX_MT_*), where the operation input
+// is derived from the operation table (ZiskOp::MAX_INPUT_SIZE); dma/dma_constants.inc repeats them
+// for the DMA routines, and the asm-runner test per_step_trace_bound_covers_every_operation
+// (asm_mt.rs) checks all three agree.
 
 #define MAX_MTRACE_REGS_ACCESS_SIZE ((2 + 2 + 3) * 8)
 // Minimal-trace chunk header: pc, sp, c, step, reg[1..MT_CHUNK_REGS], last_c, end, steps,
@@ -148,7 +150,16 @@
 #define MT_CHUNK_HEADER_WORDS (4 + MT_CHUNK_REGS + 4)
 #define MT_CHUNK_END_INDEX (4 + MT_CHUNK_REGS + 1)
 #define MAX_TRACE_CHUNK_INFO (((MT_CHUNK_HEADER_WORDS + 3)*8) + 32)
+// The most minimal-trace bytes a step may write without checking the room left: a DMA operation
+// that needs more checks it first (check_dynamic_mtrace)
 #define MAX_BYTES_DIRECT_MTRACE 256
+// The most bytes one operation adds to the minimal trace in a step, besides its operand reads:
+// keccak_xor, with 25 state words, 17 block words and the dedup word (zisk_core
+// MAX_MT_OP_INPUT_BYTES). It covers the direct DMA bytes too.
+#define MAX_BYTES_OP_INPUT_MTRACE 344
+#if MAX_BYTES_OP_INPUT_MTRACE < MAX_BYTES_DIRECT_MTRACE
+#error "MAX_BYTES_OP_INPUT_MTRACE must cover MAX_BYTES_DIRECT_MTRACE"
+#endif
 #ifdef TRACE_TARGET_MO
 // The memory-ops emulators (TRACE_TARGET=MO in the Makefile, both the heavy and the light form).
 // The room the chunk loop keeps before the end of the trace mapping, checked at every chunk end
@@ -162,7 +173,7 @@
 #define MAX_MO_INIT_DATA_MARGIN (64ull << 20)
 #define MAX_CHUNK_TRACE_SIZE ((CHUNK_SIZE * MAX_BYTES_MTRACE_STEP) + MAX_TRACE_CHUNK_INFO + MAX_MO_INIT_DATA_MARGIN)
 #else
-#define MAX_BYTES_MTRACE_STEP (MAX_BYTES_DIRECT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)
+#define MAX_BYTES_MTRACE_STEP (MAX_BYTES_OP_INPUT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)
 #define MAX_CHUNK_TRACE_SIZE ((CHUNK_SIZE * MAX_BYTES_MTRACE_STEP) + MAX_TRACE_CHUNK_INFO)
 #endif
 
