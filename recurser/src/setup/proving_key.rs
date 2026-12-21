@@ -120,9 +120,10 @@ pub fn gen_recurser_setup(
     }
 
     tracing::info!("Compiling {}...", template);
+    // --O1 as proofman's own circuits: --O2 gives a different r1cs from one run to the next.
     let compile_output = std::process::Command::new(config.circom_exec)
         .args([
-            "--O2",
+            "--O1",
             "--r1cs",
             "--prime",
             "goldilocks",
