@@ -1207,7 +1207,8 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#e8bcfb2a4d25a0ac476d1f554cb25cbfea1b9567"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd5e7dd5495c5f18ef1f61b91e1b22d34b03cebd84786cd2ad28b969b7038e04"
 dependencies = [
  "blake3 1.8.7",
  "cfg-if",
@@ -1219,7 +1220,8 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#e8bcfb2a4d25a0ac476d1f554cb25cbfea1b9567"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ad5bd1811ea78e27e503049b0cdbed0ae8336c57825ecd4e3e61010792d5d51"
 dependencies = [
  "num-traits",
  "proofman-fields",
