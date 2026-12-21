@@ -51,3 +51,34 @@ extern "C" void zisk_realloc_trace(void) {
 }
 
 
+
+static const uint64_t FREE_INPUT_SENTINEL = 0xF4EE1A9075E471E1;
+
+uint64_t setup_inputcpy_result(size_t count) {
+    uint64_t words = (count + 7) >> 3;
+    uint64_t result_size = words + (count & 1);
+    fcall_ctx[FCALL_RESULT_SIZE] = result_size;
+    fcall_ctx[FCALL_RESULT_GOT] = 1;
+    MEM_FREE_INPUT = FREE_INPUT_SENTINEL;
+    return result_size;
+}
+
+bool check_inputcpy_result(size_t count, uint64_t result_size) {
+    if (count == 0) {
+        // The mops recorder returns before copying anything: nothing to check.
+        return true;
+    }
+    uint64_t words = (count + 7) >> 3;
+    uint64_t got = fcall_ctx[FCALL_RESULT_GOT];
+    if (got != 1 + words) {
+        printf("\nERROR: result_got expected:%ld found:%ld\n", 1 + words, got);
+        return false;
+    }
+    uint64_t expected = got > result_size ? 0 : fcall_ctx[FCALL_RESULT + got - 1];
+    if (MEM_FREE_INPUT != expected) {
+        printf("\nERROR: free input expected:0x%016lX found:0x%016lX (result_got:%ld result_size:%ld)\n",
+               expected, MEM_FREE_INPUT, got, result_size);
+        return false;
+    }
+    return true;
+}

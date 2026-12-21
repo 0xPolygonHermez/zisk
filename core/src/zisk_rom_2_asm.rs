@@ -108,6 +108,9 @@ const FCALL_ERROR_PARAMS_OVERFLOW: u64 = 1;
 const FCALL_ERROR_HINT_RESULT_SIZE: u64 = 2;
 const FCALL_ERROR_RESULT_SIZE: u64 = 3;
 const FCALL_ERROR_GET_PAST_RESULT: u64 = 4;
+const FCALL_ERROR_INPUTCPY_COUNT: u64 = 5;
+const FCALL_ERROR_INPUTCPY_NO_RESULT: u64 = 6;
+const FCALL_ERROR_INPUTCPY_PAST_RESULT: u64 = 7;
 
 const XMM_MAPPED_REGS: [u64; 16] = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 //const XMM_MAPPED_REGS: [u64; 0] = []; // Used for debugging
@@ -7396,6 +7399,8 @@ impl ZiskRom2Asm {
                     ctx.comment_str("rdx = b = count")
                 );
 
+                Self::dma_inputcpy_bounds_check(ctx, code, unusual_code);
+
                 assert_eq!(REG_MEM_READS_ADDRESS, "r12");
                 assert_eq!(REG_MEM_READS_SIZE, "r13");
 
@@ -9186,6 +9191,62 @@ impl ZiskRom2Asm {
     /// violation and exits, as the Rust emulator panics on the same conditions. It never
     /// returns, so the registers are not saved, and the stack is only aligned for the call.
     /// `value` and `limit` are operands other than rsi, rdx and rdi.
+    /// Checks, before any inputcpy routine runs, that the guest's copy of `rdx` bytes stays
+    /// within fcall_ctx.result, as opc_dma_inputcpy does: the count is a whole number of words,
+    /// there is a result, and result_got - 1 + count / 8 <= result_size. result_size itself is
+    /// within the result capacity, checked by the fcall that set it. The routines then read
+    /// fcall_ctx.result without checks. Keeps rdi and rdx; uses REG_AUX and REG_VALUE.
+    fn dma_inputcpy_bounds_check(
+        ctx: &mut ZiskAsmContext,
+        code: &mut String,
+        unusual_code: &mut String,
+    ) {
+        let result_size = format!("qword {}[{} + {}*8]", ctx.ptr, ctx.fcall_ctx, FCALL_RESULT_SIZE);
+        let result_got = format!("qword {}[{} + {}*8]", ctx.ptr, ctx.fcall_ctx, FCALL_RESULT_GOT);
+        let count_label = format!("pc_{:x}_inputcpy_count_error", ctx.pc);
+        let no_result_label = format!("pc_{:x}_inputcpy_no_result", ctx.pc);
+        let past_label = format!("pc_{:x}_inputcpy_past_result", ctx.pc);
+
+        *code += &format!("\ttest rdx, 7 {}\n", ctx.comment_str("count ?= whole words"));
+        *code += &format!("\tjnz {count_label}\n");
+        *code +=
+            &format!("\tmov {REG_AUX}, {result_size} {}\n", ctx.comment_str("aux = result_size"));
+        *code += &format!("\tcmp {REG_AUX}, 0\n");
+        *code += &format!("\tje {no_result_label} {}\n", ctx.comment_str("no result"));
+        *code += &format!("\tmov {REG_VALUE}, rdx\n");
+        *code += &format!("\tshr {REG_VALUE}, 3 {}\n", ctx.comment_str("value = words"));
+        *code += &format!("\tadd {REG_VALUE}, {result_got}\n");
+        *code +=
+            &format!("\tdec {REG_VALUE} {}\n", ctx.comment_str("value = result_got - 1 + words"));
+        *code += &format!("\tcmp {REG_VALUE}, {REG_AUX}\n");
+        *code += &format!("\tja {past_label} {}\n", ctx.comment_str("copy ends past result_size"));
+
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &count_label,
+            FCALL_ERROR_INPUTCPY_COUNT,
+            "rdx",
+            "8",
+        );
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &no_result_label,
+            FCALL_ERROR_INPUTCPY_NO_RESULT,
+            "rdx",
+            REG_AUX,
+        );
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &past_label,
+            FCALL_ERROR_INPUTCPY_PAST_RESULT,
+            REG_VALUE,
+            REG_AUX,
+        );
+    }
+
     fn fcall_bounds_error(
         ctx: &mut ZiskAsmContext,
         unusual_code: &mut String,

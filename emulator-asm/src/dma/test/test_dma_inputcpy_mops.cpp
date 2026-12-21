@@ -56,7 +56,7 @@ void TestDmaInputCpyMops::run(void) {
 
 bool TestDmaInputCpyMops::execute_single_test(void) {
     fill_pattern((uint8_t *)(fcall_ctx + FCALL_RESULT), FCALL_RESULT_LENGTH, 15436 + dst_offset + count);
-    fcall_ctx[FCALL_RESULT_GOT] = 1;
+    uint64_t result_size = setup_inputcpy_result(count);
     fill_pattern(dst, data_size, 1821904675 + dst_offset + count);
     uint8_t *p_dst = dst + dst_offset;
 
@@ -64,6 +64,9 @@ bool TestDmaInputCpyMops::execute_single_test(void) {
     printf("\rTEST dst_offset:%ld count:%4ld", dst_offset, count);
     fflush(stdout);
     uint64_t res = test_asm_dma_inputcpy_mops(p_dst, 0, count, test_trace);
+    if (!check_inputcpy_result(count, result_size)) {
+        return false;
+    }
     size_t trace_count = test_trace[0];
     uint64_t _dst = (uint64_t)dst + dst_offset;
     if (res != _dst) {

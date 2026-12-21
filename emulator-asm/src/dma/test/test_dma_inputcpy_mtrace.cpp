@@ -56,7 +56,7 @@ void TestDmaInputCpyMtrace::run(void) {
 
 bool TestDmaInputCpyMtrace::execute_single_test(void) {
     fill_pattern((uint8_t *)(fcall_ctx + FCALL_RESULT), FCALL_RESULT_LENGTH, 15436 + dst_offset + count);
-    fcall_ctx[FCALL_RESULT_GOT] = 1;
+    uint64_t result_size = setup_inputcpy_result(count);
     fill_pattern(dst, data_size, 1821904675);
     uint8_t *p_dst = dst + dst_offset;
 
@@ -64,6 +64,9 @@ bool TestDmaInputCpyMtrace::execute_single_test(void) {
     printf("\rTEST dst_offset:%ld count:%4ld", dst_offset, count);
     fflush(stdout);
     uint64_t res = test_asm_dma_inputcpy_mtrace(p_dst, 0, count, test_trace);
+    if (!check_inputcpy_result(count, result_size)) {
+        return false;
+    }
     size_t trace_count = test_trace[0];
     if (trace_count < 1) {
         printf("\nERROR: invalid trace_count %ld\n", trace_count);
