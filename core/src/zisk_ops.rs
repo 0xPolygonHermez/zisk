@@ -284,6 +284,21 @@ macro_rules! define_ops {
                 max
             };
 
+            /// Largest input size across all defined operations: the most bytes one operation
+            /// adds to the minimal trace in a step, besides its operand reads
+            pub const MAX_INPUT_SIZE: u64 = {
+                const SIZES: &[u64] = &[$($input_size),*];
+                let mut max = SIZES[0];
+                let mut i = 1;
+                while i < SIZES.len() {
+                    if SIZES[i] > max {
+                        max = SIZES[i];
+                    }
+                    i += 1;
+                }
+                max
+            };
+
             // Count opcodes
             pub const OPCODES_COUNT: usize = {
                 const CODES: &[u8] = &[$($code),*];

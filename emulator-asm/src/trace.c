@@ -317,6 +317,37 @@ void trace_map_next_chunk (void)
     }
 }
 
+// The trace window lies inside the .zisk_region of the linker script (Makefile), so the part of
+// it above the mapped trace is private, readable and writable memory. The chunk loop only checks
+// the room left at chunk ends, so a step that writes more than MAX_BYTES_MTRACE_STEP can run past
+// the mapped trace; there it would land in that private memory, which the next
+// trace_map_next_chunk() then replaces with MAP_FIXED, losing the trace silently. Reserve it
+// PROT_NONE instead, so that such a write faults; trace_map_next_chunk() maps over it as usual.
+static void trace_reserve_unmapped_window (void)
+{
+    // The ROM histogram maps a size that is not a multiple of the page size, whose mapping still
+    // covers the rest of its last page: start at the next page
+    uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE);
+    uint64_t addr = (TRACE_ADDR + trace_total_mapped_size + page - 1) & ~(page - 1);
+    uint64_t end = TRACE_ADDR + TRACE_MAX_SIZE;
+    if (addr >= end) return;
+    uint64_t size = end - addr;
+    void * p = mmap((void *)addr, size, PROT_NONE,
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0);
+    if (p == MAP_FAILED)
+    {
+        asm_printf("ERROR: trace_reserve_unmapped_window() failed calling mmap() errno=%d=%s\n", errno, strerror(errno));
+        exit(-1);
+    }
+    if ((uint64_t)p != addr)
+    {
+        asm_printf("ERROR: trace_reserve_unmapped_window() called mmap() but returned address = %p != 0x%lx\n", p, addr);
+        exit(-1);
+    }
+    if (verbose) asm_printf("Reserved trace window tail 0x%lx-0x%lx (%lu MB) as PROT_NONE\n",
+                            addr, addr + size - 1, size >> 20);
+}
+
 void trace_map_initialize (void)
 {
     if (create_output_shm)
@@ -332,4 +363,10 @@ void trace_map_initialize (void)
         // Map all existing chunks
         trace_map_all_existing_chunks();
     }
+    else
+    {
+        return;
+    }
+
+    trace_reserve_unmapped_window();
 }
