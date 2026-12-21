@@ -46,7 +46,7 @@ void TestDmaMemCpyMops::run(void) {
         for (src_offset = 0; src_offset < 7; ++src_offset) {
             for (count = 0; count < 1024; ++count) {
                 if (!execute_single_test()) {
-                    printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+                    report_test_fail();
                     dump();
                     return;
                 }
@@ -67,7 +67,7 @@ void TestDmaMemCpyMops::run_long(void) {
     for (const auto &c : cases) {
         dst_offset = c.dst_offset; src_offset = c.src_offset; count = c.count;
         if (!execute_single_test()) {
-            printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+            report_test_fail();
             return;
         }
     }

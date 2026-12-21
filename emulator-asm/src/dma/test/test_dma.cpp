@@ -27,6 +27,11 @@ int main () {
     test_dma_memcpy_mtrace();
     test_dma_memcmp_mtrace();
     test_dma_memset_mtrace();
+    if (failed_test_runs > 0) {
+        printf("\n\x1B[1;31mFAILED test runs: %ld\x1B[0m\n", failed_test_runs);
+        return 1;
+    }
+    return 0;
 }
 
 

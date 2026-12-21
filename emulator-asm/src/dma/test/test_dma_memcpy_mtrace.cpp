@@ -46,7 +46,7 @@ void TestDmaMemCpyMtrace::run(void) {
         for (src_offset = 0; src_offset < 7; ++src_offset) {
             for (count = 0; count < 1024; ++count) {
                 if (!execute_single_test()) {
-                    printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+                    report_test_fail();
                     dump();
                     return;
                 }

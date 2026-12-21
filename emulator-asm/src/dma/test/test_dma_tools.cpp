@@ -8,6 +8,13 @@
 
 #include "test_dma_tools.hpp"
 
+size_t failed_test_runs = 0;
+
+void report_test_fail(void) {
+    printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+    ++failed_test_runs;
+}
+
 uint8_t *fill_pattern(uint8_t *data, size_t count, uint64_t seed) {
     std::mt19937_64 rng(seed);
     uint64_t *p_data = (uint64_t *)data;

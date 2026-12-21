@@ -44,7 +44,7 @@ void TestDmaInputCpyMtrace::run(void) {
     for (dst_offset = 0; dst_offset < 7; ++dst_offset) {
         for (count = 0; count < 1024; ++count) {
             if (!execute_single_test()) {
-                printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+                report_test_fail();
                 dump();
                 return;
             }
