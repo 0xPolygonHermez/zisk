@@ -149,7 +149,7 @@ impl Bn254Curve {
         data
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add_dbl(is_dbl: bool, p1: &[u64; 8], p2: &[u64; 8], p: &[u64; 8]) {
         let data = Self::execute_add_dbl(is_dbl, p1, p2);
@@ -170,13 +170,13 @@ impl Bn254Curve {
         }
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_add(p1: &[u64; 8], p2: &[u64; 8], p: &[u64; 8]) {
         Self::verify_add_dbl(false, p1, p2, p);
     }
 
-    #[cfg(feature = "test_data")]
+    #[cfg(any(test, feature = "test_data"))]
     #[allow(dead_code)]
     pub fn verify_dbl(p1: &[u64; 8], p: &[u64; 8]) {
         Self::verify_add_dbl(true, p1, p1, p);

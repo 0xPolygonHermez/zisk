@@ -7,7 +7,7 @@
 # int arith256_mod(uint64_t **address)
 #
 #   d = (a*b + c) mod module   (256-bit, 4 little-endian u64 limbs each).
-#   address[0..4] -> a, b, c, module, d   (same layout as _opcode_arith256_mod / emu.c).
+#   address[0..4] -> a, b, c, module, d   (same layout as zisk_opcode_arith256_mod / emu.c).
 #   Returns 0 in eax.  module must be non-zero.
 #
 #   Word-wise reduction using Knuth's Algorithm D in base 2^64: the 512-bit product a*b+c is 8 u64

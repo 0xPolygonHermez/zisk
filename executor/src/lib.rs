@@ -5,13 +5,16 @@
 #![deny(rustdoc::all)]
 
 mod adapters;
+pub mod asm_op_counts;
 mod bus;
 mod error;
 mod execution;
 mod executor;
 pub mod gpu_witness;
+mod op_counts;
 mod plan;
 mod ports;
+pub mod rust_op_counts;
 mod sm;
 mod state;
 mod witness;
@@ -20,7 +23,7 @@ mod witness;
 pub use execution::asm::{AsmJob, AsmResources, AsmSharedResources, EmulatorAsm}; // (Linux x86_64) / stub elsewhere
 pub use executor::*; // ZiskExecutor
 pub use sm::frops::{from_asm_requested as frops_from_asm_requested, FROM_ASM_ENV};
-pub use witness::AirClassifier;
+pub use witness::{AirClassifier, HostMemoryMargin, ParseHostMemoryMarginError};
 pub use zisk_asm_runner::GpuBufferSource;
 
 pub(crate) use adapters::*;

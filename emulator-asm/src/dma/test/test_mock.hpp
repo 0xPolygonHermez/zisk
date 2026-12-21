@@ -22,5 +22,5 @@ extern "C" {
     extern uint64_t MEM_FREE_INPUT;
 }
 
-extern "C" void _realloc_trace(void);
+extern "C" void zisk_realloc_trace(void);
 #endif

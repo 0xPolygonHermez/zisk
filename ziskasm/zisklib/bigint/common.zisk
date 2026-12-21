@@ -59,6 +59,13 @@ u64 BI_TMP[132] = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ;   hint quotient+remainder via FCALL_BIGINT_DIV. r10=len_quo, r11=len_rem (u64 counts).
 ;   lena and lenb are whole U256 digits (multiples of 4), so the operands go 4 words
 ;   per fcall_param. The loop state is in registers (r16 pointer, r17 end).
+;   The hinted lengths are prover-supplied: halts unless 0 < len_quo <= lena and
+;   0 < len_rem <= lenb, both multiples of 4, before writing any word. quo must hold
+;   lena words and rem lenb words (every caller passes BI_QUO / BI_REM, whose 264 /
+;   132 words cover the largest lena / lenb). Without the bound a long hint writes
+;   past them into the library RAM above, including rem_long's saved pointers; with
+;   len_quo < 4 rem_long would check a truncated product q*b (mul_long with lena = 0)
+;   and accept a wrong remainder.
 zisklib_bigint_div:
 	fcall_param(1, r11) -> r0
 	sll(r11, 3) -> r17
@@ -78,6 +85,10 @@ bi_bd_bp:
 	ltu(r16, r17), j(bi_bd_bp)
 	fcall(FCALL_BIGINT_DIV, 0) -> r0
 	copyb(0, [FREE_INPUT]) -> r10
+	eq(r10, 0), j(bi_bd_bad)            ; len_quo > 0
+	ltu(r11, r10), j(bi_bd_bad)         ; len_quo <= lena (r11, still lena)
+	and(r10, 3) -> r6
+	ltu(0, r6), j(bi_bd_bad)            ; len_quo % 4 == 0
 	sll(r10, 3) -> r17
 	add(r14, r17) -> r17
 	copyb(0, r14) -> r16
@@ -91,6 +102,10 @@ bi_bd_rq:
 bi_bd_rqd:
 	fcall_get(0, 0) -> r0
 	copyb(0, [FREE_INPUT]) -> r11
+	eq(r11, 0), j(bi_bd_bad)            ; len_rem > 0
+	ltu(r13, r11), j(bi_bd_bad)         ; len_rem <= lenb (r13, still lenb)
+	and(r11, 3) -> r6
+	ltu(0, r6), j(bi_bd_bad)            ; len_rem % 4 == 0
 	sll(r11, 3) -> r17
 	add(r15, r17) -> r17
 	copyb(0, r15) -> r16
@@ -103,6 +118,8 @@ bi_bd_rr:
 	ltu(r16, r17), j(bi_bd_rr)
 bi_bd_rrd:
 	ret
+bi_bd_bad:
+	halt(0, 0), j(0, 0), end
 
 u64 BI_RL_A[1] = 0
 u64 BI_RL_LENA[1] = 0
@@ -185,6 +202,8 @@ u64 BI_DP_ELEN[1] = 0
 u64 BI_DP_RES[1] = 0
 u64 BI_DP_BLEN[1] = 0
 u64 BI_DP_MLEN[1] = 0
+u64 BI_DP_W[1] = 0
+u64 BI_DP_OUT[1] = 0
 u64 BI_BASEPAD[132] = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 u64 BI_MODPAD[132] = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 

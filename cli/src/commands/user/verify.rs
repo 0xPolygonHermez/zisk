@@ -1,7 +1,7 @@
 use anyhow::Result;
 use colored::Colorize;
 use zisk_build::ZISK_VERSION_MESSAGE;
-use zisk_common::{PlonkVkey, Proof};
+use zisk_common::{ProgramVK, Proof};
 use zisk_prover_backend::setup_logger;
 
 #[derive(clap::Args)]
@@ -11,11 +11,6 @@ pub(crate) struct VerifyCmd {
     /// Path to the proof file
     #[clap(short = 'p', long)]
     proof: String,
-
-    /// Trusted PLONK circuit key (`final.verkey.json`), required for a PLONK proof: the release
-    /// publishes none, and the key the proof carries is never used.
-    #[clap(short = 'k', long = "plonk-vk")]
-    plonk_vk: Option<String>,
 
     /// Trusted pilfflonk key (`pilfflonk.vkey.json`). If omitted, the key the proof carries is
     /// used only if it is this release's for the proof's family.
@@ -32,6 +27,11 @@ pub(crate) struct VerifyCmd {
     /// `vadcop_final_compressed.verkey.json` for a compressed proof.
     #[clap(long = "leaf-setup-vk")]
     leaf_setup_vk: Option<String>,
+
+    /// Program key the proof must attest to (JSON array of 4 u64, e.g. `[1,2,3,4]`). Without it,
+    /// a valid proof of any program verifies.
+    #[clap(long = "program-vk")]
+    program_vk: Option<String>,
 
     /// Verbosity (-v, -vv)
     #[arg(short = 'v', long, action = clap::ArgAction::Count)]
@@ -54,14 +54,6 @@ impl VerifyCmd {
             .map_err(|e| anyhow::anyhow!("Error loading proof from {}: {}", self.proof, e))?;
 
         let proof_type = crate::proof::verify_kind_label(&proof);
-
-        let trusted_plonk_vk =
-            match &self.plonk_vk {
-                Some(path) => Some(PlonkVkey::load(path).map_err(|e| {
-                    anyhow::anyhow!("Error loading PLONK vkey from {}: {}", path, e)
-                })?),
-                None => None,
-            };
 
         let trusted_pilfflonk_vk: Option<String> = match &self.pilfflonk_vk {
             Some(path) => Some(std::fs::read_to_string(path).map_err(|e| {
@@ -87,9 +79,16 @@ impl VerifyCmd {
                 None => None,
             };
 
+        let program_vk = match &self.program_vk {
+            Some(s) => Some(ProgramVK {
+                vk: serde_json::from_str(s)?,
+                hash_mode: proof.program_vk.hash_mode,
+            }),
+            None => None,
+        };
         let mut builder = proof.verify_builder();
-        if let Some(vkey) = &trusted_plonk_vk {
-            builder = builder.with_plonk_vk(vkey);
+        if let Some(vk) = &program_vk {
+            builder = builder.with_program_vk(vk);
         }
         if let Some(vkey) = &trusted_pilfflonk_vk {
             builder = builder.with_pilfflonk_vkey(vkey);
@@ -118,6 +117,13 @@ impl VerifyCmd {
         }
 
         tracing::info!("{}", "--- VERIFICATION SUMMARY ---".bright_green().bold());
+        if result.is_ok() {
+            let pinned = if program_vk.is_some() { "pinned" } else { "NOT pinned" };
+            tracing::info!(
+                "   program: {:?} ({pinned})",
+                program_vk.unwrap_or_else(|| proof.get_program_vk()).vk
+            );
+        }
         tracing::info!("      time: {} milliseconds", elapsed.as_millis());
         tracing::info!("{}", "----------------------------".bright_green().bold());
 

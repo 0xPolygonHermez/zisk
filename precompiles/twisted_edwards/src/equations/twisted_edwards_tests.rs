@@ -25,9 +25,9 @@ use zisk_precomp_helpers::bigint_to_16_chunks;
 const COLS: u8 = 32;
 // Must match the offsets in twisted_edwards_generator.rs.
 const OFFSET: i64 = 0x10;
-// Must match CARRY_BITS / Q_HSC_BITS in twisted_edwards.pil.
-const CARRY_MIN: i64 = -((1 << 22) - 1);
-const CARRY_MAX: i64 = 1 << 22;
+// Must match CARRY_MIN / CARRY_MAX / Q_HSC_BITS in twisted_edwards.pil.
+const CARRY_MIN: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MIN;
+const CARRY_MAX: i64 = zisk_precomp_arith_eq::ARITH_EQ_CARRY_MAX;
 const Q_HSC_MAX: i64 = (1 << 22) - 1;
 
 type C = [i64; 16];

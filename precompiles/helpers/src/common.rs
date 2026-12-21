@@ -198,3 +198,19 @@ impl FieldToBigInt for Secp256r1Field {
 pub fn bigint_from_field<F: FieldToBigInt>(value: &F) -> BigInt {
     value.to_bigint()
 }
+
+/// Converts N u64 LE limbs to a field element, reducing them modulo the field prime.
+#[inline(always)]
+pub fn field_from_limbs_mod<F, const N: usize>(limbs: &[u64]) -> F
+where
+    F: PrimeField<BigInt = ark_ff::BigInt<N>>,
+{
+    use ark_ff::BigInteger;
+
+    let mut value =
+        ark_ff::BigInt::<N>(limbs.try_into().expect("field_from_limbs_mod: limbs.len != N"));
+    while value >= F::MODULUS {
+        value.sub_with_borrow(&F::MODULUS);
+    }
+    F::from_bigint(value).expect("field_from_limbs_mod: value reduced below the modulus")
+}

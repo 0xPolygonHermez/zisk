@@ -92,7 +92,7 @@ To update ZisK to the latest version, simply run:
 
 You can use the flags `--provingkey`, `--verifykey` or `--nokey` to specify the installation setup and skip the selection prompt.
 
-To install the SNARK proving key (provingKeySnark, pilfflonk, of the hash mode of the installed key), run:
+To install the SNARK proving key (provingKeySnark, pilfflonk), run:
     ```bash
     ziskup setup_snark
     ```
@@ -114,6 +114,8 @@ To install the SNARK proving key (provingKeySnark, pilfflonk, of the hash mode o
     ```
 
     **Note**: The build process will automatically detect whether CUDA is available on your machine. If so, it will build the GPU-enabled binaries; otherwise, it will build the CPU version. To force the CPU version, use the `--features cpu-only` flag.
+
+    **Note**: By default the tools reserve 1 GB for the program input and 512 MB of RAM. To prove programs that need more, add the `input_2gb` and/or `ram_2gb` features (e.g. `cargo build --release --features input_2gb,ram_2gb`); a program that uses 2 GB of RAM must also be built with `cargo-zisk build --ram-2gb`. See [Building for 2 GB of input and/or 2 GB of RAM](./writing_programs.md#building-for-2-gb-of-input-andor-2-gb-of-ram).
 
     **Note**: By default, the build process auto-detects the GPU architecture of the host machine. Use the `CUDA_ARCHS` environment variable to control which architectures are compiled:
 
@@ -231,22 +233,16 @@ Please note that the process can be long, taking approximately 45-60 minutes dep
         --build-dir $HOME/.zisk \
         --fixed-dir tmp/fixed \
         --stark-structs setup/starkstructs.blake3.json \
-        --hash blake3 \
         --recursive
     ```
 
     This command generates the `$HOME/.zisk/provingKey` directory.
 
-    Additionally, to generate the snark wrapper:
-
-    The final SNARK is `pilfflonk` by default, for a Blake3 key too. PLONK and FFLONK need a
-    Poseidon key: rerun the command above with
-    `--stark-structs setup/starkstructs.poseidon.json --hash Poseidon1` first, and pass
-    `--final-snark plonk` (or `fflonk`) below.
+    Additionally, to generate the snark wrapper (pilfflonk):
 
     First, download the powers-of-tau file into the parent folder of `zisk`:
     ```bash
-    (cd .. && curl -L -O https://storage.googleapis.com/zkevm/ptau/powersOfTau28_hez_final_24.ptau)
+    (cd .. && curl -L -O https://circom.info/pot28_bls12381_0008_prepared_24.ptau)
     ```
 
     Then generate the snark wrapper:
@@ -254,7 +250,7 @@ Please note that the process can be long, taking approximately 45-60 minutes dep
     cargo-zisk proofman-setup setup-snark \
         --build-dir $HOME/.zisk \
         --publics-info state-machines/publics.json \
-        --powers-of-tau ../powersOfTau28_hez_final_24.ptau
+        --powers-of-tau ../pot28_bls12381_0008_prepared_24.ptau
     ```
 
     It is stored under the `$HOME/.zisk/provingKeySnark` directory.

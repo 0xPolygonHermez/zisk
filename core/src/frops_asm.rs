@@ -218,6 +218,20 @@ pub fn emit_call(
     } else {
         FropsSpec::default()
     };
+    load_unknown_operands(&spec, a, b, m32, &comment, code);
+    *code += &format!("\tcall {} {}\n", thunk_label(op, &spec), comment("frops: count"));
+    FropsCallSite::Thunk(spec)
+}
+
+/// Loads the operands a thunk for `spec` does not have baked in into the FROPS registers.
+fn load_unknown_operands(
+    spec: &FropsSpec,
+    a: FropsOperand,
+    b: FropsOperand,
+    m32: bool,
+    comment: &impl Fn(&str) -> String,
+    code: &mut String,
+) {
     for (reg, operand, name, is_known) in
         [(FROPS_REG_A, a, "a", spec.a.is_some()), (FROPS_REG_B, b, "b", spec.b.is_some())]
     {
@@ -239,8 +253,83 @@ pub fn emit_call(
             );
         }
     }
-    *code += &format!("\tcall {} {}\n", thunk_label(op, &spec), comment("frops: count"));
-    FropsCallSite::Thunk(spec)
+}
+
+/// Label of the op-counts thunk of `op` for `spec`.
+fn op_counts_thunk_label(op: u8, spec: &FropsSpec) -> String {
+    thunk_label(op, spec).replacen("frop_", "op_counts_", 1)
+}
+
+/// Emits the call to the op-counts thunk of `(op, a, b)`, which tells a frequent operation from
+/// the rest without computing its row. `always` when the thunk counts the operation either way;
+/// otherwise nothing is emitted for an operation that can never be frequent.
+///
+/// Returns the specialisation whose thunk [`emit_frequent_thunk`] must emit once.
+pub fn emit_frequent_call(
+    op: u8,
+    a: FropsOperand,
+    b: FropsOperand,
+    m32: bool,
+    specialised_so_far: usize,
+    always: bool,
+    code: &mut String,
+) -> Option<FropsSpec> {
+    let mask = |v: u64| if m32 { v & 0xFFFF_FFFF } else { v };
+    let known = FropsSpec { a: a.constant().map(mask), b: b.constant().map(mask) };
+    if !always && reachable_boxes(op, &known).is_empty() {
+        return None;
+    }
+    let spec = if specialised_so_far < MAX_SPECIALISED_THUNKS_PER_OP {
+        known
+    } else {
+        FropsSpec::default()
+    };
+    load_unknown_operands(&spec, a, b, m32, &|_| String::new(), code);
+    *code += &format!("\tcall {}\n", op_counts_thunk_label(op, &spec));
+    Some(spec)
+}
+
+/// Emits the op-counts thunk of `op` for `spec`: the membership test of [`emit_thunk`] without
+/// the row, then `hit` for a frequent operation and `miss` for the rest. Both run with the
+/// operands the thunk does not know intact in their FROPS registers, and return.
+pub fn emit_frequent_thunk(
+    op: u8,
+    spec: &FropsSpec,
+    hit: &[String],
+    miss: &[String],
+    code: &mut String,
+) {
+    let boxes = reachable_boxes(op, spec);
+    let name = op_counts_thunk_label(op, spec);
+    let hit_label = format!(".L{name}_hit");
+    let miss_label = format!(".L{name}_miss");
+
+    *code += &format!("{name}:\n");
+    for (i, r) in boxes.iter().enumerate() {
+        if i > 0 {
+            *code += &format!(".L{name}_b{i}:\n");
+        }
+        let last = i + 1 == boxes.len();
+        let fail = if last { miss_label.clone() } else { format!(".L{name}_b{}", i + 1) };
+        for line in box_tests(r, spec, &fail) {
+            *code += &format!("\t{line}\n");
+        }
+        if !last {
+            *code += &format!("\tjmp {hit_label}\n");
+        }
+    }
+    if !boxes.is_empty() {
+        *code += &format!("{hit_label}:\n");
+        for line in hit {
+            *code += &format!("\t{line}\n");
+        }
+        *code += "\tret\n";
+    }
+    *code += &format!("{miss_label}:\n");
+    for line in miss {
+        *code += &format!("\t{line}\n");
+    }
+    *code += "\tret\n\n";
 }
 
 /// Emits the out-of-line thunk that counts one opcode's frequent operations for one specialisation.
@@ -379,44 +468,8 @@ fn box_body(
     fail: &str,
     success: Option<&str>,
 ) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut out = box_tests(r, spec, fail);
     let shift = r.a_stride.trailing_zeros();
-
-    // b axis, when the thunk does not know it.
-    if spec.b.is_none() {
-        if r.b_count == 1 {
-            push_cmp(&mut out, FROPS_REG_B, r.b_lo, "jne", fail);
-        } else {
-            if r.b_lo != 0 {
-                push_cmp(&mut out, FROPS_REG_B, r.b_lo, "jb", fail);
-            }
-            if let Some(hi) = r.b_hi() {
-                push_cmp(&mut out, FROPS_REG_B, hi, "jae", fail);
-            }
-        }
-    }
-
-    // a axis, when the thunk does not know it.
-    if spec.a.is_none() {
-        if let Some(hi) = r.a_hi() {
-            push_cmp(&mut out, FROPS_REG_A, hi, "jae", fail);
-        }
-        if r.a_lo != 0 {
-            push_cmp(&mut out, FROPS_REG_A, r.a_lo, "jb", fail);
-        }
-        if r.a_stride > 1 {
-            let mask = r.a_stride - 1;
-            if r.a_residue() == 0 {
-                out.push(format!("test {FROPS_REG_A}, {mask}"));
-                out.push(format!("jnz {fail}"));
-            } else {
-                out.push(format!("mov {FROPS_REG_TMP}, {FROPS_REG_A}"));
-                out.push(format!("and {FROPS_REG_TMP}, {mask}"));
-                out.push(format!("cmp {FROPS_REG_TMP}, {}", r.a_residue()));
-                out.push(format!("jne {fail}"));
-            }
-        }
-    }
 
     // Row. `constant` accumulates every term known at generation time, modulo 2^64.
     let mut constant = r.base_row;
@@ -452,6 +505,49 @@ fn box_body(
 
     if let Some(label) = success {
         out.push(format!("jmp {label}"));
+    }
+    out
+}
+
+/// The membership test of one box for the axes the thunk does not know, jumping to `fail` on any
+/// mismatch. It modifies neither operand.
+fn box_tests(r: &FropsRegion, spec: &FropsSpec, fail: &str) -> Vec<String> {
+    let mut out = Vec::new();
+
+    // b axis, when the thunk does not know it.
+    if spec.b.is_none() {
+        if r.b_count == 1 {
+            push_cmp(&mut out, FROPS_REG_B, r.b_lo, "jne", fail);
+        } else {
+            if r.b_lo != 0 {
+                push_cmp(&mut out, FROPS_REG_B, r.b_lo, "jb", fail);
+            }
+            if let Some(hi) = r.b_hi() {
+                push_cmp(&mut out, FROPS_REG_B, hi, "jae", fail);
+            }
+        }
+    }
+
+    // a axis, when the thunk does not know it.
+    if spec.a.is_none() {
+        if let Some(hi) = r.a_hi() {
+            push_cmp(&mut out, FROPS_REG_A, hi, "jae", fail);
+        }
+        if r.a_lo != 0 {
+            push_cmp(&mut out, FROPS_REG_A, r.a_lo, "jb", fail);
+        }
+        if r.a_stride > 1 {
+            let mask = r.a_stride - 1;
+            if r.a_residue() == 0 {
+                out.push(format!("test {FROPS_REG_A}, {mask}"));
+                out.push(format!("jnz {fail}"));
+            } else {
+                out.push(format!("mov {FROPS_REG_TMP}, {FROPS_REG_A}"));
+                out.push(format!("and {FROPS_REG_TMP}, {mask}"));
+                out.push(format!("cmp {FROPS_REG_TMP}, {}", r.a_residue()));
+                out.push(format!("jne {fail}"));
+            }
+        }
     }
     out
 }
