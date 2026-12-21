@@ -42,7 +42,7 @@ void TestDmaMemSetMtrace::run(void) {
         for (dst_offset = 0; dst_offset < 7; ++dst_offset) {
             for (count = 0; count < 1024; ++count) {
                 if (!execute_single_test()) {
-                    printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+                    report_test_fail();
                     printf("---------------------------------\n");
                     size_t dst_qwords = (dst_offset + count + 7) >> 3;
                     for (size_t index = 0; index < dst_qwords; ++index) {

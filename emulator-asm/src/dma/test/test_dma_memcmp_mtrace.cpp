@@ -43,7 +43,7 @@ void TestDmaMemCmpMtrace::run(void) {
                             bus_count = count + 1 + (i_count_case - 1) * (dst_offset + src_offset);
                         }
                         if (!execute_single_test()) {
-                            printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+                            report_test_fail();
                             dump();
                             return;
                         }

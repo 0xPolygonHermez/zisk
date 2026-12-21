@@ -187,14 +187,20 @@ bool TestDmaMemMops::check_aligned_block_read(size_t &w, uint64_t addr, size_t w
 
 bool TestDmaMemMops::check_write_records(size_t &w, uint64_t addr, size_t words, const char *tag) {
 #ifdef MOPS_LIGHT
-    // Light form: the block-write descriptor is the record, one word, no values.
-    const uint64_t header = addr | ((uint64_t)MOPS_ALIGNED_BLOCK_WRITE << MOPS_MODE_SHIFT) | ((uint64_t)words << MOPS_BLOCK_COUNT_SHIFT)
-                            | (1ull << MOPS_NO_PAYLOAD_BIT) | TAG;
-    if (mtrace[w] != header) {
-        printf("\nERROR: %s block write at word %ld expected header 0x%016lX found 0x%016lX\n", tag, w, header, mtrace[w]);
-        return false;
+    // Light form: the block-write descriptor becomes block records of one word each, no values,
+    // split every MOPS_BLOCK_COUNT_MAX words like the block reads.
+    while (words > 0) {
+        const size_t n = std::min<size_t>(words, MOPS_BLOCK_COUNT_MAX);
+        const uint64_t header = addr | ((uint64_t)MOPS_ALIGNED_BLOCK_WRITE << MOPS_MODE_SHIFT) | ((uint64_t)n << MOPS_BLOCK_COUNT_SHIFT)
+                                | (1ull << MOPS_NO_PAYLOAD_BIT) | TAG;
+        if (mtrace[w] != header) {
+            printf("\nERROR: %s block write at word %ld expected header 0x%016lX found 0x%016lX\n", tag, w, header, mtrace[w]);
+            return false;
+        }
+        w += 1;
+        addr += n * 8;
+        words -= n;
     }
-    w += 1;
     return true;
 #endif
     const uint64_t wstep = step_field(3) << (MOPS_VALUES_STEP_SHIFT - MOPS_STEP_SHIFT);   // the value block keeps the step field at bit 43
