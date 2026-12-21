@@ -10,6 +10,7 @@
 #include "test_dma_memcmp_mtrace.hpp"
 #include "test_dma_tools.hpp"
 #include "test_dma_encode.hpp"
+#include "test_mock.hpp"
 
 extern "C" {
     size_t test_asm_dma_memcmp_mtrace(uint8_t *dst, uint8_t *src, size_t count, uint64_t *trace);
@@ -33,6 +34,7 @@ TestDmaMemCmpMtrace::TestDmaMemCmpMtrace(size_t max_count):
 void TestDmaMemCmpMtrace::run(void) {
     fill_pattern(src,data_size, 3013102105130209);
     size_t total_tests = 0;
+    uint64_t initial_realloc_calls = realloc_trace_calls;
     for (uint64_t icase = 0; icase < 3; ++icase) {
         diff_dst_src = icase == 0 ? 0 : (60 * icase - 180 * (icase - 1));
         for (dst_offset = 0; dst_offset < 7; ++dst_offset) {
@@ -53,7 +55,16 @@ void TestDmaMemCmpMtrace::run(void) {
             }
         }
     }
-    printf("\nAll %ld tests are [\x1B[1;32mOK\x1B[0m]\n", total_tests);
+    // The counts above MAX_DMA_BYTES_DIRECT_MTRACE must reach the trace realloc path, where the
+    // mock clobbers the caller-saved registers: the memcmp encoding in rax has to survive it.
+    uint64_t realloc_calls = realloc_trace_calls - initial_realloc_calls;
+    if (realloc_calls == 0) {
+        printf("\nERROR: no test reached the trace realloc path\n");
+        printf("\nTest is [\x1B[1;31mFAIL\x1B[0m]\n");
+        return;
+    }
+    printf("\nAll %ld tests are [\x1B[1;32mOK\x1B[0m] (%ld through the trace realloc)\n", total_tests,
+           realloc_calls);
 }
 
 bool TestDmaMemCmpMtrace::execute_single_test(void) {

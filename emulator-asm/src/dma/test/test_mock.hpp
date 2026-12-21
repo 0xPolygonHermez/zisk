@@ -22,5 +22,8 @@ extern "C" {
     extern uint64_t MEM_FREE_INPUT;
 }
 
+// Number of times the assembly called zisk_realloc_trace.
+extern uint64_t realloc_trace_calls;
+
 extern "C" void zisk_realloc_trace(void);
 #endif
