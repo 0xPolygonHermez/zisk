@@ -178,7 +178,7 @@ pub fn gen_recurser_setup(
     };
     let plonk_result: PlonkResult =
         plonk2pil::plonk2pil(&r1cs_data, SetupKind::Aggregation, &plonk_opts)
-        .context("plonk2pil failed in recurser setup")?;
+            .context("plonk2pil failed in recurser setup")?;
 
     // The recurser's output proof must share vadcop_final's STARK domain so
     // it can be fed back into the next fold level (same circuit).

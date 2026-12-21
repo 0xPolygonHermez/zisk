@@ -206,7 +206,10 @@ mod tests {
     /// so the pin is a test: if proofman's default moves, move `#[default]` with it.
     #[test]
     fn the_default_mode_is_proofmans_default_family() {
-        assert_eq!(HashMode::default().as_str(), proofman_common::hash_family::HashFamily::DEFAULT.as_str());
+        assert_eq!(
+            HashMode::default().as_str(),
+            proofman_common::hash_family::HashFamily::DEFAULT.as_str()
+        );
     }
 
     /// Every mode must have a wire tag and round-trip through it. Without this a family
