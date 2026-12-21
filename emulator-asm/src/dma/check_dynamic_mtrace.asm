@@ -27,8 +27,8 @@
 #
 # REGISTER USAGE:
 # Uses: R_MT_ADDR, R_MT_INDEX, R_STEP, R_COUNT, R_AUX, R_AUX2, R_DST, R_SRC
-# Preserves: All XMM registers (saved/restored only when calling _realloc_trace)
-# Preserves: r8, r10, r11, R_SRC, R_DST, R_COUNT (when calling _realloc_trace)
+# Preserves: All XMM registers (saved/restored only when calling zisk_realloc_trace)
+# Preserves: r8, r10, r11, R_SRC, R_DST, R_COUNT (when calling zisk_realloc_trace)
 #
 # PARAMETERS (using DMA register convention):
 #   R_MT_ADDR  = Base address of mtrace buffer
@@ -42,10 +42,10 @@
 # PERFORMANCE:
 # - Fast path (no expansion needed): ~8-9 cycles
 # - Slow path (within expected bounds): ~15-17 cycles
-# - Realloc path: ~200-600 cycles (includes XMM save/restore + _realloc_trace call)
+# - Realloc path: ~200-600 cycles (includes XMM save/restore + zisk_realloc_trace call)
 #
 # SIDE EFFECTS:
-# - May trigger _realloc_trace which expands the mtrace buffer
+# - May trigger zisk_realloc_trace which expands the mtrace buffer
 # - Updates trace_address_threshold after realloc
 
 .global check_dynamic_mtrace
@@ -133,7 +133,7 @@ check_dynamic_mtrace:
 
     # REALLOC PATH: Actual usage exceeds expected bounds, must expand mtrace
     #
-    # Save all volatile registers since _realloc_trace follows System V ABI
+    # Save all volatile registers since zisk_realloc_trace follows System V ABI
     # and may use any of them. We're being called from non-ABI-compliant code,
     # so we must preserve everything our caller expects.
 .ifdef DEBUG
@@ -150,7 +150,7 @@ check_dynamic_mtrace:
     push    R_SRC                   # 1 cycle - save source address
     push    R_DST                   # 1 cycle - save destination address
 
-    # Align the stack for the movaps saves and for _realloc_trace's System V call. How it is
+    # Align the stack for the movaps saves and for zisk_realloc_trace's System V call. How it is
     # aligned here depends on how deep the caller is: the DMA routines call this from inside
     # their own call, one return address deeper than a call from the generated code. rbp is
     # one of the generated code's registers, so it is kept.
@@ -177,7 +177,7 @@ check_dynamic_mtrace:
     movaps  [rsp + 14*16], xmm14    # 1 cycle
     movaps  [rsp + 15*16], xmm15    # 1 cycle
 
-    call    _realloc_trace          # ~5 cycles call + ~100-500 cycles function body
+    call    zisk_realloc_trace      # ~5 cycles call + ~100-500 cycles function body
 
     # Restore all XMM registers
     movaps  xmm0, [rsp + 0*16]      # 1 cycle - aligned 128-bit loads

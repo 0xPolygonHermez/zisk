@@ -24,6 +24,9 @@ pub enum ModInvResult {
 /// such an `x` exists ([`ModInvResult::Inverse`]); otherwise it returns a witness proving that no
 /// inverse exists ([`ModInvResult::NoInverse`]).
 ///
+/// It assumes that `b != 0`: the host rejects a zero modulus rather than returning a result, since
+/// neither variant can describe it.
+///
 /// ### Safety
 ///
 /// The caller must ensure that the input pointer is valid and aligned to an 8-byte boundary.

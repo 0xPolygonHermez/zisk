@@ -1,0 +1,54 @@
+[package]
+name = "zisk-estimator"
+description = "Proof-time estimator for ZisK programs proved as coordinator jobs"
+version = { workspace = true }
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+keywords = { workspace = true }
+repository = { workspace = true }
+documentation = { workspace = true }
+categories = { workspace = true }
+# works from a source tree: it builds the op-counts emulator from emulator-asm
+publish = false
+
+[[bin]]
+name = "zisk-estimate"
+path = "src/main.rs"
+
+[[bin]]
+name = "zisk-estimate-fit"
+path = "src/fit_main.rs"
+
+[dependencies]
+zisk-cluster-common = { workspace = true }
+zisk-common = { workspace = true }
+zisk-asm-runner = { workspace = true }
+zisk-core = { workspace = true }
+zisk-executor = { workspace = true }
+zisk-rom-setup = { workspace = true }
+zisk-transpiler-common = { workspace = true }
+
+proofman-common = { workspace = true }
+proofman-fields = { workspace = true }
+
+anyhow = { workspace = true }
+clap = { workspace = true }
+colored = { workspace = true }
+libc = { workspace = true }
+sysinfo = { workspace = true }
+libm = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ziskemu = { workspace = true }
+
+[features]
+default = []
+cpu-only = ["proofman-common/cpu-only", "zisk-executor/cpu-only"]
+# Memory the executors and the op-counts emulator reserve: the whole 2GB input / RAM window instead
+# of 1GB / 512MB (see the features of zisk-core).
+input_2gb = ["zisk-core/input_2gb"]
+ram_2gb = ["zisk-core/ram_2gb"]

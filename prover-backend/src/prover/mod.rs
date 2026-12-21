@@ -18,7 +18,7 @@ use zisk_pil::get_packed_info;
 
 use anyhow::{anyhow, Result};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::PathBuf,
     sync::{Arc, RwLock},
 };
@@ -29,7 +29,7 @@ use zisk_common::{
     StatsCostPerType, VadcopKind, ZiskExecutorTime,
 };
 use zisk_core::ZiskRom;
-use zisk_executor::AsmJob;
+use zisk_executor::{AsmJob, HostMemoryMargin};
 use zisk_precomp_hints::HintsProcessor;
 
 use crate::{ExecuteOutput, ProveOutput, VerifyConstraintsOutput};
@@ -93,7 +93,6 @@ pub struct BackendProverOpts {
     pub(crate) aggregation: bool,
     pub(crate) verify_constraints: bool,
     pub(crate) verify_proofs: bool,
-    pub(crate) minimal_memory: bool,
     pub(crate) verbose: u8,
 
     // Proving keys
@@ -111,6 +110,7 @@ pub struct BackendProverOpts {
     pub(crate) number_threads_witness: Option<usize>,
     pub(crate) max_streams: Option<usize>,
     pub(crate) max_recursive_streams: Option<usize>,
+    pub(crate) memory_margin: Option<HostMemoryMargin>,
 
     // ASM-specific options
     pub(crate) asm_options: AsmOptions,
@@ -123,7 +123,6 @@ impl Default for BackendProverOpts {
             verify_constraints: false,
             verify_proofs: false,
 
-            minimal_memory: false,
             verbose: 0,
             proving_key: None,
             proving_key_snark: None,
@@ -136,6 +135,7 @@ impl Default for BackendProverOpts {
             number_threads_witness: None,
             max_streams: None,
             max_recursive_streams: None,
+            memory_margin: None,
             asm_options: AsmOptions::default(),
         }
     }
@@ -208,7 +208,7 @@ impl BackendProverOpts {
 
         options.verbose_mode(self.verbose.into());
 
-        // The plonk wrapper borrows the GPU unified buffer; proofman pads the arena to the
+        // The SNARK wrapper borrows the GPU unified buffer; proofman pads the arena to the
         // snark floor only when told a final snark will run.
         if self.snark {
             options.final_snark(zisk_common::ZiskPaths::get_proving_key_snark(
@@ -252,15 +252,14 @@ impl BackendProverOpts {
         self.preload_snark
     }
 
-    /// Whether the SNARK proving key is preloaded.
-    #[deprecated(note = "the key may be of any final SNARK: use `preload_snark`")]
-    pub fn preload_plonk(&self) -> bool {
-        self.preload_snark()
-    }
-
     /// Whether the CPU minimal-ops path is enabled.
     pub fn cpu_mops_enabled(&self) -> bool {
         self.cpu_mops
+    }
+
+    /// The host memory margin given, if any (otherwise the default margin is used).
+    pub fn get_memory_margin(&self) -> Option<HostMemoryMargin> {
+        self.memory_margin
     }
 
     // Builder methods for all configuration
@@ -289,9 +288,13 @@ impl BackendProverOpts {
         self
     }
 
-    /// Prefer lower memory usage at the cost of speed.
-    pub fn minimal_memory(mut self) -> Self {
-        self.minimal_memory = true;
+    /// No effect any more: the witness phase fits what it collects in the memory free, and a proof
+    /// says when it ran short of it ([`crate::ProveOutput::get_collect_memory`]).
+    #[deprecated(
+        note = "no effect: the witness phase fits its work in the free memory by itself; see \
+                `ProveOutput::get_collect_memory` and `memory_margin`"
+    )]
+    pub fn minimal_memory(self) -> Self {
         self
     }
 
@@ -313,12 +316,6 @@ impl BackendProverOpts {
         self
     }
 
-    /// Set the SNARK proving-key path.
-    #[deprecated(note = "the key may be of any final SNARK: use `proving_key_snark`")]
-    pub fn proving_key_plonk(self, path: PathBuf) -> Self {
-        self.proving_key_snark(path)
-    }
-
     /// Enable final SNARK proof generation, optionally preloading its key.
     pub fn snark(mut self, preload: bool) -> Self {
         self.snark = true;
@@ -326,12 +323,6 @@ impl BackendProverOpts {
             self.preload_snark = true;
         }
         self
-    }
-
-    /// Enable final SNARK proof generation, optionally preloading its key.
-    #[deprecated(note = "the key may be of any final SNARK: use `snark`")]
-    pub fn plonk(self, preload: bool) -> Self {
-        self.snark(preload)
     }
 
     /// Use the GPU proving path.
@@ -373,6 +364,14 @@ impl BackendProverOpts {
     /// Cap the number of concurrent recursive (aggregation) streams.
     pub fn max_recursive_streams(mut self, max: usize) -> Self {
         self.max_recursive_streams = Some(max);
+        self
+    }
+
+    /// Set the host memory left free for everything else while proving, out of what the witness
+    /// phase may use, replacing the default margin (the larger of 2 GiB and 5 % of the total
+    /// memory).
+    pub fn memory_margin(mut self, margin: HostMemoryMargin) -> Self {
+        self.memory_margin = Some(margin);
         self
     }
 
@@ -484,7 +483,6 @@ pub trait ProverEngine {
         stdin: ZiskStdin,
         seed: RandomSeed,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>)>;
 
@@ -507,7 +505,7 @@ pub trait ProverEngine {
         prover_options: BackendProverOpts,
     ) -> Result<ProveOutput>;
 
-    /// Wrap a vadcop_final proof to `proof_kind` (Plonk or minimal).
+    /// Wrap a vadcop_final proof to `proof_kind` (SNARK or minimal).
     ///
     /// `publics_full` is the canonical flag-free, full-width
     /// `[program_vk(4)][user(ZISK_PUBLICS)]` blob — a recurser proof's publics
@@ -567,6 +565,19 @@ pub trait ProverEngine {
     /// Aggregation arity of the loaded proving key.
     fn aggregation_arity(&self) -> usize;
 
+    /// Weight of one instance of each AIR of the loaded proving key, by AIR name, as proofman
+    /// counts it when it distributes the instances of a job: basic proof, recursion and
+    /// compressor.
+    fn distribution_weights(&self) -> BTreeMap<String, u64>;
+
+    /// Instances of each AIR of the loaded proving key that one recursive1 proof takes, by AIR
+    /// name (the key's `r1BatchSize`; 1 = one proof per instance).
+    fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize>;
+
+    /// Instances of the current job beyond the executor's plan, by AIR name: the std tables
+    /// proofman adds.
+    fn std_instances(&self) -> Result<BTreeMap<String, usize>>;
+
     /// The Vadcop verification key (`minimal` selects the minimal variant).
     fn get_vadcop_vk(&self, minimal: bool) -> Result<Vec<u64>>;
 
@@ -585,7 +596,7 @@ pub trait ProverEngine {
         root_c_recurser_agg: Option<[u64; 4]>,
     ) -> Result<VadcopFinalProof>;
 
-    /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
+    /// Hash family the loaded proving key was generated with (e.g. "blake3").
     fn hash(&self) -> Result<String>;
 
     /// Broadcast `data` from rank 0 to all MPI ranks.
@@ -893,10 +904,9 @@ impl<C: ZiskBackend> ZiskProver<C> {
         stdin: ZiskStdin,
         seed: Option<RandomSeed>,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>, RandomSeed)> {
-        self.begin_job(program)?.stats(stdin, seed, debug_info, minimal_memory, mpi_node)
+        self.begin_job(program)?.stats(stdin, seed, debug_info, mpi_node)
     }
 
     /// Get the instance trace for a given instance ID and row range.
@@ -951,16 +961,16 @@ impl<C: ZiskBackend> ZiskProver<C> {
         ProveBuilder::new(self, ProveJob::Begin(program), stdin)
     }
 
-    /// Wrap an existing proof to a different format (minimal or PLONK/SNARK).
+    /// Wrap an existing proof to a different format (minimal or SNARK).
     /// Returns a `WrapBuilder` that allows overriding publics or program_vk before wrapping.
     ///
     /// # Example
     /// ```ignore
     /// // Wrap to minimal
-    /// let minimal = prover.wrap_proof(&proof, ProofMode::VadcopFinalMinimal).run()?;
+    /// let minimal = prover.wrap_proof(&proof, ProofKind::VadcopFinalMinimal).run()?;
     ///
     /// // Wrap to SNARK with custom verification key
-    /// let snark = prover.wrap_proof(&proof, ProofMode::Plonk)
+    /// let snark = prover.wrap_proof(&proof, ProofKind::Snark)
     ///     .with_program_vk(&custom_vk)
     ///     .run()?;
     /// ```
@@ -1015,6 +1025,24 @@ impl<C: ZiskBackend> ZiskProver<C> {
         self.prover.aggregation_arity()
     }
 
+    /// Weight of one instance of each AIR of the loaded proving key, by AIR name, as proofman
+    /// counts it when it distributes the instances of a job.
+    pub fn distribution_weights(&self) -> BTreeMap<String, u64> {
+        self.prover.distribution_weights()
+    }
+
+    /// Instances of each AIR of the loaded proving key that one recursive1 proof takes, by AIR
+    /// name.
+    pub fn recursive1_batch_sizes(&self) -> BTreeMap<String, usize> {
+        self.prover.recursive1_batch_sizes()
+    }
+
+    /// Instances of the current job beyond the executor's plan, by AIR name: the std tables
+    /// proofman adds.
+    pub fn std_instances(&self) -> Result<BTreeMap<String, usize>> {
+        self.prover.std_instances()
+    }
+
     /// Broadcast data to all MPI processes.
     pub fn mpi_broadcast(&self, data: &mut Vec<u8>) -> Result<()> {
         self.prover.mpi_broadcast(data)
@@ -1030,7 +1058,7 @@ impl<C: ZiskBackend> ZiskProver<C> {
         self.prover.get_vadcop_vk(minimal)
     }
 
-    /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
+    /// Hash family the loaded proving key was generated with (e.g. "blake3").
     pub fn hash(&self) -> Result<String> {
         self.prover.hash()
     }
@@ -1256,18 +1284,11 @@ impl<'a, C: ZiskBackend> ZiskJob<'a, C> {
         stdin: ZiskStdin,
         seed: Option<RandomSeed>,
         debug_info: Option<Option<String>>,
-        minimal_memory: bool,
         mpi_node: Option<u32>,
     ) -> Result<(i32, i32, Option<ExecutorStatsHandle>, RandomSeed)> {
         let seed = self.zisk_prover.resolve_random_seed(seed)?;
-        let (world_rank, n_processes, stats) = self.zisk_prover.prover.stats(
-            &self.job,
-            stdin,
-            seed,
-            debug_info,
-            minimal_memory,
-            mpi_node,
-        )?;
+        let (world_rank, n_processes, stats) =
+            self.zisk_prover.prover.stats(&self.job, stdin, seed, debug_info, mpi_node)?;
         Ok((world_rank, n_processes, stats, seed))
     }
 
@@ -1362,10 +1383,10 @@ impl<'a, C: ZiskBackend> ProveBuilder<'a, C> {
 /// # Example
 /// ```ignore
 /// // Wrap to minimal
-/// let minimal = prover.wrap(&proof, ProofMode::VadcopFinalMinimal).run()?;
+/// let minimal = prover.wrap(&proof, ProofKind::VadcopFinalMinimal).run()?;
 ///
 /// // Wrap to SNARK with custom publics
-/// let snark = prover.wrap(&proof, ProofMode::Plonk)
+/// let snark = prover.wrap(&proof, ProofKind::Snark)
 ///     .with_publics(&custom_publics)
 ///     .run()?;
 /// ```
@@ -1388,7 +1409,7 @@ impl<'a, C: ZiskBackend> WrapBuilder<'a, C> {
             ProofBody::Vadcop { proof, kind, publics_full, .. } => {
                 (proof.as_slice(), *kind, publics_full)
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+            ProofBody::Pilfflonk { .. } => {
                 return Err(anyhow::anyhow!("Cannot wrap a SNARK proof"));
             }
         };

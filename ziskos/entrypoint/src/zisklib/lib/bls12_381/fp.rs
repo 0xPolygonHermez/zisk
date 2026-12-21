@@ -2,7 +2,7 @@
 
 use crate::{
     syscalls::{syscall_arith384_mod, SyscallArith384ModParams},
-    zisklib::{eq, fcall_bls12_381_fp_inv, fcall_bls12_381_fp_sqrt, is_one, lt},
+    zisklib::{eq, fcall_bls12_381_fp_inv, fcall_bls12_381_fp_sqrt, is_one, is_zero, lt},
 };
 
 use super::constants::{NQR_FP, P, P_MINUS_ONE};
@@ -186,6 +186,8 @@ pub fn sqrt_fp_bls12_381(
             #[cfg(feature = "hints")]
             hints,
         );
+        // x·NQR = 0 iff x ≡ 0, which is a square: never accept "no root" for it.
+        assert!(!is_zero(&nqr), "0 is a square");
         assert!(eq(params.d, &nqr), "Square root verification failed");
         (sqrt, false)
     }

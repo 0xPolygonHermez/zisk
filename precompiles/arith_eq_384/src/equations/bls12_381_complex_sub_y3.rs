@@ -3,8 +3,8 @@
 // equation: y1-y2-y3+p*q2-p*offset
 //
 // p: 0x1A0111EA397FE69A4B1BA7B6434BACD764774B84F38512BF6730D2A0F6B0F6241EABFFFEB153FFFFB9FEFFFFFFFFAAAB
-// offset: 0x1
-// (p*offset): 0x1A0111EA397FE69A4B1BA7B6434BACD764774B84F38512BF6730D2A0F6B0F6241EABFFFEB153FFFFB9FEFFFFFFFFAAAB
+// offset: 0x9
+// (p*offset): 0xEA09A13C057F1B6CA3F8E5685DA913928831A7AC8FADA8BAA0B767A8AC38A745140BFFF43BF3FFFD89F6FFFFFFFD0003
 //
 // chunks:24
 // chunk_bits:16
@@ -22,8 +22,8 @@ impl Bls12_381ComplexSubY3 {
         q2: &[i64; 24],
     ) -> i64 {
         match icol {
-            0 => y1[0] - y2[0] - y3[0] + 0xAAAB * q2[0] - 0xAAAB,
-            1 => y1[1] - y2[1] - y3[1] + 0xFFFF * q2[0] + 0xAAAB * q2[1] - 0xFFFF,
+            0 => y1[0] - y2[0] - y3[0] + 0xAAAB * q2[0] - 0x3,
+            1 => y1[1] - y2[1] - y3[1] + 0xFFFF * q2[0] + 0xAAAB * q2[1] - 0xFFFD,
             2 => y1[2] - y2[2] - y3[2] + 0xFFFF * q2[0] + 0xFFFF * q2[1] + 0xAAAB * q2[2] - 0xFFFF,
             3 => {
                 y1[3] - y2[3] - y3[3]
@@ -31,7 +31,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[1]
                     + 0xFFFF * q2[2]
                     + 0xAAAB * q2[3]
-                    - 0xB9FE
+                    - 0x89F6
             }
             4 => {
                 y1[4] - y2[4] - y3[4]
@@ -40,7 +40,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[2]
                     + 0xFFFF * q2[3]
                     + 0xAAAB * q2[4]
-                    - 0xFFFF
+                    - 0xFFFD
             }
             5 => {
                 y1[5] - y2[5] - y3[5]
@@ -50,7 +50,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[3]
                     + 0xFFFF * q2[4]
                     + 0xAAAB * q2[5]
-                    - 0xB153
+                    - 0x3BF3
             }
             6 => {
                 y1[6] - y2[6] - y3[6]
@@ -61,7 +61,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[4]
                     + 0xFFFF * q2[5]
                     + 0xAAAB * q2[6]
-                    - 0xFFFE
+                    - 0xFFF4
             }
             7 => {
                 y1[7] - y2[7] - y3[7]
@@ -73,7 +73,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[5]
                     + 0xFFFF * q2[6]
                     + 0xAAAB * q2[7]
-                    - 0x1EAB
+                    - 0x140B
             }
             8 => {
                 y1[8] - y2[8] - y3[8]
@@ -86,7 +86,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[6]
                     + 0xFFFF * q2[7]
                     + 0xAAAB * q2[8]
-                    - 0xF624
+                    - 0xA745
             }
             9 => {
                 y1[9] - y2[9] - y3[9]
@@ -100,7 +100,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[7]
                     + 0xFFFF * q2[8]
                     + 0xAAAB * q2[9]
-                    - 0xF6B0
+                    - 0xAC38
             }
             10 => {
                 y1[10] - y2[10] - y3[10]
@@ -115,7 +115,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[8]
                     + 0xFFFF * q2[9]
                     + 0xAAAB * q2[10]
-                    - 0xD2A0
+                    - 0x67A8
             }
             11 => {
                 y1[11] - y2[11] - y3[11]
@@ -131,7 +131,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[9]
                     + 0xFFFF * q2[10]
                     + 0xAAAB * q2[11]
-                    - 0x6730
+                    - 0xA0B7
             }
             12 => {
                 y1[12] - y2[12] - y3[12]
@@ -148,7 +148,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[10]
                     + 0xFFFF * q2[11]
                     + 0xAAAB * q2[12]
-                    - 0x12BF
+                    - 0xA8BA
             }
             13 => {
                 y1[13] - y2[13] - y3[13]
@@ -166,7 +166,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[11]
                     + 0xFFFF * q2[12]
                     + 0xAAAB * q2[13]
-                    - 0xF385
+                    - 0x8FAD
             }
             14 => {
                 y1[14] - y2[14] - y3[14]
@@ -185,7 +185,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[12]
                     + 0xFFFF * q2[13]
                     + 0xAAAB * q2[14]
-                    - 0x4B84
+                    - 0xA7AC
             }
             15 => {
                 y1[15] - y2[15] - y3[15]
@@ -205,7 +205,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[13]
                     + 0xFFFF * q2[14]
                     + 0xAAAB * q2[15]
-                    - 0x6477
+                    - 0x8831
             }
             16 => {
                 y1[16] - y2[16] - y3[16]
@@ -226,7 +226,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[14]
                     + 0xFFFF * q2[15]
                     + 0xAAAB * q2[16]
-                    - 0xACD7
+                    - 0x1392
             }
             17 => {
                 y1[17] - y2[17] - y3[17]
@@ -248,7 +248,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[15]
                     + 0xFFFF * q2[16]
                     + 0xAAAB * q2[17]
-                    - 0x434B
+                    - 0x5DA9
             }
             18 => {
                 y1[18] - y2[18] - y3[18]
@@ -271,7 +271,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[16]
                     + 0xFFFF * q2[17]
                     + 0xAAAB * q2[18]
-                    - 0xA7B6
+                    - 0xE568
             }
             19 => {
                 y1[19] - y2[19] - y3[19]
@@ -295,7 +295,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[17]
                     + 0xFFFF * q2[18]
                     + 0xAAAB * q2[19]
-                    - 0x4B1B
+                    - 0xA3F8
             }
             20 => {
                 y1[20] - y2[20] - y3[20]
@@ -320,7 +320,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[18]
                     + 0xFFFF * q2[19]
                     + 0xAAAB * q2[20]
-                    - 0xE69A
+                    - 0x1B6C
             }
             21 => {
                 y1[21] - y2[21] - y3[21]
@@ -346,7 +346,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[19]
                     + 0xFFFF * q2[20]
                     + 0xAAAB * q2[21]
-                    - 0x397F
+                    - 0x57F
             }
             22 => {
                 y1[22] - y2[22] - y3[22]
@@ -373,7 +373,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[20]
                     + 0xFFFF * q2[21]
                     + 0xAAAB * q2[22]
-                    - 0x11EA
+                    - 0xA13C
             }
             23 => {
                 y1[23] - y2[23] - y3[23]
@@ -401,7 +401,7 @@ impl Bls12_381ComplexSubY3 {
                     + 0xFFFF * q2[21]
                     + 0xFFFF * q2[22]
                     + 0xAAAB * q2[23]
-                    - 0x1A01
+                    - 0xEA09
             }
             24 => {
                 0x1A01 * q2[1]

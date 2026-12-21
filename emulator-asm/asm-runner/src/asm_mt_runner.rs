@@ -87,6 +87,8 @@ impl AsmRunnerMT {
             );
         }
 
+        let data_waits = crate::DataWaits::open(asm_services.shm_prefix(), AsmService::MT);
+
         // Capture parent id for thread
         let _parent_id = _runner_scope.id();
         let _thread_stats = _stats.clone();
@@ -145,7 +147,9 @@ impl AsmRunnerMT {
             match crate::wait_for_chunk(
                 &mut sem_chunk_done,
                 || handle.is_finished(),
+                || data_waits.as_ref().and_then(crate::DataWaits::wait),
                 SEM_CHUNK_DONE_WAIT_DURATION,
+                crate::DATA_IDLE_LIMIT,
             ) {
                 Ok(()) => {
                     stats_mark!(_stats, &_runner_scope, "MT_CHUNK_DONE", 0);
@@ -193,6 +197,11 @@ impl AsmRunnerMT {
                     error!("MT chunk stream on '{sem_chunk_done_name}' stopped: {stop}");
 
                     signal_runner_failure();
+
+                    // A guest left waiting for data that does not come: why is the error.
+                    if matches!(stop, crate::ChunkStop::NoData(..)) {
+                        break Err(anyhow::anyhow!("MT chunk stream stopped: {stop}"));
+                    }
 
                     // The loop only ends cleanly on the chunk flagged `end`, so
                     // reaching here means the chunk stream was truncated: never

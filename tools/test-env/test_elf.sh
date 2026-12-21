@@ -48,24 +48,6 @@ print_proofs_result() {
     echo
 }
 
-# resolve_verify_proof_file: Pick proof_*.bin in ./proof for verification.
-# Falls back to ./proof/vadcop_final_proof.bin for backward compatibility.
-resolve_verify_proof_file() {
-    local selected_file
-    selected_file=$(find "${PROOF_DIR}" -maxdepth 1 -type f -name "proof_*.bin" | sort | head -n 1)
-    if [[ -n "${selected_file}" ]]; then
-        echo "${selected_file}"
-        return 0
-    fi
-
-    if [[ -f "${PROOF_DIR}/vadcop_final_proof.bin" ]]; then
-        echo "${PROOF_DIR}/vadcop_final_proof.bin"
-        return 0
-    fi
-
-    return 1
-}
-
 # test_elf: Run proofs for a given ELF program.
 #
 # Parameters:
@@ -80,6 +62,9 @@ resolve_verify_proof_file() {
 #   <PREFIX>_SINGLE      — non-empty → runs "cargo-zisk-dev prove" (no mpirun)
 #   <PREFIX>_MPI         — non-empty → runs "cargo-zisk-dev prove" via mpirun
 # Leave any variable empty to skip that mode.
+#
+# With INCLUDE_SNARK=1 (pilfflonk setup installed), each single input is also proved
+# with --pilfflonk and verified as a pilfflonk proof, after its STARK proof.
 #
 # Example:
 #  test_elf "program.elf" "inputs" "BLOCK_INPUTS" "Ethereum blocks"
@@ -116,14 +101,16 @@ test_elf() {
     num_mpi_inputs=${#mpi_inputs[@]}
 
     # Set step counts
+    # single: verify constraints + prove + verify; mpi: prove + verify.
     current_step=1
-    steps_single=2
-    steps_mpi=1
+    steps_single=3
+    steps_mpi=2
+    [[ "${INCLUDE_SNARK:-0}" == "1" ]] && steps_single=5
     if [[ "${DISABLE_PROVE}" == "1" ]]; then
         steps_single=1
         steps_mpi=0
     fi
-    total_steps=$(( 1 + num_inputs * steps_single + num_mpi_inputs * steps_mpi ))
+    total_steps=$(( num_inputs * steps_single + num_mpi_inputs * steps_mpi ))
 
     # Create directories for proof results and logs
     PROOF_RESULTS_DIR="${WORKSPACE_DIR}/proof-results"
@@ -207,12 +194,37 @@ test_elf() {
                 result_files+=("${input_file}")
 
                 step "Verifying proof for ${input_file}..."
-                ensure cargo-zisk verify \
-                    -p ./proof.bin \
+                verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/single/verify_${input_file}.log" || return 1
                 if ! grep -F "STARK proof was verified" "${LOGS_DIR}/single/verify_${input_file}.log"; then
                     err "verify proof failed for ${input_file}"
                     return 1
+                fi
+
+                if [[ "${INCLUDE_SNARK:-0}" == "1" ]]; then
+                    step "Proving pilfflonk (single) for ${input_file}..."
+                    rm -rf ${PROOF_DIR} proof.bin
+
+                    ensure cargo-zisk-dev prove \
+                        -e "${ELF_FILE}" \
+                        ${input_flag} \
+                        -o proof.bin $PROVE_FLAGS --pilfflonk \
+                        ${asm_flag} \
+                        ${gpu_flag} \
+                        2>&1 | tee "${LOGS_DIR}/single/prove_pilfflonk_${input_file}.log" || return 1
+                    # cargo-zisk-dev saves proof.bin without logging it, so check the file
+                    if [[ ! -s proof.bin ]]; then
+                        err "pilfflonk prove failed for ${input_file}"
+                        return 1
+                    fi
+
+                    step "Verifying pilfflonk proof for ${input_file}..."
+                    verify_proof ./proof.bin --pilfflonk \
+                        2>&1 | tee "${LOGS_DIR}/single/verify_pilfflonk_${input_file}.log" || return 1
+                    if ! grep -F "PILFFLONK proof was verified" "${LOGS_DIR}/single/verify_pilfflonk_${input_file}.log"; then
+                        err "verify pilfflonk proof failed for ${input_file}"
+                        return 1
+                    fi
                 fi
             fi
         done
@@ -233,13 +245,13 @@ test_elf() {
                 fi
 
                 step "Proving (mpi) for ${input_file}..."
-                rm -rf ${PROOF_DIR}
+                rm -rf ${PROOF_DIR} proof.bin
 
                 export RAYON_NUM_THREADS=$MPI_THREADS
                 ensure $MPI_CMD cargo-zisk-dev prove \
                     -e "${ELF_FILE}" \
                     ${input_flag} \
-                    -o ${PROOF_DIR} $PROVE_FLAGS \
+                    -o proof.bin $PROVE_FLAGS \
                     ${asm_flag} \
                     ${gpu_flag} \
                     2>&1 | tee "${LOGS_DIR}/mpi/prove_mpi_${input_file}.log" || return 1
@@ -256,14 +268,7 @@ test_elf() {
                 fi
 
                 step "Verifying mpi proof for ${input_file}..."
-                local verify_proof_file
-                verify_proof_file=$(resolve_verify_proof_file) || {
-                    err "Verify mpi proof failed for ${input_file}: no proof_*.bin or vadcop_final_proof.bin found in ./proof"
-                    return 1
-                }
-
-                if ! ensure cargo-zisk verify \
-                    -p "${verify_proof_file}" \
+                if ! verify_proof ./proof.bin \
                     2>&1 | tee "${LOGS_DIR}/mpi/verify_mpi_${input_file}.log"; then
                     return 1
                 fi

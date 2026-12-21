@@ -10,7 +10,7 @@ pub struct ControlShmem {
 /// Byte offsets into the C-side `shmem_control_input_address` array.
 /// Each slot is a `u64`; the C wait functions read these on every iteration.
 #[derive(Copy, Clone)]
-enum ControlShmemOffsets {
+pub(crate) enum ControlShmemOffsets {
     PrecompilesSize = 0,
     ShutdownFlag = 8,
     InputsSize = 16,

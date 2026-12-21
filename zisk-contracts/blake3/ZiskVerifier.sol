@@ -11,7 +11,7 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     error InvalidProof();
 
     function VERSION() external pure returns (string memory) {
-        return "v1.4.0-alpha";
+        return "v1.5.0-alpha";
     }
 
     /// @notice Root constant as bytes32 (pre-packed to match the original uint64[4] layout)
@@ -22,16 +22,17 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     function getRootCVadcopFinal() external pure returns (bytes32) {
         return bytes32(
             abi.encodePacked(
-                uint64(17146226293136250724),
-                uint64(16833344589786796689),
-                uint64(10321050178608571017),
-                uint64(2095991909911874349)));
+                uint64(4262358767655420767),
+                uint64(11572023801648816993),
+                uint64(17196391648695284234),
+                uint64(16719313202497610070)));
     }
 
+    /// @dev The order of BLS12-381's scalar field, which the final circuit reduces the digest to.
     uint256 internal constant _RFIELD =
-        21888242871839275222246405745257275088548364400416034343698204186575808495617;
+        52435875175126190479447740508185965837690552500527637822603658699938581184513;
 
-    /// @notice Hashes the public values into a field element inside BN254.
+    /// @notice Hashes the public values into a field element of BLS12-381's scalar field.
     function hashPublicValues(
         bytes32 programVK,
         bytes32 rootCVadcopFinal,
@@ -51,7 +52,10 @@ contract ZiskVerifier is PilfflonkVerifier, IZiskVerifier {
     ) external view {
         uint256 publicValuesDigest = hashPublicValues(programVK, rootCVadcopFinal, publicValues);
 
-        bytes32[211] memory proofDecoded = abi.decode(proofBytes, (bytes32[211]));
+        if (proofBytes.length != 7360) {
+            revert InvalidProof();
+        }
+        bytes32[230] memory proofDecoded = abi.decode(proofBytes, (bytes32[230]));
 
         bool success = this.verifyProof(proofDecoded, [publicValuesDigest]);
 

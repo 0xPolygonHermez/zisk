@@ -45,8 +45,9 @@ uint64_t zkvm_zisklib_overflowing_mul256(const uint64_t *a, const uint64_t *b, u
 /* q = a / b, r = a % b. Requires b != 0: b == 0 ends the program. */
 void zkvm_zisklib_div_rem256(const uint64_t *a, const uint64_t *b, uint64_t *q, uint64_t *r);
 
-/* The modular functions below require m != 0: m == 0 aborts the emulator (the
- * arith256_mod precompile divides by m). */
+/* reduce_mod256, add_mod256 and mul_mod256 require m != 0: m == 0 aborts the
+ * emulator (the arith256_mod precompile divides by m). inv_mod256 and pow_mod256
+ * document their own contracts. */
 
 /* result = a mod m. */
 void zkvm_zisklib_reduce_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
@@ -55,7 +56,7 @@ void zkvm_zisklib_add_mod256(const uint64_t *a, const uint64_t *b, const uint64_
 /* result = (a * b) mod m. */
 void zkvm_zisklib_mul_mod256(const uint64_t *a, const uint64_t *b, const uint64_t *m, uint64_t *result);
 /* result = a^{-1} mod m; returns 1 and writes `result` if the inverse exists,
- * 0 otherwise. Requires m != 0. */
+ * 0 otherwise. m == 0 has no inverse (returns 0) and m == 1 has the inverse 0. */
 uint64_t zkvm_zisklib_inv_mod256(const uint64_t *a, const uint64_t *m, uint64_t *result);
 /* result = base^exp mod m. Requires m >= 2 (with m == 1 and exp == 0 it returns
  * 1, not 0). */
@@ -129,13 +130,14 @@ uint64_t zkvm_zisklib_verify_kzg_proof_bls12_381(const uint8_t *z, const uint8_t
 /* ---- bigint / MODEXP (EIP-198) ----------------------------------------- */
 
 /* base^exp mod modulus, arbitrary precision. Each operand is a little-endian
- * u64 limb array of the given length; writes result limbs to `result` and
- * returns the number of limbs written (single-U256 moduli and edge cases return
- * 4; larger moduli return ceil(modulus_len/4)*4).
+ * u64 limb array of the given length; writes the result to `result` and
+ * returns the count of its significant limbs (a multiple of 4); the rest of the
+ * max(4, ceil(modulus_len/4)*4) limbs are zeroed.
  * Requires 1 <= base_len, exp_len, modulus_len <= 132 (1056 bytes): a zero-length
  * modulus aborts the emulator, and a zero-length base or an operand over 132
- * limbs ends the program. `result` must hold max(4, ceil(modulus_len/4)*4)
- * limbs. */
+ * limbs ends the program. `base` must have no leading zero limbs (zero is one
+ * limb) or the program may end; `exp` and `modulus` may have them. `result`
+ * must hold max(4, ceil(modulus_len/4)*4) limbs. */
 size_t zkvm_zisklib_modexp_u64_c(const uint64_t *base, size_t base_len,
                                  const uint64_t *exp, size_t exp_len,
                                  const uint64_t *modulus, size_t modulus_len,

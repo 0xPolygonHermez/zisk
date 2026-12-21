@@ -205,6 +205,8 @@ pub fn sqrt_fp2_bls12_381(
             #[cfg(feature = "hints")]
             hints,
         );
+        // x·NQR = 0 iff x ≡ 0, which is a square: never accept "no root" for it.
+        assert!(!is_zero(&nqr), "0 is a square");
         assert!(eq(&mul, &nqr), "Square root verification failed");
         (sqrt, false)
     }

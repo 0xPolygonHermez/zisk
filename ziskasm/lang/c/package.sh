@@ -48,7 +48,7 @@ echo
 echo "### checking the archive exports the required symbols ..."
 AR_FILE="$(find "$PREFIX" -name 'libzisklib_c.a' | head -1)"
 MISSING=0
-for sym in _start read_input write_output zkvm_keccak256 zkvm_u256_add zkvm_zisklib_add \
+for sym in _start abort read_input write_output zkvm_keccak256 zkvm_u256_add zkvm_zisklib_add \
            memcpy memmove memcmp memset; do
     if "${CC_PREFIX}nm" "$AR_FILE" 2>/dev/null | grep -qE "^[0-9a-f]* T $sym$"; then
         echo "  OK   $sym"
@@ -69,3 +69,5 @@ echo "Link a guest with:"
 echo "  ${CC_PREFIX}gcc -march=rv64ima_zicsr -mabi=lp64 -mcmodel=medany -nostdlib -ffreestanding -Wl,--gc-sections \\"
 echo "      -I$PREFIX/include -T $PREFIX/share/zisk/zisk_linker_script.ld \\"
 echo "      -o guest.elf guest.c $AR_FILE"
+echo "  (512 MB of RAM; for a prover built with ram_2gb use"
+echo "   -L $PREFIX/share/zisk -T $PREFIX/share/zisk/zisk_linker_script_ram2gb.ld)"

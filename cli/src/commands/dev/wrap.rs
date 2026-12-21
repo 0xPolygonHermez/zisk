@@ -23,11 +23,11 @@ pub(crate) struct WrapCmd {
     proving_key: Option<PathBuf>,
 
     /// Path to a precomputed SNARK proving key
-    #[arg(short = 'w', long, alias = "proving-key-plonk")]
+    #[arg(short = 'w', long)]
     proving_key_snark: Option<PathBuf>,
 
-    /// Smaller STARK proof with reduced size. Mutually exclusive with --plonk and --pilfflonk
-    #[arg(short = 'c', long, conflicts_with_all = ["plonk", "pilfflonk"])]
+    /// Smaller STARK proof with reduced size. Mutually exclusive with --pilfflonk
+    #[arg(short = 'c', long, conflicts_with = "pilfflonk")]
     minimal: bool,
 
     #[command(flatten)]

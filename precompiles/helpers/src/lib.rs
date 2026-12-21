@@ -8,6 +8,7 @@ mod dma;
 mod jump_dest;
 mod keccak;
 mod poseidon2;
+pub mod poseidon_goldilocks;
 
 pub use arith_eq::*;
 pub use arith_eq_384::*;

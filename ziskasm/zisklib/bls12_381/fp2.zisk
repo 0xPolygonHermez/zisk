@@ -122,7 +122,7 @@ lf2_inv_vfy:
 	dma_xmemcmp(BLS_F2_PROD, BLS_F2_ONE) -> r5, j(96, 4)
 	eq(r5, 0), j(lf2_inv_wr)
 lf2_inv_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end
 lf2_inv_wr:
 	dma_xmemcpy(r11, BLS_F2_INV) -> r5, j(96, 4)
 	ret
@@ -133,7 +133,7 @@ lf2_inv_zero:
 ; u64 zisklib_sqrt_fp2_bls12_381(const u64* x, u64* result)  [r10=x, r11=result]
 ;   -> r10 = 1 if x is a QR (result = sqrt), else 0 (normalized, never the raw hint
 ;   word -- see lf2_sq_wr). Hint FCALL_BLS12_381_FP2_SQRT
-;   -> [is_qr, sqrt[12]]; verify both halves < P and sqrt²==x (qr) / ==x·NQR.
+;   -> [is_qr, sqrt[12]]; verify both halves < P and sqrt²==x (qr) / ==x·NQR != 0.
 ;   Clobbers r5, r10.
 zisklib_sqrt_fp2_bls12_381:
 	fcall_param(12, r10)
@@ -172,6 +172,20 @@ lf2_sq_prod:
 	eq([BLS_F2_ISQR], 1), j(lf2_sq_qr)
 	dma_xmemcpy(BLS_F2_WB, r10) -> r5, j(96, 4)
 	bls12_381_complex_mul(BLS_F2_WB, BLS_NQR_FP2)
+	; x*NQR = 0 iff x = 0 mod P, which is a square (root 0): never accept "no root"
+	; for it. sqrt = 0 would pass the comparison below. Mirrors the Rust reference.
+	or([BLS_F2_WB + 0], [BLS_F2_WB + 8]) -> r5
+	or(r5, [BLS_F2_WB + 16]) -> r5
+	or(r5, [BLS_F2_WB + 24]) -> r5
+	or(r5, [BLS_F2_WB + 32]) -> r5
+	or(r5, [BLS_F2_WB + 40]) -> r5
+	or(r5, [BLS_F2_WB + 48]) -> r5
+	or(r5, [BLS_F2_WB + 56]) -> r5
+	or(r5, [BLS_F2_WB + 64]) -> r5
+	or(r5, [BLS_F2_WB + 72]) -> r5
+	or(r5, [BLS_F2_WB + 80]) -> r5
+	or(r5, [BLS_F2_WB + 88]) -> r5
+	eq(r5, 0), j(lf2_sq_panic)
 	dma_xmemcmp(BLS_F2_PROD, BLS_F2_WB) -> r5, j(96, 4)
 	eq(r5, 0), j(lf2_sq_wr0)
 	jump(lf2_sq_panic)
@@ -179,7 +193,7 @@ lf2_sq_qr:
 	dma_xmemcmp(BLS_F2_PROD, r10) -> r5, j(96, 4)
 	eq(r5, 0), j(lf2_sq_wr1)
 lf2_sq_panic:
-	copyb(0, 0) -> r10, end
+	halt(0, 0), j(0, 0), end
 ; Normalize to exactly 0/1: the verification above takes the QR branch only for a
 ; flag of exactly 1 and the non-QR branch (sqrt^2 == x*NQR) otherwise, so returning
 ; the raw hint word would let a prover-supplied 2 pass the non-QR check and still

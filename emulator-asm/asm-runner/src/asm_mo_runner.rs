@@ -4,6 +4,8 @@ use zisk_common::{stats_begin, stats_end, stats_mark, ExecutorStatsHandle, Plan}
 
 use std::ffi::c_void;
 use std::sync::atomic::{fence, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
 use tracing::{error, warn};
 
 use crate::MAX_TRACE_CHUNK_INFO;
@@ -20,6 +22,14 @@ use proofman_util::{timer_start_info, timer_stop_and_log_info};
 #[cfg(gpu)]
 use zisk_sm_mem_planner::GpuCountAndPlan;
 use zisk_sm_mem_planner::MemPlanner;
+
+static MO_EMULATION_END: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// When the memory-ops emulator last ended its stream, in the last run of the memory-ops runner
+/// that got to plan: what was left then is the planning. `None` until one has.
+pub fn mo_emulation_end() -> Option<Instant> {
+    *MO_EMULATION_END.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 use anyhow::{Context, Result};
 
@@ -132,6 +142,9 @@ pub struct MOShmemReader {
     /// The planner serves the memory witness (its setup gave it the room).
     #[cfg(gpu)]
     device_witness: bool,
+    /// The device planner was asked for and could not be set up: the CPU plans every block.
+    #[cfg(gpu)]
+    gpu_planner_lost: bool,
     #[cfg(gpu)]
     registered_bytes: usize,
 }
@@ -159,6 +172,13 @@ impl MOShmemReader {
             Some((planner, device_witness)) => (Some(planner), device_witness),
             None => (None, false),
         };
+        #[cfg(gpu)]
+        let gpu_planner_lost = gpu_count_and_plan.is_none()
+            && match buffer_source {
+                GpuBufferSource::Cpu => false,
+                GpuBufferSource::Borrowed { ptr, size, .. } => ptr != 0 && size != 0,
+                GpuBufferSource::SelfAllocated => true,
+            };
         #[cfg(not(gpu))]
         let _ = buffer_source;
 
@@ -170,6 +190,8 @@ impl MOShmemReader {
             gpu_count_and_plan,
             #[cfg(gpu)]
             device_witness,
+            #[cfg(gpu)]
+            gpu_planner_lost,
             // Pinned pages disabled: no measured benefit and not supported on all devices.
             // `usize::MAX` is the "give up" sentinel in `register_mo_shmem_pinned`.
             #[cfg(gpu)]
@@ -264,6 +286,7 @@ impl DeviceMemWitness {
                 Err(e) => {
                     // The planner already reported why on stderr when it detected the condition.
                     tracing::info!("[gpu] memory witness on the CPU for this block ({e})");
+                    zisk_common::MEM_WITNESS_CPU_FALLBACK.store(true, Ordering::Release);
                     false
                 }
             }
@@ -279,6 +302,7 @@ pub fn device_mem_witness_failed(reason: &str) {
         "[gpu] memory witness on the device failed ({reason}); the memory instances fall back to the CPU witness"
     );
     zisk_common::MEM_ROWS_ON_DEVICE.store(false, Ordering::Release);
+    zisk_common::MEM_WITNESS_CPU_FALLBACK.store(true, Ordering::Release);
     #[cfg(gpu)]
     zisk_sm_mem_planner::gpu_mem_witness_release_now();
 }
@@ -368,6 +392,8 @@ impl AsmRunnerMO {
                 "MO semaphore '{sem_chunk_done_name}' had {stale} stale chunk_done post(s) at run start; a prior run skipped its end-side cleanup"
             );
         }
+
+        let data_waits = crate::DataWaits::open(asm_services.shm_prefix(), AsmService::MO);
 
         #[cfg(gpu)]
         let shm_prefix = asm_services.shm_prefix().to_string();
@@ -463,7 +489,9 @@ impl AsmRunnerMO {
             match crate::wait_for_chunk(
                 &mut sem_chunk_done,
                 || handle.is_finished(),
+                || data_waits.as_ref().and_then(crate::DataWaits::wait),
                 SEM_CHUNK_DONE_WAIT_DURATION,
+                crate::DATA_IDLE_LIMIT,
             ) {
                 Ok(()) => {
                     // Synchronize with memory changes from the C++ side
@@ -533,6 +561,11 @@ impl AsmRunnerMO {
 
                     signal_runner_failure();
 
+                    // A guest left waiting for data that does not come: why is the error.
+                    if matches!(stop, crate::ChunkStop::NoData(..)) {
+                        break Err(anyhow::anyhow!("MO chunk stream stopped: {stop}"));
+                    }
+
                     // A stream that never reached its last chunk must not plan the block, even
                     // if the header, which a run that never started leaves as the previous
                     // run's, says the run went fine.
@@ -557,6 +590,10 @@ impl AsmRunnerMO {
             mem_planner.set_completed();
         }
 
+        // The stream is whole: from here on, planning.
+        *MO_EMULATION_END.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Some(Instant::now());
+
         // With the CPU witness, the streaming commits pause while the device plans: the plan is
         // what the witness waits for. With the device witness the commits run through.
         #[cfg(gpu)]
@@ -579,6 +616,9 @@ impl AsmRunnerMO {
         // the same chunks, still in the shared memory, and the block keeps the CPU witness.
         #[cfg(gpu)]
         let cpu_fallback = gpu_planner && gpu_metas_view.is_none();
+        #[cfg(gpu)]
+        zisk_common::MEM_PLAN_CPU_FALLBACK
+            .store(cpu_fallback || preloaded.gpu_planner_lost, Ordering::Release);
         #[cfg(gpu)]
         if cpu_fallback {
             tracing::warn!("[gpu] no device plan for this block; planning it on the CPU");
@@ -617,6 +657,12 @@ impl AsmRunnerMO {
             zisk_sm_mem_planner::register_gpu_mem_witness(gpu_count_and_plan, chunk_size)
                 .then(|| DeviceMemWitness { shm_prefix: shm_prefix.clone() })
         });
+        // A block without the planner's rows takes the CPU witness.
+        #[cfg(gpu)]
+        zisk_common::MEM_WITNESS_CPU_FALLBACK.store(
+            zisk_common::device_mem_witness_active() && device_witness.is_none(),
+            Ordering::Release,
+        );
         #[cfg(gpu)]
         let inject_ok = match gpu_metas_view {
             Some((metas_ptr, n)) => unsafe {

@@ -8,6 +8,7 @@ mod arith_eq_mem_inputs;
 mod arith_eq_planner;
 mod arith_eq_row;
 mod arith_eq_row_impls;
+pub mod carry_range;
 mod equations;
 mod executors;
 pub mod generator;
@@ -25,6 +26,14 @@ pub use arith_eq_row::*;
 #[cfg(test)]
 #[path = "tests/arith_eq_tests.rs"]
 mod arith_eq_tests;
+
+#[cfg(test)]
+#[path = "tests/test_data/mod.rs"]
+mod test_data;
+
+#[cfg(test)]
+#[path = "tests/arith_eq_range_tests.rs"]
+mod arith_eq_range_tests;
 
 #[cfg(test)]
 #[path = "tests/arith_eq_mem_inputs_tests.rs"]

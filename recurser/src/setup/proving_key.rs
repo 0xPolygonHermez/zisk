@@ -26,9 +26,8 @@ pub struct RecurserConfig<'a> {
     /// `<output_dir>/provingKey/recurser/<recurser_id>/`.
     pub recurser_id: &'a str,
 
-    /// Hash family the recurser recurses over (e.g. `"Poseidon1"` /
-    /// `"Poseidon2"`). Must match vadcop_final's family; read from the proving
-    /// key's `globalInfo.json`.
+    /// Hash family the recurser recurses over (`"blake3"`). Must match vadcop_final's
+    /// family; read from the proving key's `globalInfo.json`.
     pub hash: &'a str,
 
     /// Inner ZisK verifier's verkey (4 Goldilocks limbs). Baked into the

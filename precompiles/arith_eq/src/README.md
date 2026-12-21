@@ -50,6 +50,12 @@ cargo run --bin arith_eq_generator --features "test_data"
 Ensure that **all intermediate values and carries are range-checked**. For operations involving `qi`, the range check rules are:
 - **Most significant chunk (MSB)**: 22 bits.
 - **Remaining chunks**: 16 bits each.
-- **Carry values**: must be in the range from -(2^22) - 1 to 2^22.
+- **Carry values**: must be in the range `[ARITH_EQ_CARRY_MIN, ARITH_EQ_CARRY_MAX]`, shared by ArithEq, ArithEq384 and TwistedEdwards (see `pil/arith_eq_carry_range.pil`).
+
+After adding or changing an equation, a prime or an offset, recompute the carry range and check that the shared range still covers it:
+
+```bash
+cargo run --release --bin zisk-arith-eq-carry-range
+```
 
 ## PIL Modification
