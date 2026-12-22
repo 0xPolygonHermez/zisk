@@ -13,26 +13,36 @@
 #   rdx = n  (bytes)
 #
 # Clobbers: rax, rcx, r9, rsi
+#
+# The bounds of fcall_ctx.result are not checked here: the generated code checks them before
+# calling any inputcpy routine, as opc_dma_inputcpy does (result_got - 1 + words <= result_size).
 
 fast_inputcpy:
     # load current pointer to input data
-    mov     rcx, qword ptr [fcall_ctx + FCALL_RESULT_GOT * 8]
+    mov     r9, qword ptr [fcall_ctx + FCALL_RESULT_GOT * 8]
 
-    # set rsi = fcall_ctx.result[rcx - 1]
-    lea     rsi, [fcall_ctx + rcx * 8 + FCALL_RESULT * 8 - 8]
+    # set rsi = fcall_ctx.result[result_got - 1]
+    lea     rsi, [fcall_ctx + r9 * 8 + FCALL_RESULT * 8 - 8]
 
     # rcx = round_up(rdx/8)
     lea     rcx, [rdx + 7]
     shr     rcx, 3
 
-    # read next value, r9 = fcall_ctx.result[rcx + rdx - 1]
+    # increase FCALL_RESULT_GOT in rcx
+    add     r9, rcx
+    mov     qword ptr [fcall_ctx + FCALL_RESULT_GOT * 8], r9
+
+    # free input = fcall_ctx.result[result_got - 1] with the new result_got, or 0 once the copy
+    # has consumed the whole result (result_got > result_size), as opc_dma_inputcpy does. Reading
+    # it then would take a stale word, or one past the array when result_size is its capacity.
+    cmp     r9, qword ptr [fcall_ctx + FCALL_RESULT_SIZE * 8]
+    ja      .L_fast_inputcpy_past_result
     mov     r9, [rsi + rcx * 8]
-
-    # save next value to MEM_FREE_INPUT
     mov     qword ptr [MEM_FREE_INPUT], r9
-
-    # increase FCALL_RESULT_GOT in rcx 
-    add     qword ptr [fcall_ctx + FCALL_RESULT_GOT * 8], rcx
+    jmp     .L_fast_inputcpy_free_input_done
+.L_fast_inputcpy_past_result:
+    mov     qword ptr [MEM_FREE_INPUT], 0
+.L_fast_inputcpy_free_input_done:
 
     # rsi = input src
     # rdx = input bytes to copy

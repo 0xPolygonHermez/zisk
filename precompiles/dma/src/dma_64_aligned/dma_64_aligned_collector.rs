@@ -174,6 +174,12 @@ impl Dma64AlignedCollector {
             // Swap with position 0 if not already first
             if current_index > 0 {
                 self.inputs.swap(0, current_index);
+                // The swap sends the input that was first to `current_index`. If that one is the
+                // input that must be last (it came first in execution order), its index has to
+                // follow it, or `take_inputs` would move the must-be-first input to the end.
+                if self.last_input_index == Some(0) {
+                    self.last_input_index = Some(current_index);
+                }
             }
         } else if must_be_last {
             // Edge case: if an input is huge and it's both first and last,
@@ -214,3 +220,7 @@ impl BusDevice<u64> for Dma64AlignedCollector {
         self
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/dma_64_aligned_collector_tests.rs"]
+mod tests;

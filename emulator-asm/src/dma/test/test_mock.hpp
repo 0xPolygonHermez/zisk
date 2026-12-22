@@ -22,5 +22,15 @@ extern "C" {
     extern uint64_t MEM_FREE_INPUT;
 }
 
+// Number of times the assembly called zisk_realloc_trace.
+extern uint64_t realloc_trace_calls;
+
+// Prepares fcall_ctx for an inputcpy of `count` bytes from result_got = 1. Every other count the
+// copy ends exactly at result_size, where the free input has to become 0. Returns result_size.
+uint64_t setup_inputcpy_result(size_t count);
+
+// Checks result_got and the free input after that inputcpy against opc_dma_inputcpy.
+bool check_inputcpy_result(size_t count, uint64_t result_size);
+
 extern "C" void zisk_realloc_trace(void);
 #endif

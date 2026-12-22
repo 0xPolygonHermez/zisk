@@ -108,6 +108,9 @@ const FCALL_ERROR_PARAMS_OVERFLOW: u64 = 1;
 const FCALL_ERROR_HINT_RESULT_SIZE: u64 = 2;
 const FCALL_ERROR_RESULT_SIZE: u64 = 3;
 const FCALL_ERROR_GET_PAST_RESULT: u64 = 4;
+const FCALL_ERROR_INPUTCPY_COUNT: u64 = 5;
+const FCALL_ERROR_INPUTCPY_NO_RESULT: u64 = 6;
+const FCALL_ERROR_INPUTCPY_PAST_RESULT: u64 = 7;
 
 const XMM_MAPPED_REGS: [u64; 16] = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 //const XMM_MAPPED_REGS: [u64; 0] = []; // Used for debugging
@@ -6369,6 +6372,17 @@ impl ZiskRom2Asm {
                 // Get result from precompile results data
                 if ctx.a.constant_value == FCALL_INPUT_READY_ID as u64 {
                     Self::wait_for_input_ready(ctx, code, unusual_code);
+
+                    // As opc_fcall does, input-ready leaves no result: a later fcall_get or
+                    // dma_inputcpy must fail instead of reading the previous fcall's result. The
+                    // free input is set to 0 below, at the fcall_result_zero label
+                    *code += &format!(
+                        "\tmov qword {}[{} + {}*8], 0 {}\n",
+                        ctx.ptr,
+                        ctx.fcall_ctx,
+                        FCALL_RESULT_SIZE,
+                        ctx.comment_str("ctx.result_size = 0")
+                    );
                 } else {
                     // Store a (function id) in context
                     assert!(ctx.a.is_constant);
@@ -7395,6 +7409,8 @@ impl ZiskRom2Asm {
                     ctx.b.string_value,
                     ctx.comment_str("rdx = b = count")
                 );
+
+                Self::dma_inputcpy_bounds_check(ctx, code, unusual_code);
 
                 assert_eq!(REG_MEM_READS_ADDRESS, "r12");
                 assert_eq!(REG_MEM_READS_SIZE, "r13");
@@ -9186,6 +9202,62 @@ impl ZiskRom2Asm {
     /// violation and exits, as the Rust emulator panics on the same conditions. It never
     /// returns, so the registers are not saved, and the stack is only aligned for the call.
     /// `value` and `limit` are operands other than rsi, rdx and rdi.
+    /// Checks, before any inputcpy routine runs, that the guest's copy of `rdx` bytes stays
+    /// within fcall_ctx.result, as opc_dma_inputcpy does: the count is a whole number of words,
+    /// there is a result, and result_got - 1 + count / 8 <= result_size. result_size itself is
+    /// within the result capacity, checked by the fcall that set it. The routines then read
+    /// fcall_ctx.result without checks. Keeps rdi and rdx; uses REG_AUX and REG_VALUE.
+    fn dma_inputcpy_bounds_check(
+        ctx: &mut ZiskAsmContext,
+        code: &mut String,
+        unusual_code: &mut String,
+    ) {
+        let result_size = format!("qword {}[{} + {}*8]", ctx.ptr, ctx.fcall_ctx, FCALL_RESULT_SIZE);
+        let result_got = format!("qword {}[{} + {}*8]", ctx.ptr, ctx.fcall_ctx, FCALL_RESULT_GOT);
+        let count_label = format!("pc_{:x}_inputcpy_count_error", ctx.pc);
+        let no_result_label = format!("pc_{:x}_inputcpy_no_result", ctx.pc);
+        let past_label = format!("pc_{:x}_inputcpy_past_result", ctx.pc);
+
+        *code += &format!("\ttest rdx, 7 {}\n", ctx.comment_str("count ?= whole words"));
+        *code += &format!("\tjnz {count_label}\n");
+        *code +=
+            &format!("\tmov {REG_AUX}, {result_size} {}\n", ctx.comment_str("aux = result_size"));
+        *code += &format!("\tcmp {REG_AUX}, 0\n");
+        *code += &format!("\tje {no_result_label} {}\n", ctx.comment_str("no result"));
+        *code += &format!("\tmov {REG_VALUE}, rdx\n");
+        *code += &format!("\tshr {REG_VALUE}, 3 {}\n", ctx.comment_str("value = words"));
+        *code += &format!("\tadd {REG_VALUE}, {result_got}\n");
+        *code +=
+            &format!("\tdec {REG_VALUE} {}\n", ctx.comment_str("value = result_got - 1 + words"));
+        *code += &format!("\tcmp {REG_VALUE}, {REG_AUX}\n");
+        *code += &format!("\tja {past_label} {}\n", ctx.comment_str("copy ends past result_size"));
+
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &count_label,
+            FCALL_ERROR_INPUTCPY_COUNT,
+            "rdx",
+            "8",
+        );
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &no_result_label,
+            FCALL_ERROR_INPUTCPY_NO_RESULT,
+            "rdx",
+            REG_AUX,
+        );
+        Self::fcall_bounds_error(
+            ctx,
+            unusual_code,
+            &past_label,
+            FCALL_ERROR_INPUTCPY_PAST_RESULT,
+            REG_VALUE,
+            REG_AUX,
+        );
+    }
+
     fn fcall_bounds_error(
         ctx: &mut ZiskAsmContext,
         unusual_code: &mut String,
@@ -10608,5 +10680,113 @@ mod tests {
         let code = asm(AsmGenerationMethod::AsmOpCounts);
         assert_eq!(code.matches("call op_counts_mem_ar_").count(), 1, "a only:\n{code}");
         assert_eq!(code.matches("call op_counts_mem_r8_").count(), 1, "b only:\n{code}");
+    }
+
+    /// The lines of the block of code generated for `pc`, trimmed.
+    fn pc_block(asm: &str, pc: u64) -> Vec<&str> {
+        asm.lines()
+            .skip_while(|l| !l.starts_with(&format!("pc_{pc:x}:")))
+            .skip(1)
+            .take_while(|l| !l.starts_with("pc_") || l.starts_with(&format!("pc_{pc:x}_")))
+            .map(str::trim)
+            .collect()
+    }
+
+    /// dma_inputcpy must check its count and the fcall result before the copy, in every mode,
+    /// as opc_dma_inputcpy does, and input-ready must leave no result behind, as opc_fcall does:
+    /// the C++ DMA tests call the copy routines directly and never see this generated code.
+    #[test]
+    fn dma_inputcpy_checks_the_fcall_result_before_the_copy() {
+        use crate::ZiskInstBuilder;
+
+        let ready_pc = ROM_ADDR;
+        let copy_pc = ROM_ADDR + 4;
+
+        let mut ready = ZiskInstBuilder::new(ready_pc);
+        ready.src_a("imm", FCALL_INPUT_READY_ID as u64, false);
+        ready.src_b("imm", 0, false);
+        ready.op("fcall").unwrap();
+        ready.store("none", 0, false, false);
+        ready.j(4, 4);
+
+        let mut copy = ZiskInstBuilder::new(copy_pc);
+        copy.src_a("imm", crate::RAM_ADDR, false);
+        copy.src_b("imm", 16, false);
+        copy.op("dma_inputcpy").unwrap();
+        copy.store("none", 0, false, false);
+        copy.j(4, 4);
+        copy.i.end = true;
+
+        let rom = ZiskRom {
+            sorted_pc_list: vec![ready_pc, copy_pc],
+            insts: BTreeMap::from([(ready_pc, ready), (copy_pc, copy)]),
+            ..Default::default()
+        };
+
+        let methods = [
+            (AsmGenerationMethod::AsmFast, "fast_inputcpy"),
+            (AsmGenerationMethod::AsmRomHistogram, "fast_inputcpy"),
+            (AsmGenerationMethod::AsmMinimalTraces, "direct_dma_inputcpy_mtrace_with_count_check"),
+            (AsmGenerationMethod::AsmMemOp, "direct_dma_inputcpy_mops"),
+            (AsmGenerationMethod::AsmMemOpLight, "direct_dma_inputcpy_mops"),
+            (AsmGenerationMethod::AsmOpCounts, "direct_dma_inputcpy_op_counts"),
+        ];
+        for (method, routine) in methods {
+            let mut asm = String::new();
+            ZiskRom2Asm::save_to_asm(&rom, &mut asm, method, false, false, false);
+
+            // input-ready clears result_size and the free input
+            let block = pc_block(&asm, ready_pc);
+            let result_size = format!("+ {FCALL_RESULT_SIZE}*8], 0");
+            assert!(
+                block.iter().any(|l| l.starts_with("mov qword") && l.ends_with(&result_size)),
+                "{method:?}: input-ready must clear result_size:\n{}",
+                block.join("\n")
+            );
+            assert!(
+                block
+                    .iter()
+                    .any(|l| l.starts_with("mov qword") && l.ends_with("[MEM_FREE_INPUT], 0")),
+                "{method:?}: input-ready must clear the free input:\n{}",
+                block.join("\n")
+            );
+
+            // dma_inputcpy: the three checks, in order, then the copy
+            let block = pc_block(&asm, copy_pc);
+            let position = |line: &str| {
+                block.iter().position(|l| *l == line).unwrap_or_else(|| {
+                    panic!("{method:?}: missing `{line}` in:\n{}", block.join("\n"))
+                })
+            };
+            let steps = [
+                position("test rdx, 7"),
+                position(&format!("jnz pc_{copy_pc:x}_inputcpy_count_error")),
+                position(&format!("je pc_{copy_pc:x}_inputcpy_no_result")),
+                position(&format!("ja pc_{copy_pc:x}_inputcpy_past_result")),
+                position(&format!("call {routine}")),
+            ];
+            assert!(steps.is_sorted(), "{method:?}: checks out of order:\n{}", block.join("\n"));
+
+            // Each check jumps to an out-of-line call to zisk_fcall_bounds_error with its kind
+            for (label, kind) in [
+                ("count_error", FCALL_ERROR_INPUTCPY_COUNT),
+                ("no_result", FCALL_ERROR_INPUTCPY_NO_RESULT),
+                ("past_result", FCALL_ERROR_INPUTCPY_PAST_RESULT),
+            ] {
+                let handler: Vec<&str> = asm
+                    .lines()
+                    .skip_while(|l| *l != format!("pc_{copy_pc:x}_inputcpy_{label}:"))
+                    .skip(1)
+                    .take(5)
+                    .map(str::trim)
+                    .collect();
+                assert!(
+                    handler.contains(&format!("mov rdi, {kind}").as_str())
+                        && handler.contains(&"call zisk_fcall_bounds_error"),
+                    "{method:?}: bad handler for {label}:\n{}",
+                    handler.join("\n")
+                );
+            }
+        }
     }
 }

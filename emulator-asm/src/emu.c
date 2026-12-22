@@ -1327,7 +1327,8 @@ extern int zisk_print_fcall_ctx(void)
 
 // Called by the generated code when a guest or the hints stream would index fcall_ctx out of its
 // bounds; the kinds are the FCALL_ERROR_* constants of core/src/zisk_rom_2_asm.rs. The Rust
-// emulator panics on the same conditions (opc_fcall_param, opc_fcall_get). It does not return.
+// emulator panics on the same conditions (opc_fcall_param, opc_fcall_get, opc_dma_inputcpy). It
+// does not return.
 extern void zisk_fcall_bounds_error(uint64_t kind, uint64_t value, uint64_t limit)
 {
     switch (kind)
@@ -1343,6 +1344,15 @@ extern void zisk_fcall_bounds_error(uint64_t kind, uint64_t value, uint64_t limi
             break;
         case 4:
             asm_printf("ERROR: fcall_get: result_got=%lu is past result_size=%lu\n", value, limit);
+            break;
+        case 5:
+            asm_printf("ERROR: dma_inputcpy: count=%lu is not a multiple of %lu bytes\n", value, limit);
+            break;
+        case 6:
+            asm_printf("ERROR: dma_inputcpy: count=%lu with no fcall result (result_size=%lu)\n", value, limit);
+            break;
+        case 7:
+            asm_printf("ERROR: dma_inputcpy: the copy ends at result word %lu, past result_size=%lu\n", value, limit);
             break;
         default:
             asm_printf("ERROR: fcall bounds violation kind=%lu value=%lu limit=%lu\n", kind, value, limit);

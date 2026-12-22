@@ -27,8 +27,11 @@
 #
 # REGISTER USAGE:
 # Uses: R_MT_ADDR, R_MT_INDEX, R_STEP, R_COUNT, R_AUX, R_AUX2, R_DST, R_SRC
+# Clobbers: R_AUX (r9), R_AUX2 (rcx) and the flags, on every path
 # Preserves: All XMM registers (saved/restored only when calling zisk_realloc_trace)
-# Preserves: r8, r10, r11, R_SRC, R_DST, R_COUNT (when calling zisk_realloc_trace)
+# Preserves: rax, r8, r10, r11, R_SRC, R_DST, R_COUNT (when calling zisk_realloc_trace).
+#   rax matters to memcmp, which computes its encoding before it knows the effective count
+#   it has to bill, and keeps that encoding in rax across this call.
 #
 # PARAMETERS (using DMA register convention):
 #   R_MT_ADDR  = Base address of mtrace buffer
@@ -143,6 +146,7 @@ check_dynamic_mtrace:
 .endif
 
     # Save general purpose registers used by DMA operations
+    push    rax                     # 1 cycle - memcmp's encoding (R_ENCODE)
     push    R_COUNT                 # 1 cycle - save count
     push    r8                      # 1 cycle
     push    r10                     # 1 cycle
@@ -207,6 +211,7 @@ check_dynamic_mtrace:
     pop     r10                     # 1 cycle
     pop     r8                      # 1 cycle
     pop     R_COUNT                 # 1 cycle - restore count
+    pop     rax                     # 1 cycle - restore memcmp's encoding
 .L_memcpy_mtrace_continue:
     ret
 
