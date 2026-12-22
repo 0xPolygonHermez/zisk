@@ -1318,6 +1318,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "constraint-dag"
+version = "1.5.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "conv"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3688,23 +3697,20 @@ dependencies = [
 [[package]]
 name = "pil-info"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7171cd955aaf059cc7858aa8e7a73d25e4662f849a941caace9e698f008293d6"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
- "indexmap 2.14.2",
+ "constraint-dag",
  "num-bigint",
  "pil2-pilout",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
 name = "pil2-pilout"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bff0e8b9341e9eb92d02d420ffab616b7fb674a77bc04730554704d362bf7853"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "bytes",
  "prost 0.13.5",
@@ -3715,30 +3721,33 @@ dependencies = [
 [[package]]
 name = "pil2-stark-recurser"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79dec50ee50ee62edf185397d88716cac1358a4b806647df22ea89484a8d2583"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "anyhow",
+ "constraint-dag",
  "num-bigint",
+ "pil-info",
+ "pil2-pilout",
  "proofman-common",
  "proofman-fields",
  "proofman-pilfflonk",
+ "proofman-verifier",
  "serde",
  "serde_json",
- "tera",
  "tracing",
 ]
 
 [[package]]
 name = "pil2-stark-setup"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a50425cd1bc853aaee7ebbcbb444bdd504f38e322f394da6c1176c0139d6f00"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "anyhow",
  "clap",
  "indexmap 2.14.2",
  "mpi",
+ "num-bigint",
+ "num-traits",
  "pil-info",
  "pil2-pilout",
  "pil2-stark-recurser",
@@ -3749,6 +3758,7 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "proofman-util",
+ "proofman-verifier",
  "prost 0.13.5",
  "rayon",
  "serde",
@@ -3762,8 +3772,7 @@ dependencies = [
 [[package]]
 name = "pil2-std-lib"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "165e411370282ff42d1c5befe217aadc7aad4bf6023a8b3e96ef331aef1aa09f"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "colored",
  "proofman-common",
@@ -3782,8 +3791,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-setup"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84b3c93c29a40fee19e6dad359a45fad8e212e970c48238edb9fc154591cbbea"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -3792,9 +3800,7 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "prost 0.13.5",
- "serde",
  "serde_json",
- "tera",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -3802,8 +3808,7 @@ dependencies = [
 [[package]]
 name = "pilfflonk-wrap-witness"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3601eda2ca2316eb1054a49b939cfeb9af456e89b03904867759a1f1ee61057"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "cc",
  "proofman-common",
@@ -3998,8 +4003,7 @@ dependencies = [
 [[package]]
 name = "proofman"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6dc1dc94fe3dbf3c8cb831b42b1f8e46f1f88f96cb4889683048260434f851b0"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "bincode",
  "blake3",
@@ -4034,8 +4038,7 @@ dependencies = [
 [[package]]
 name = "proofman-common"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e23b04b2b2cdb88b1b5e600763d1d5df6b2359d3932252f10838c1eee2fd60f"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "borsh",
  "colored",
@@ -4067,8 +4070,7 @@ dependencies = [
 [[package]]
 name = "proofman-curves"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f20fecd0544e12698b5319a982b900b7f48a0a570c09beb75c4fbf8161127352"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "proofman-fields",
 ]
@@ -4076,8 +4078,7 @@ dependencies = [
 [[package]]
 name = "proofman-exps-codegen"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d911403e8dd6df47f5e1f894f21d8f9a4cd11a6e976c6caea49c4e8207ba9c31"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4092,8 +4093,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd5e7dd5495c5f18ef1f61b91e1b22d34b03cebd84786cd2ad28b969b7038e04"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -4105,8 +4105,7 @@ dependencies = [
 [[package]]
 name = "proofman-hints"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24cb5f806e129b9402d7fbd7be54edef308fea0bbfed0c7242179893807620cc"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "itoa",
  "proofman-common",
@@ -4118,8 +4117,7 @@ dependencies = [
 [[package]]
 name = "proofman-macros"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d6b82c24f177dae013c3d2fc06e3764ffeb0f80ef48c0b588b0c4a07e27e4d8"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4129,8 +4127,7 @@ dependencies = [
 [[package]]
 name = "proofman-pilfflonk"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b66e9c6431edefb60374d694913ce4aafc5c45a38a0e8c5a971041f3e381c86a"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "libloading",
  "num-bigint",
@@ -4146,8 +4143,7 @@ dependencies = [
 [[package]]
 name = "proofman-starks-lib-c"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc06450c57f3727fdb1c6f3ab74d99df90c0e1b224d7a5ccfd26b21fd9a8a0bd"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "crossbeam-channel",
  "proofman-starks-src",
@@ -4156,14 +4152,12 @@ dependencies = [
 [[package]]
 name = "proofman-starks-src"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b3a473c9a5bce61db4154f6472209ffeedda3dc66ed318aa83bdabd76105610"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 
 [[package]]
 name = "proofman-util"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1dec5213e6b23961ffaf7906b3ab6cb3f6d333f7f1b673f0028e595b9c87b822"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "colored",
  "sysinfo 0.35.2",
@@ -4172,21 +4166,21 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ad5bd1811ea78e27e503049b0cdbed0ae8336c57825ecd4e3e61010792d5d51"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "bincode",
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
  "tracing",
 ]
 
 [[package]]
 name = "proofman-witness"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "113dccd66db7aa953b9fbb37dafd5a934c66c3e9abc84bea148549ed69fb01b7"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "libloading",
  "proofman-common",
