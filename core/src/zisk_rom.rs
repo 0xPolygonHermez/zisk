@@ -224,11 +224,12 @@ impl ZiskRom {
                     if kind == "RO" { "ROM and RAM" } else { "RAM" }
                 ));
             }
-            if s.addr < end {
-                ranges.push((s.addr, end, kind));
-            }
+            ranges.push((s.addr, end, kind));
         }
 
+        // An empty section is a point: one strictly inside another section counts as an overlap
+        // (sorted after it, it starts before its end), while one at either of its ends does not.
+        // The Rust emulator's binary search over its read sections relies on the former.
         ranges.sort_unstable();
         for pair in ranges.windows(2) {
             let ((a_start, a_end, a_kind), (b_start, b_end, b_kind)) = (pair[0], pair[1]);

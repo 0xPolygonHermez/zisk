@@ -139,7 +139,9 @@ impl<'a> Emu<'a> {
             return ctx;
         }
         // Create a new read section for every RO data entry of the rom
-        for section in &self.rom.ro_data_64 {
+        // An empty section holds no data, and a zero-length read section would sit among the
+        // others in the binary search of `Mem::read` without containing any address
+        for section in self.rom.ro_data_64.iter().filter(|s| !s.data.is_empty()) {
             // Convert from DataSection64 to DataSection
             let mut data_section = DataSection {
                 addr: section.addr,
@@ -3109,5 +3111,33 @@ impl<'a> Emu<'a> {
             print!("fx{i}={r}={r:x} ");
         }
         println!();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zisk_core::{DataSection64, ZiskRom, ROM_ADDR};
+
+    /// An empty RO section holds no data: loaded as a zero-length read section inside another
+    /// one, it sat between the sections `Mem::read` binary-searches, and a load from the
+    /// enclosing section missed it
+    #[test]
+    fn empty_ro_sections_do_not_hide_data() {
+        let section = |addr, data: Vec<u64>| DataSection64 { addr, data };
+        let rom = ZiskRom {
+            ro_data_64: vec![
+                section(ROM_ADDR, vec![1, 2, 3, 4]),
+                section(ROM_ADDR + 16, vec![]),
+                section(ROM_ADDR + 24, vec![]),
+            ],
+            ..Default::default()
+        };
+        let mut emu = Emu::new(&rom);
+        let ctx = emu.create_emu_context(Vec::new(), &EmuOptions::default());
+
+        for (i, expected) in (1..=4).enumerate() {
+            assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 8 * i as u64, 8), expected);
+        }
     }
 }

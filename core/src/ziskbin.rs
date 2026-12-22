@@ -811,13 +811,25 @@ mod tests {
             // RW against RW, and an RO section in RAM against an RW one
             (vec![], vec![section(RAM_ADDR, 4), section(RAM_ADDR + 24, 4)]),
             (vec![section(RAM_ADDR + 0x100, 4)], vec![section(RAM_ADDR + 0x100, 4)]),
+            // Empty sections inside another one, which broke the Rust emulator's section search
+            (
+                vec![section(rom_data, 4), section(rom_data + 16, 0), section(rom_data + 24, 0)],
+                vec![],
+            ),
         ] {
             let err = decode_with_sections(ro.clone(), rw.clone()).unwrap_err();
             assert!(err.contains("overlapping data sections"), "{ro:x?} {rw:x?}: {err}");
         }
 
-        // Adjacent sections, in any order, are fine
-        let ro = vec![section(rom_data + 32, 4), section(rom_data, 4)];
+        // Adjacent sections, in any order, are fine, and so are empty ones outside the others or
+        // at their ends
+        let ro = vec![
+            section(rom_data + 32, 4),
+            section(rom_data, 4),
+            section(rom_data, 0),
+            section(rom_data + 32, 0),
+            section(rom_data + 0x100, 0),
+        ];
         let rw = vec![section(RAM_ADDR, 4), section(RAM_ADDR + 32, 4)];
         decode_with_sections(ro, rw).unwrap();
     }
