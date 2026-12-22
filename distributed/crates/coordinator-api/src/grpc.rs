@@ -167,7 +167,7 @@ impl From<DomainProofKind> for ProofKind {
         match kind {
             DomainProofKind::Stark => ProofKind::Stark,
             DomainProofKind::StarkMinimal => ProofKind::StarkMinimal,
-            DomainProofKind::Snark => ProofKind::Plonk,
+            DomainProofKind::Snark => ProofKind::Snark,
         }
     }
 }
@@ -179,7 +179,7 @@ impl TryFrom<i32> for DomainProofKind {
         match ProofKind::try_from(value).unwrap_or(ProofKind::Unspecified) {
             ProofKind::Stark => Ok(DomainProofKind::Stark),
             ProofKind::StarkMinimal => Ok(DomainProofKind::StarkMinimal),
-            ProofKind::Plonk => Ok(DomainProofKind::Snark),
+            ProofKind::Snark => Ok(DomainProofKind::Snark),
             _ => Err(value),
         }
     }

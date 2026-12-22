@@ -103,6 +103,12 @@ jobs:
           echo "include_pilfflonk=$INCLUDE_PILFFLONK" >> "$GITHUB_OUTPUT"
           echo "include_pilfflonk: $INCLUDE_PILFFLONK"
 
+      - name: Download the powers-of-tau file
+        # The SNARK setup's, kept in the persistent cache-setup directory
+        # (/home/ziskuser/output in the container).
+        if: ${{ steps.resolve.outputs.include_pilfflonk == '1' }}
+        run: .github/scripts/fetch_ptau.sh /home/gha/cache-setup
+
       - name: Prepare staging root
         run: |
           # This workspace is shared with other workflows whose actions/checkout
@@ -139,7 +145,7 @@ jobs:
           INCLUDE_SNARK: ${{ steps.resolve.outputs.include_pilfflonk }}
           # include_dylib (resolved) -> DYLIB_INPUT_FILES (stage the macOS dylib inputs).
           DYLIB_INPUT_FILES: ${{ steps.resolve.outputs.include_dylib }}
-          PTAU_PATH: /home/ziskuser/output/powersOfTau28_hez_final_24.ptau
+          PTAU_DIR: /home/ziskuser/output
         run: |
           .github/scripts/docker_exec.sh \
             -u ziskuser \
@@ -148,7 +154,7 @@ jobs:
             -e SETUP_JOBS="4" \
             -e INCLUDE_SNARK="$INCLUDE_SNARK" \
             -e DYLIB_INPUT_FILES="$DYLIB_INPUT_FILES" \
-            -e PTAU_PATH="$PTAU_PATH" \
+            -e PTAU_PATH="$PTAU_DIR/$(sed -n 's/^PTAU_FILE=//p' tools/ptau.env)" \
             -- bash -lc '
               cd /workspace/zisk/tools/test-env
               ./build_setup.sh

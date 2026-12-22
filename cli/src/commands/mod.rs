@@ -115,7 +115,8 @@ mod tests {
         assert!(parses(&["wrap-proof", "-p", "p.bin", "--pilfflonk"]));
         assert!(!parses(&["wrap-proof", "-p", "p.bin", "--pilfflonk", "--minimal"]));
         assert!(parses(&["check-setup", "--snark", "--proving-key-snark", "k"]));
-        assert!(parses(&["prove", "--proving-key-plonk", "k"]));
-        assert!(parses(&["check-setup", "--plonk"]));
+        // The PLONK-era aliases were removed with PLONK.
+        assert!(!parses(&["prove", "--proving-key-plonk", "k"]));
+        assert!(!parses(&["check-setup", "--plonk"]));
     }
 }

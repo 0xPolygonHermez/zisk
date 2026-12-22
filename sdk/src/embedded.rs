@@ -338,13 +338,6 @@ impl<Out> EmbeddedClientBuilder<Out> {
         self
     }
 
-    /// Set the path to the SNARK proving key directory.
-    #[deprecated(note = "the key may be of any final SNARK: use `proving_key_snark`")]
-    #[must_use]
-    pub fn proving_key_plonk(self, path: impl Into<PathBuf>) -> Self {
-        self.proving_key_snark(path)
-    }
-
     /// Set the prover verbosity level (`0` = quiet, higher = more verbose).
     #[must_use]
     pub fn verbose(mut self, level: u8) -> Self {
