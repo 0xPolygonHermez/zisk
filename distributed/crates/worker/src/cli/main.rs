@@ -96,10 +96,6 @@ struct Cli {
     #[clap(long, value_name = "SHARE|SIZE")]
     pub memory_margin: Option<HostMemoryMargin>,
 
-    /// Deprecated, no effect: the witness phase fits its work in the free memory by itself
-    #[clap(short = 'm', long, default_value_t = false, hide = true)]
-    pub minimal_memory: bool,
-
     #[cfg(not(feature = "cpu-only"))]
     #[clap(short = 'g', long, default_value_t = false)]
     pub gpu: bool,
@@ -134,15 +130,6 @@ async fn main() -> Result<()> {
     .await?;
 
     println!("ZisK Worker v{}", env!("CARGO_PKG_VERSION"));
-    if cli.minimal_memory {
-        eprintln!(
-            "{}",
-            "Warning: -m/--minimal-memory is deprecated and has no effect: the witness phase fits \
-             its work in the free memory by itself"
-                .yellow()
-                .bold()
-        );
-    }
 
     #[cfg(not(feature = "cpu-only"))]
     let gpu = cli.gpu;
