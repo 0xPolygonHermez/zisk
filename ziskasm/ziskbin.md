@@ -155,12 +155,22 @@ Notes:
   transpiler's zero-run carving / normalization
   (`normalize_rw_data_sections`) is a *build-time* concern; the container simply
   serializes whatever sections the built ROM contains.
-- **Provability constraint:** each section's `word_count` must be a multiple of 4
-  (32 bytes) and its `addr` 32-byte aligned. The ROM-init trace commits data in
-  4-u64 rows anchored at `addr` (`state-machines/rom/src/custom_rom.rs`), so a
-  non-conforming section is rejected during proving (though the emulator accepts
-  it). Producers must pad/align: the RISC-V transpiler does via `RO_SECTION_ALIGN`,
-  and the ziskasm assembler pads both sections and 32-byte-aligns the ROM data base.
+- **Validity.** The decoder rejects a container whose sections break any of these
+  rules (`ZiskRom::check_data_sections`, also run when the ROM trace is built):
+  - `addr` is 8-byte aligned and `word_count` a multiple of 4 (32 bytes): the
+    ROM-init trace commits data in 4-u64 rows anchored at `addr`
+    (`state-machines/rom/src/custom_rom.rs`). Producers pad: the RISC-V
+    transpiler via `RO_SECTION_ALIGN`, the ziskasm assembler both sections, with
+    a 32-byte-aligned ROM data base.
+  - An RW section lies inside RAM; an RO section inside ROM or RAM (a read-only,
+    non-executable ELF segment in RAM is RO data, initialized as RAM).
+  - No two sections overlap, RO and RW alike. Each data row is one INIT claim per
+    word, and the ROM-data AIR (`rom_data.pil`) relies on every ROM address being
+    initialized once: two claims for one address would let the prover choose
+    which value each load sees, and the two emulators disagree on it.
+
+  Sections need not be sorted, and the decoder keeps their order: it is the
+  order of the ROM trace rows, so it is part of the program's verification key.
 - `word` uses raw 8 bytes (not varint): data words are arbitrary and often large,
   and large all-zero runs are already carved out upstream. (A future version may
   add a varint-per-word or RLE profile bit if a workload benefits.)

@@ -528,6 +528,9 @@ pub fn decode_rom(blob: &[u8]) -> Result<ZiskRom, String> {
     for _ in 0..rw_count {
         rom.rw_data_64.push(decode_section(&mut r)?);
     }
+    // Unlike the producers, nothing here has normalized the sections: reject any that would
+    // initialize an address twice, or that the ROM trace could not hold
+    rom.check_data_sections().map_err(|e| format!("ziskbin: {e}"))?;
 
     // zkvmcalls the guest uses: strictly ascending 16-bit IDs, so each appears once
     let zkvmcall_count = r.uvarint()?;
@@ -720,8 +723,8 @@ mod tests {
         derive(&mut b);
         rom.insts.insert(b.paddr, ZiskInstBuilder { i: b });
 
-        rom.ro_data_64.push(DataSection64 { addr: 0xA800_0000, data: vec![0xdead, 0xbeef] });
-        rom.rw_data_64.push(DataSection64 { addr: 0xC043_0000, data: vec![0, 1, 2] });
+        rom.ro_data_64.push(DataSection64 { addr: 0xA800_0000, data: vec![0xdead, 0xbeef, 0, 0] });
+        rom.rw_data_64.push(DataSection64 { addr: 0xC043_0000, data: vec![0, 1, 2, 0] });
         rom.zkvmcalls = [0x850, 0x8B3].into();
         rom
     }
@@ -768,8 +771,8 @@ mod tests {
         }
         assert_eq!(decoded.ro_data_64.len(), 1);
         assert_eq!(decoded.ro_data_64[0].addr, 0xA800_0000);
-        assert_eq!(decoded.ro_data_64[0].data, vec![0xdead, 0xbeef]);
-        assert_eq!(decoded.rw_data_64[0].data, vec![0, 1, 2]);
+        assert_eq!(decoded.ro_data_64[0].data, vec![0xdead, 0xbeef, 0, 0]);
+        assert_eq!(decoded.rw_data_64[0].data, vec![0, 1, 2, 0]);
         assert_eq!(decoded.zkvmcalls, rom.zkvmcalls);
     }
 
@@ -779,6 +782,66 @@ mod tests {
         let first = encode_rom(&rom);
         let second = encode_rom(&decode_rom(&first).unwrap());
         assert_eq!(first, second, "re-encoding a decoded ROM must be byte-identical");
+    }
+
+    /// Decodes `sample_rom` with its data sections replaced, and returns the error
+    fn decode_with_sections(ro: Vec<DataSection64>, rw: Vec<DataSection64>) -> Result<(), String> {
+        let mut rom = sample_rom();
+        rom.ro_data_64 = ro;
+        rom.rw_data_64 = rw;
+        decode_rom(&encode_rom(&rom)).map(|_| ())
+    }
+
+    fn section(addr: u64, words: usize) -> DataSection64 {
+        DataSection64 { addr, data: (1..=words as u64).collect() }
+    }
+
+    /// Two sections that initialize the same address would put two INIT claims for it in the
+    /// ROM trace, and rom_data.pil would let the prover serve each load from either one
+    #[test]
+    fn rejects_overlapping_data_sections() {
+        use crate::mem::{RAM_ADDR, ROM_ADDR};
+        let rom_data = ROM_ADDR + 0x1000;
+        for (ro, rw) in [
+            // The issue's reproducer: two RO sections at the same address
+            (vec![section(rom_data, 4), section(rom_data, 4)], vec![]),
+            // A partial overlap, and one that only shows once the sections are sorted
+            (vec![section(rom_data, 8), section(rom_data + 32, 4)], vec![]),
+            (vec![section(rom_data + 64, 4), section(rom_data, 12)], vec![]),
+            // RW against RW, and an RO section in RAM against an RW one
+            (vec![], vec![section(RAM_ADDR, 4), section(RAM_ADDR + 24, 4)]),
+            (vec![section(RAM_ADDR + 0x100, 4)], vec![section(RAM_ADDR + 0x100, 4)]),
+        ] {
+            let err = decode_with_sections(ro.clone(), rw.clone()).unwrap_err();
+            assert!(err.contains("overlapping data sections"), "{ro:x?} {rw:x?}: {err}");
+        }
+
+        // Adjacent sections, in any order, are fine
+        let ro = vec![section(rom_data + 32, 4), section(rom_data, 4)];
+        let rw = vec![section(RAM_ADDR, 4), section(RAM_ADDR + 32, 4)];
+        decode_with_sections(ro, rw).unwrap();
+    }
+
+    #[test]
+    fn rejects_malformed_data_sections() {
+        use crate::mem::{RAM_ADDR, RAM_SIZE, ROM_ADDR, ROM_ADDR_MAX};
+        for (ro, rw, expected) in [
+            (vec![section(ROM_ADDR + 4, 4)], vec![], "not aligned to 8 bytes"),
+            (vec![], vec![section(RAM_ADDR + 1, 4)], "not aligned to 8 bytes"),
+            (vec![section(ROM_ADDR, 3)], vec![], "not a multiple of 4"),
+            (vec![], vec![section(RAM_ADDR, 5)], "not a multiple of 4"),
+            (vec![section(ROM_ADDR - 32, 4)], vec![], "outside ROM and RAM"),
+            (vec![section(ROM_ADDR_MAX + 1 - 16, 4)], vec![], "outside ROM and RAM"),
+            (vec![], vec![section(ROM_ADDR, 4)], "outside RAM"),
+            (vec![], vec![section(RAM_ADDR + RAM_SIZE - 16, 4)], "outside RAM"),
+            (vec![section(u64::MAX - 7, 4)], vec![], "overflows"),
+        ] {
+            let err = decode_with_sections(ro.clone(), rw.clone()).unwrap_err();
+            assert!(err.contains(expected), "{ro:x?} {rw:x?}: expected {expected:?}, got {err}");
+        }
+
+        // Read-only data in RAM is what elf2rom makes of a read-only, non-executable segment there
+        decode_with_sections(vec![section(RAM_ADDR, 4)], vec![section(RAM_ADDR + 32, 4)]).unwrap();
     }
 
     /// A blob of an older version is refused (version 1 addressed r32..r39 as RAM;

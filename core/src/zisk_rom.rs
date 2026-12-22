@@ -50,8 +50,8 @@
 //!       using as index `(pc-FLOAT_LIB_ROM_ADDR)`
 use crate::FLOAT_LIB_ROM_ADDR_MAX;
 use crate::{
-    zisk_ops::ZiskOp, ZiskInst, ZiskInstBuilder, FLOAT_LIB_ROM_ADDR, ROM_ADDR, ROM_ADDR_MAX,
-    ROM_ENTRY, SRC_IMM, ZISKLIB_ROM_ADDR, ZISKLIB_ROM_ADDR_MAX,
+    zisk_ops::ZiskOp, ZiskInst, ZiskInstBuilder, FLOAT_LIB_ROM_ADDR, RAM_ADDR, RAM_SIZE, ROM_ADDR,
+    ROM_ADDR_MAX, ROM_ENTRY, SRC_IMM, ZISKLIB_ROM_ADDR, ZISKLIB_ROM_ADDR_MAX,
 };
 use rayon::iter::IndexedParallelIterator;
 use rayon::iter::IntoParallelIterator;
@@ -173,6 +173,73 @@ impl ZiskRom {
                 && (i.a_offset_imm0 | (i.a_use_sp_imm1 << 32)) == FCALL_RANDOM_SEED_ID as u64
                 && !(ZISKLIB_ROM_ADDR..=ZISKLIB_ROM_ADDR_MAX).contains(&i.paddr)
         })
+    }
+
+    /// Checks the data sections against what the ROM trace and the ROM-data AIR rely on, which
+    /// every producer (`elf2rom`, the assembler, the wasm transpiler) already guarantees:
+    ///
+    /// - every section starts on an 8-byte boundary and holds a multiple of 4 u64s (the ROM trace
+    ///   packs 4 u64s per row, see `custom_rom.rs`);
+    /// - an RW section lies inside RAM, an RO one inside ROM or RAM (a read-only, non-executable
+    ///   ELF segment in RAM is RO data, initialized as RAM);
+    /// - no two sections overlap, RO and RW alike, in whatever order they come.
+    ///
+    /// The last one is what soundness needs: each data row becomes one INIT claim per word, and
+    /// `rom_data.pil` relies on each ROM address being initialized only once. Two claims for one
+    /// address with different values would let the prover pick which one each load sees.
+    ///
+    /// The order is not checked, and must not be changed: it is the order of the ROM trace rows,
+    /// so it is part of the program's verification key.
+    pub fn check_data_sections(&self) -> Result<(), String> {
+        const RAM_END: u64 = RAM_ADDR + RAM_SIZE;
+        let in_window = |start: u64, end: u64, lo: u64, hi: u64| start >= lo && end <= hi;
+
+        let mut ranges = Vec::with_capacity(self.ro_data_64.len() + self.rw_data_64.len());
+        let ro = self.ro_data_64.iter().map(|s| ("RO", s));
+        let rw = self.rw_data_64.iter().map(|s| ("RW", s));
+        for (kind, s) in ro.chain(rw) {
+            if s.addr % 8 != 0 {
+                return Err(format!(
+                    "{kind} data section at 0x{:x} is not aligned to 8 bytes",
+                    s.addr
+                ));
+            }
+            if s.data.len() % 4 != 0 {
+                return Err(format!(
+                    "{kind} data section at 0x{:x} has {} u64s, not a multiple of 4",
+                    s.addr,
+                    s.data.len()
+                ));
+            }
+            let end = (s.data.len() as u64)
+                .checked_mul(8)
+                .and_then(|len| s.addr.checked_add(len))
+                .ok_or_else(|| format!("{kind} data section at 0x{:x} overflows", s.addr))?;
+            let in_ram = in_window(s.addr, end, RAM_ADDR, RAM_END);
+            let in_rom = in_window(s.addr, end, ROM_ADDR, ROM_ADDR_MAX + 1);
+            if !(in_ram || (kind == "RO" && in_rom)) {
+                return Err(format!(
+                    "{kind} data section 0x{:x}-0x{end:x} is outside {}",
+                    s.addr,
+                    if kind == "RO" { "ROM and RAM" } else { "RAM" }
+                ));
+            }
+            if s.addr < end {
+                ranges.push((s.addr, end, kind));
+            }
+        }
+
+        ranges.sort_unstable();
+        for pair in ranges.windows(2) {
+            let ((a_start, a_end, a_kind), (b_start, b_end, b_kind)) = (pair[0], pair[1]);
+            if b_start < a_end {
+                return Err(format!(
+                    "overlapping data sections: {a_kind} 0x{a_start:x}-0x{a_end:x} and \
+                     {b_kind} 0x{b_start:x}-0x{b_end:x}"
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Optimizes instruction lookup by organizing instructions into direct-access arrays.
