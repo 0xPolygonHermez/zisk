@@ -411,7 +411,7 @@ fails; idempotent) and `void write_output(const uint8_t* output, size_t size)`
 free-input region (`INPUT_ADDR = 0x2000_0000`); output is written to the public
 output region (`OUTPUT_ADDR = 0xC041_0000`). Reads are non-failing and side-effect
 free; successive `write_output` calls concatenate. C guests get both from
-[`zkvm_io.h`](../../ziskasm/lang/c/include/zkvm_io.h) and the zkvmcall thunks in
+[`zkvm_io.h`](https://github.com/0xPolygonHermez/zisk/blob/main/ziskasm/lang/c/include/zkvm_io.h) and the zkvmcall thunks in
 `ziskasm/lang/c/src/zkvm_calls.s`, linked via `zisklib_c` (§9). The draft
 `write_log` function, which the same header declares, is covered in §12.
 
@@ -827,8 +827,8 @@ builds the whole guest-side surface into one static library, **`zisklib_c`**:
 |---|---|
 | `_start` (gp/sp init, **C++ constructors**, `main`, **destructors**, termination) | `src/_start.s` |
 | `abort` (failed termination, draft PR #46, §8) | `src/_start.s` |
-| I/O functions | `src/zkvm_calls.s` + [`include/zkvm_io.h`](../../ziskasm/lang/c/include/zkvm_io.h) |
-| Host randomness (`zkvm_random_u64`) | `src/zkvm_calls.s` + [`include/zkvm_random.h`](../../ziskasm/lang/c/include/zkvm_random.h) |
+| I/O functions | `src/zkvm_calls.s` + [`include/zkvm_io.h`](https://github.com/0xPolygonHermez/zisk/blob/main/ziskasm/lang/c/include/zkvm_io.h) |
+| Host randomness (`zkvm_random_u64`) | `src/zkvm_calls.s` + [`include/zkvm_random.h`](https://github.com/0xPolygonHermez/zisk/blob/main/ziskasm/lang/c/include/zkvm_random.h) |
 | Accelerator functions | `src/zkvm_calls.s` (19 `zkvm_*` + 27 `zkvm_u256_*`; `zkvm_keccak_f1600` is inline in the header), plus ZisK's 24 `zkvm_zisklib_*` |
 
 Every entry is a zkvmcall thunk that the transpiler turns into a jump to the
@@ -1029,7 +1029,7 @@ execution. A zkVM may ignore it when proving.
 implements it itself, as one step that does nothing in the proof.
 
 - **The guest side.** In
-  [`zkvm_io.h`](../../ziskasm/lang/c/include/zkvm_io.h), on RISC-V, `write_log` is a
+  [`zkvm_io.h`](https://github.com/0xPolygonHermez/zisk/blob/main/ziskasm/lang/c/include/zkvm_io.h), on RISC-V, `write_log` is a
   `static inline` that emits the inline zkvmcall form: `csrs 0x8B4, rP` and
   `csrs 0x8E0, rL`, naming the registers that hold the pointer and the length. With
   `ZKVM_IO_CALLS` defined, the header only declares it, and the guest calls the thunk
@@ -1123,7 +1123,7 @@ requirements:
   operation type and, with `--mem-stats`/`--mem-full-stats`, by memory access shape. It
   depends only on the program and its input.
 - **The proving time: `zisk-estimate`** (crate `zisk-estimator`, in
-  [`estimator/`](../../estimator/README.md)). It executes the program once, on the
+  [`estimator/`](https://github.com/0xPolygonHermez/zisk/blob/main/estimator/README.md)). It executes the program once, on the
   op-counts assembly emulator (or the Rust emulator, with the same counts), with no GPU
   and no proving key. From the operation counts and the AIR instances the executor plans,
   a fitted model gives the execution time and the time of the three phases of a
