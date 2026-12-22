@@ -55,9 +55,6 @@ impl ExportSolidityCalldataCmd {
         })?;
 
         let (proof_bytes, rootc, publics_full) = match &proof.body {
-            ProofBody::Plonk { proof_bytes, publics_full, rootc, .. } => {
-                (proof_bytes.clone(), rootc.as_slice(), publics_full.as_slice())
-            }
             ProofBody::Pilfflonk { proof_bytes, vkey_json, publics_full, rootc, .. } => (
                 pilfflonk_calldata(
                     proof_bytes,
@@ -71,7 +68,7 @@ impl ExportSolidityCalldataCmd {
             ),
             _ => {
                 return Err(anyhow!(
-                    "Expected a final SNARK proof; got {:?}. Prove or wrap with --pilfflonk or --plonk first.",
+                    "Expected a final SNARK proof; got {:?}. Prove or wrap with --pilfflonk first.",
                     proof.kind()
                 ));
             }

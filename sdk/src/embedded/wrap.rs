@@ -78,7 +78,7 @@ impl EmbeddedClient {
             ProofBody::Vadcop { proof, kind, publics_full, .. } => {
                 (proof.as_slice(), *kind, publics_full)
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+            ProofBody::Pilfflonk { .. } => {
                 return Err(SdkError::InvalidConfig("Cannot wrap a SNARK proof".to_string()));
             }
         };

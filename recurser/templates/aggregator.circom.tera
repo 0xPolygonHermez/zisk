@@ -132,8 +132,8 @@ template Main(nPublics) {
 {{ assign_stark_inputs_b }}
 
     // -- rootC: leaf (isFinal=1) -> rootCVadcopFinalZisk; aggregated (isFinal=0) -> programVK.
-    vA.rootC <== MultiMux1(4)([programVK_A, rootCVadcopFinalZisk], isFinalA);
-    vB.rootC <== MultiMux1(4)([programVK_B, rootCVadcopFinalZisk], isFinalB);
+    vA.rootCIn <== MultiMux1(4)([programVK_A, rootCVadcopFinalZisk], isFinalA);
+    vB.rootCIn <== MultiMux1(4)([programVK_B, rootCVadcopFinalZisk], isFinalB);
 
     // -- User publics live at [PUBLICS_BASE..).
     signal aPublics[nPublics];
