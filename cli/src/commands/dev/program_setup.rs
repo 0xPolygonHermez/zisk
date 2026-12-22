@@ -100,14 +100,14 @@ impl ProgramSetupCmd {
         let setups_vadcop =
             Arc::new(SetupsVadcop::new(&pctx.global_info, false, false, gpu, None)?);
 
-        pctx.set_device_buffers(&sctx, &setups_vadcop, false, gpu, 1, 1, false, 0, 0, 0, 0)?;
+        pctx.set_device_buffers(&sctx, &setups_vadcop, false, gpu, 1, 1, 0, 0, 0, 0)?;
         let pctx = Arc::new(pctx);
 
         tracing::info!("Computing setup for ROM {}", self.elf.as_ref().unwrap().display());
 
         tracing::info!("Computing merkle root");
         let guest_program = GuestProgram::from_uri(self.elf.as_ref().unwrap().to_str().unwrap())?;
-        let hash_mode = HashMode::from_str(&pctx.global_info.hash).map_err(|e| {
+        let hash_mode = HashMode::from_str(pctx.global_info.hash.as_str()).map_err(|e| {
             anyhow::anyhow!(
                 "proving key global_info.hash {:?} is not a recognized HashMode: {e}",
                 pctx.global_info.hash

@@ -448,8 +448,11 @@ airtemplate Blake2br(const int N = 2**20) {
             value: mem_value
         );
 
-        // Chained state: the producer's step in the key ties each round to its only predecessor
-        permutation(BLAKE2B_CHAIN_ID, [op_step - clks_read_state * gap, mem_addr, ...mem_value],
+        // Chained state: the producer's step in the key ties each round to its only predecessor.
+        // State words travel on their own bus, apart from message words (BLAKE2B_CHAIN_ID):
+        // nothing makes the state and message windows disjoint, and where a + 8i = b + 8j their
+        // keys would otherwise coincide and the multiset could swap v[i] with m[j]
+        permutation(BLAKE2B_CHAIN_STATE_ID, [op_step - clks_read_state * gap, mem_addr, ...mem_value],
                     sel: (clks_write_state * wr_chain - clks_read_state * rd_chain) * in_use, sel_is_ternary: 1);
     }
 
@@ -480,7 +483,8 @@ airtemplate Blake2br(const int N = 2**20) {
             value: mem_value
         );
 
-        // Chained message: taken from the previous round and handed on to the next one
+        // Chained message: taken from the previous round and handed on to the next one, on a bus
+        // of its own, apart from the state words (BLAKE2B_CHAIN_STATE_ID, see the state ports)
         permutation_assumes(BLAKE2B_CHAIN_ID, [op_step - gap, mem_addr, ...mem_value], sel: in_use * rd_chain, sel_is_binary: 1);
         permutation_proves(BLAKE2B_CHAIN_ID, [op_step, mem_addr, ...mem_value], sel: in_use * wr_chain, sel_is_binary: 1);
     }

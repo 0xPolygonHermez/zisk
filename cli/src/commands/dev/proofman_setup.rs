@@ -33,7 +33,7 @@ pub(crate) enum ZiskProofmanSetupCommand {
     Setup(ZiskProofmanSetupSetup),
     /// Compute per-AIR statistics (constraints, intermediate polynomials, etc.).
     Stats(ZiskProofmanSetupStats),
-    /// Generate final SNARK setup (recursivef + fflonk/plonk final).
+    /// Generate final SNARK setup (recursivef + pilfflonk final).
     SetupSnark(ZiskProofmanSetupSnark),
     /// Re-run only the `vadcop_final_compressed` stage on top of an existing
     /// provingKey/<name>/vadcop_final/.

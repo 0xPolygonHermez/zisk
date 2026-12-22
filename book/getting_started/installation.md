@@ -92,7 +92,7 @@ To update ZisK to the latest version, simply run:
 
 You can use the flags `--provingkey`, `--verifykey` or `--nokey` to specify the installation setup and skip the selection prompt.
 
-To install the SNARK proving key (provingKeySnark, pilfflonk, of the hash mode of the installed key), run:
+To install the SNARK proving key (provingKeySnark, pilfflonk), run:
     ```bash
     ziskup setup_snark
     ```
@@ -233,22 +233,16 @@ Please note that the process can be long, taking approximately 45-60 minutes dep
         --build-dir $HOME/.zisk \
         --fixed-dir tmp/fixed \
         --stark-structs setup/starkstructs.blake3.json \
-        --hash blake3 \
         --recursive
     ```
 
     This command generates the `$HOME/.zisk/provingKey` directory.
 
-    Additionally, to generate the snark wrapper:
-
-    The final SNARK is `pilfflonk` by default, for a Blake3 key too. PLONK and FFLONK need a
-    Poseidon key: rerun the command above with
-    `--stark-structs setup/starkstructs.poseidon.json --hash Poseidon1` first, and pass
-    `--final-snark plonk` (or `fflonk`) below.
+    Additionally, to generate the snark wrapper (pilfflonk):
 
     First, download the powers-of-tau file into the parent folder of `zisk`:
     ```bash
-    (cd .. && curl -L -O https://storage.googleapis.com/zkevm/ptau/powersOfTau28_hez_final_24.ptau)
+    (cd .. && curl -L -O https://circom.info/pot28_bls12381_0008_prepared_24.ptau)
     ```
 
     Then generate the snark wrapper:
@@ -256,7 +250,7 @@ Please note that the process can be long, taking approximately 45-60 minutes dep
     cargo-zisk proofman-setup setup-snark \
         --build-dir $HOME/.zisk \
         --publics-info state-machines/publics.json \
-        --powers-of-tau ../powersOfTau28_hez_final_24.ptau
+        --powers-of-tau ../pot28_bls12381_0008_prepared_24.ptau
     ```
 
     It is stored under the `$HOME/.zisk/provingKeySnark` directory.

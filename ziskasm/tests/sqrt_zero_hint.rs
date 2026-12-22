@@ -4,6 +4,10 @@
 //! with sqrt = 0, so without a zero check a prover can report 0 (a square, root 0)
 //! as a non-residue. Same fix as the Rust reference (ziskos zisklib, PR #1544).
 //!
+//! `zisklib_sqrt_fp_secp256k1` also takes a parity, which only goes to the hint:
+//! the root of a QR must have it (`parity & 1`; x = 0 has the single root 0), and
+//! only a hint flag of exactly 1 is a QR, so the returned word is 0/1.
+//!
 //! The forged runs replace each routine's hint reads with table reads (see
 //! `common`). Honest runs (real fcall, and honest table) fix the expected results;
 //! each forged table must halt in the routine's panic label.
@@ -133,13 +137,18 @@ impl Sqrt {
 
     /// sqrt(x, [parity 0,] res); output = [returned is_qr, res[0..n]].
     fn program(&self, x: &[u64], hints: &[u64]) -> String {
+        self.program_with_parity(x, 0, hints)
+    }
+
+    /// sqrt(x, [parity,] res); output = [returned is_qr, res[0..n]].
+    fn program_with_parity(&self, x: &[u64], parity: u64, hints: &[u64]) -> String {
         assert_eq!(x.len(), self.n);
         let data =
             format!("const u64 T_X = {}\nu64 T_RES = {}\n", words(x), words(&vec![0; self.n]));
         let args = if self.parity {
-            "\tcopyb(0, 0) -> r11\n\tcopyb(0, T_RES) -> r12\n"
+            format!("\tcopyb(0, {parity}) -> r11\n\tcopyb(0, T_RES) -> r12\n")
         } else {
-            "\tcopyb(0, T_RES) -> r11\n"
+            "\tcopyb(0, T_RES) -> r11\n".to_string()
         };
         let mut body = format!(
             "\tcopyb(0, T_X) -> r10\n{args}\tcall {}\n\
@@ -217,4 +226,51 @@ fn bls12_381_fp2_sqrt_rejects_no_root_for_zero() {
     // 1 + u, the library's Fp2 non-residue
     BLS_FP2.non_residue_is_reported(&[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
     BLS_FP2.rejects_no_root_for("forged_0", &[0; 12]);
+}
+
+/// p - v, for v < p (no borrow out of the top word).
+fn secp_neg(v: u64) -> [u64; 4] {
+    let mut r = SECP_P;
+    r[0] -= v;
+    r
+}
+
+#[test]
+fn secp256k1_fp_sqrt_checks_parity() {
+    let s = &SECP;
+    let four = [4, 0, 0, 0];
+    let even = [2, 0, 0, 0];
+    let odd = secp_neg(2);
+    let qr = |root: &[u64; 4]| -> Vec<u64> { std::iter::once(1).chain(*root).collect() };
+    let run_p = |case: &str, x: &[u64], parity: u64, hints: &[u64]| {
+        let patch = if hints.is_empty() { None } else { s.patch() };
+        run(&s.name(case), &s.program_with_parity(x, parity, hints), patch)
+    };
+
+    // The real fcall gives the root of the asked parity; only its low bit counts.
+    for (parity, root) in [(0, &even), (1, &odd), (2, &even), (3, &odd)] {
+        let r = run_p(&format!("real_4_par{parity}"), &four, parity, &[]);
+        expect_output(&r, &qr(root), &format!("sqrt(4), parity {parity}, real fcall"));
+    }
+    // x = 0: the root 0 for either parity
+    let r = run_p("real_0_par1", &[0; 4], 1, &[]);
+    expect_output(&r, &qr(&[0; 4]), "sqrt(0), parity 1, real fcall");
+    let r = run_p("table_0_par1", &[0; 4], 1, &qr(&[0; 4]));
+    expect_output(&r, &qr(&[0; 4]), "sqrt(0), parity 1, honest table");
+
+    // Honest tables pass, the other root halts.
+    let r = run_p("table_4_par0", &four, 0, &qr(&even));
+    expect_output(&r, &qr(&even), "sqrt(4), parity 0, honest table");
+    let r = run_p("table_4_par1", &four, 1, &qr(&odd));
+    expect_output(&r, &qr(&odd), "sqrt(4), parity 1, honest table");
+    for (case, parity, root) in [("forged_par0", 0, &odd), ("forged_par1", 1, &even)] {
+        let r = run_p(case, &four, parity, &qr(root));
+        expect_halt_at(&r, s.panic, 1 + s.n, &format!("sqrt(4), parity {parity}: {case}"));
+    }
+
+    // A flag of 2 is not "is a QR": the root of 4 fails the non-residue check
+    // (before, it passed the QR check and the routine returned 2).
+    let flag2: Vec<u64> = std::iter::once(2).chain(even).collect();
+    let r = run_p("forged_flag2", &four, 0, &flag2);
+    expect_halt_at(&r, s.panic, 1 + s.n, "sqrt(4): forged flag 2");
 }
