@@ -138,27 +138,31 @@ impl<'a> Emu<'a> {
         if !options.with_memory_data {
             return ctx;
         }
-        // Create a new read section for every RO data entry of the rom
+        // Create a read section for every run of adjacent RO data sections of the rom.
         // An empty section holds no data, and a zero-length read section would sit among the
         // others in the binary search of `Mem::read` without containing any address.
-        // They are added in address order, since `add_read_section` only merges a section into
-        // one that ends where it starts, and adjacent sections must merge for a load to read
-        // across their boundary. The ROM keeps its own order: it is that of the ROM trace rows.
+        // Adjacent sections must form one read section for a load to read across their boundary,
+        // so they are merged here, in one pass over a view sorted by address (the ROM keeps its
+        // own order: it is that of the ROM trace rows). `add_read_section` could merge them too,
+        // but it scans every section added before for one that ends where the new one starts.
         let mut ro_sections: Vec<_> =
             self.rom.ro_data_64.iter().filter(|s| !s.data.is_empty()).collect();
         ro_sections.sort_by_key(|s| s.addr);
+        let mut runs: Vec<DataSection> = Vec::new();
         for section in ro_sections {
-            // Convert from DataSection64 to DataSection
-            let mut data_section = DataSection {
-                addr: section.addr,
-                data: Vec::with_capacity(section.data.len() * 8),
-            };
-            for value in &section.data {
-                data_section.data.extend_from_slice(&value.to_le_bytes());
+            let adjacent =
+                runs.last().is_some_and(|run| run.addr + run.data.len() as u64 == section.addr);
+            if !adjacent {
+                runs.push(DataSection { addr: section.addr, data: Vec::new() });
             }
-
-            // Add the read section to the memory
-            ctx.inst_ctx.mem.add_read_section(data_section.addr, &data_section.data);
+            let run = runs.last_mut().unwrap();
+            run.data.reserve(section.data.len() * 8);
+            for value in &section.data {
+                run.data.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        for run in &runs {
+            ctx.inst_ctx.mem.add_read_section(run.addr, &run.data);
         }
 
         // Write the initial RAM data to the memory, as it will be used for the execution of the program (e.g. for jumps to code in the ROM, or for read-only data)
