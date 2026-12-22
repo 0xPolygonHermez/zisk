@@ -180,8 +180,9 @@ impl ZiskRom {
     ///
     /// - every section starts on an 8-byte boundary and holds a multiple of 4 u64s (the ROM trace
     ///   packs 4 u64s per row, see `custom_rom.rs`);
-    /// - an RW section lies inside RAM, an RO one inside ROM or RAM (a read-only, non-executable
-    ///   ELF segment in RAM is RO data, initialized as RAM);
+    /// - an RO section lies inside ROM and an RW one inside RAM (`elf2rom` turns a read-only ELF
+    ///   segment in RAM into RW data; RO data in RAM would read as zeros in the Rust emulator, and
+    ///   the assembly emulator initializes it before RAM is mapped);
     /// - no two sections overlap, RO and RW alike, in whatever order they come.
     ///
     /// The last one is what soundness needs: each data row becomes one INIT claim per word, and
@@ -215,13 +216,15 @@ impl ZiskRom {
                 .checked_mul(8)
                 .and_then(|len| s.addr.checked_add(len))
                 .ok_or_else(|| format!("{kind} data section at 0x{:x} overflows", s.addr))?;
-            let in_ram = in_window(s.addr, end, RAM_ADDR, RAM_END);
-            let in_rom = in_window(s.addr, end, ROM_ADDR, ROM_ADDR_MAX + 1);
-            if !(in_ram || (kind == "RO" && in_rom)) {
+            let (window, lo, hi) = if kind == "RO" {
+                ("ROM", ROM_ADDR, ROM_ADDR_MAX + 1)
+            } else {
+                ("RAM", RAM_ADDR, RAM_END)
+            };
+            if !in_window(s.addr, end, lo, hi) {
                 return Err(format!(
-                    "{kind} data section 0x{:x}-0x{end:x} is outside {}",
-                    s.addr,
-                    if kind == "RO" { "ROM and RAM" } else { "RAM" }
+                    "{kind} data section 0x{:x}-0x{end:x} is outside {window}",
+                    s.addr
                 ));
             }
             ranges.push((s.addr, end, kind));

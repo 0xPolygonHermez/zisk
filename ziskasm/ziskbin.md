@@ -162,8 +162,9 @@ Notes:
     (`state-machines/rom/src/custom_rom.rs`). Producers pad: the RISC-V
     transpiler via `RO_SECTION_ALIGN`, the ziskasm assembler both sections, with
     a 32-byte-aligned ROM data base.
-  - An RW section lies inside RAM; an RO section inside ROM or RAM (a read-only,
-    non-executable ELF segment in RAM is RO data, initialized as RAM).
+  - An RO section lies inside ROM and an RW section inside RAM. (The RISC-V
+    transpiler turns a read-only ELF segment in RAM into RW data; neither
+    emulator initializes RO data in RAM.)
   - No two sections overlap, RO and RW alike. Each data row is one INIT claim per
     word, and the ROM-data AIR (`rom_data.pil`) relies on every ROM address being
     initialized once: two claims for one address would let the prover choose

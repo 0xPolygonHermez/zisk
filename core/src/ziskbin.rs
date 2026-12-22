@@ -808,9 +808,9 @@ mod tests {
             // A partial overlap, and one that only shows once the sections are sorted
             (vec![section(rom_data, 8), section(rom_data + 32, 4)], vec![]),
             (vec![section(rom_data + 64, 4), section(rom_data, 12)], vec![]),
-            // RW against RW, and an RO section in RAM against an RW one
+            // RW against RW (RO and RW ones cannot meet: they lie in ROM and RAM)
             (vec![], vec![section(RAM_ADDR, 4), section(RAM_ADDR + 24, 4)]),
-            (vec![section(RAM_ADDR + 0x100, 4)], vec![section(RAM_ADDR + 0x100, 4)]),
+            (vec![], vec![section(RAM_ADDR + 0x100, 4), section(RAM_ADDR + 0x100, 4)]),
             // Empty sections inside another one, which broke the Rust emulator's section search
             (
                 vec![section(rom_data, 4), section(rom_data + 16, 0), section(rom_data + 24, 0)],
@@ -842,8 +842,11 @@ mod tests {
             (vec![], vec![section(RAM_ADDR + 1, 4)], "not aligned to 8 bytes"),
             (vec![section(ROM_ADDR, 3)], vec![], "not a multiple of 4"),
             (vec![], vec![section(RAM_ADDR, 5)], "not a multiple of 4"),
-            (vec![section(ROM_ADDR - 32, 4)], vec![], "outside ROM and RAM"),
-            (vec![section(ROM_ADDR_MAX + 1 - 16, 4)], vec![], "outside ROM and RAM"),
+            (vec![section(ROM_ADDR - 32, 4)], vec![], "outside ROM"),
+            (vec![section(ROM_ADDR_MAX + 1 - 16, 4)], vec![], "outside ROM"),
+            // elf2rom makes RW data of a read-only segment in RAM, and neither emulator
+            // initializes RO data there
+            (vec![section(RAM_ADDR, 4)], vec![], "outside ROM"),
             (vec![], vec![section(ROM_ADDR, 4)], "outside RAM"),
             (vec![], vec![section(RAM_ADDR + RAM_SIZE - 16, 4)], "outside RAM"),
             (vec![section(u64::MAX - 7, 4)], vec![], "overflows"),
@@ -851,9 +854,6 @@ mod tests {
             let err = decode_with_sections(ro.clone(), rw.clone()).unwrap_err();
             assert!(err.contains(expected), "{ro:x?} {rw:x?}: expected {expected:?}, got {err}");
         }
-
-        // Read-only data in RAM is what elf2rom makes of a read-only, non-executable segment there
-        decode_with_sections(vec![section(RAM_ADDR, 4)], vec![section(RAM_ADDR + 32, 4)]).unwrap();
     }
 
     /// A blob of an older version is refused (version 1 addressed r32..r39 as RAM;
