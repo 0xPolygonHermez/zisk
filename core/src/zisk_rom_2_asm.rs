@@ -10279,6 +10279,9 @@ mod tests {
 
         ZiskRom2Asm::set_store_hints(&mut ctx, &inst);
 
+        // As the b-source code leaves it: a register b is saved in REG_B unless the op wants it in
+        // REG_C, and a constant one is only an immediate (no `mov` to REG_B is emitted here)
+        ctx.b.is_saved = b_constant.is_none() && !ctx.store_b_in_c;
         ctx.b.is_constant = b_constant.is_some();
         ctx.b.constant_value = b_constant.unwrap_or(0);
         ctx.b.string_value = match b_constant {
@@ -10490,8 +10493,8 @@ mod tests {
     /// both its inline and its out-of-line code are checked. A constant `a` needs no check:
     /// STORE_IND materializes it again from its value. Skipped, since their generation panics on
     /// this setup: the ops that require a constant `a` (the fcalls), Profile, and the B-extension
-    /// ops the assembly emulator does not support. The ops this regression is about must not be
-    /// among them.
+    /// ops the assembly emulator does not support. The ops this regression is about, and those that
+    /// read a register b from REG_B, must not be among them.
     #[test]
     fn no_operation_writes_reg_a() {
         let mut checked = Vec::new();
@@ -10510,11 +10513,27 @@ mod tests {
                     "{op:?} (b = {b_constant:?}) writes REG_A, which STORE_IND needs intact:\n{}",
                     writes.join("\n")
                 );
-                checked.push(op);
+                checked.push((op, b_constant));
             }
         }
-        for op in [ZiskOp::SubW, ZiskOp::Brev8] {
-            assert!(checked.contains(&op), "{op:?} was not checked");
+        // Rol..Bext assert that a register b is saved in REG_B, so their register-b form is
+        // skipped if the helper stops leaving it so
+        for op in [
+            ZiskOp::SubW,
+            ZiskOp::Brev8,
+            ZiskOp::Rol,
+            ZiskOp::Ror,
+            ZiskOp::Bclr,
+            ZiskOp::Bset,
+            ZiskOp::Binv,
+            ZiskOp::Bext,
+        ] {
+            for b_constant in [None, Some(0x10)] {
+                assert!(
+                    checked.contains(&(op, b_constant)),
+                    "{op:?} (b = {b_constant:?}) was not checked"
+                );
+            }
         }
     }
 
