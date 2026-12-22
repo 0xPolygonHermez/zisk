@@ -52,6 +52,11 @@ impl CustomRom {
     /// Builds a trace with one row per ROM instruction followed by the data rows, padding the
     /// tail with copies of the first row.
     fn build_trace<F: PrimeField64>(rom: &ZiskRom) -> RomResult<RomRomTrace<F>> {
+        // Each data row is one INIT claim per word, and rom_data.pil relies on every ROM address
+        // being initialized only once, so the sections must not overlap. Checked first, so a
+        // rejected ROM does not allocate the whole trace.
+        rom.check_data_sections().map_err(RomError::Custom)?;
+
         let buffer = vec![F::ZERO; RomRomTrace::<F>::NUM_ROWS * RomRomTrace::<F>::ROW_SIZE];
         let mut trace = RomRomTrace::new_from_vec(buffer)
             .map_err(|e| RomError::TraceConstruction(e.to_string()))?;
@@ -119,10 +124,7 @@ impl CustomRom {
         //   store_offset  = value[3] low  32 bits    jmp_offset1   = value[3] high 32 bits
         //   flags         = MEMORY_STORE_OP (2) for RAM or MEMORY_ROM_INIT_OP (4) for ROM
         //   is_data       = 1
-        //
-        // Each data row is one INIT claim per word, and rom_data.pil relies on every ROM address
-        // being initialized only once, so the sections must not overlap
-        rom.check_data_sections().map_err(RomError::Custom)?;
+        // (The sections were checked before allocating the trace.)
         let mut data_row_index = rom.insts.len();
         let sections = rom.ro_data_64.iter().chain(rom.rw_data_64.iter());
         for section in sections {
