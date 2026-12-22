@@ -161,7 +161,8 @@ impl<'a> Emu<'a> {
                 run.data.extend_from_slice(&value.to_le_bytes());
             }
         }
-        for run in &runs {
+        // `add_read_section` copies the bytes, so each run is dropped once it is in memory
+        for run in runs {
             ctx.inst_ctx.mem.add_read_section(run.addr, &run.data);
         }
 
