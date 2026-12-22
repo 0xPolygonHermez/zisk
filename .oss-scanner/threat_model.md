@@ -1,6 +1,6 @@
 # ZisK Threat Model (for OSS Scanner)
 
-> Written against ZisK 1.4.0-alpha.
+> Written against ZisK 1.4.0-alpha; applies to later versions unless noted.
 
 ## 1. What ZisK is
 
@@ -135,7 +135,7 @@ file in pil2-proofman.
   malicious witness satisfy constraints with incorrect values. Includes bus/connection arguments
   between state machines, memory consistency (read-after-write, alignment, initial/final state,
   `InputData` and `RomData`), register handling, and DMA. Review PIL following
-  [pil2_audit_guide.md](pil2_audit_guide.md) (section 8).
+  [pil2_audit_guide.md](pil2_audit_guide.md) (section 4).
 - **Constraint vs. RISC-V spec mismatch**: any instruction (including edge cases: signed division,
   overflow, shifts, dynamic jumps, misaligned access, `x0` writes) where the constraints accept a
   result different from the RV64 specification, and the FROPS tables.
