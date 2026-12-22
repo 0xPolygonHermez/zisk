@@ -849,6 +849,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "constraint-dag"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1995,8 +2004,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-fields"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -2007,12 +2016,14 @@ dependencies = [
 
 [[package]]
 name = "proofman-verifier"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#8540a90d64f04d6a44faf4afdc766aa481923e4e"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3085,19 +3096,19 @@ dependencies = [
 
 [[package]]
 name = "zisk-circuit"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-definitions"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-lib-c"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-precomp-helpers"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-bn254",
@@ -3108,13 +3119,14 @@ dependencies = [
  "crunchy",
  "num-bigint",
  "num-traits",
+ "proofman-fields",
  "zisk-circuit",
  "zisk-lib-c",
 ]
 
 [[package]]
 name = "zisk-stream"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "libc",
  "thiserror",
@@ -3123,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-verifier"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-verifier",
@@ -3131,14 +3143,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-zkvm-interface"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bindgen",
 ]
 
 [[package]]
 name = "ziskos"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "ark-bn254",

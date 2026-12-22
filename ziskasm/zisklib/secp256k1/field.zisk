@@ -238,8 +238,10 @@ fp_inv_panic:
 ; u64 zisklib_sqrt_fp_secp256k1(const u64* x, u64 parity, u64* result)
 ;   [r10=x, r11=parity, r12=result] -> r10 = is_qr (1 if x is a QR, else 0).
 ;   Hints (is_qr, sqrt) via FCALL_SECP256K1_FP_SQRT, verifies sqrt < P and
-;   sqrt^2 == x (QR) or sqrt^2 == x*NQR != 0 (non-QR); a bad hint halts. is_qr is kept
-;   in r13 across the loop.
+;   sqrt^2 == x with sqrt[0]&1 == parity&1 unless sqrt = 0 (QR), or
+;   sqrt^2 == x*NQR != 0 (non-QR); a bad hint halts. Only a hint flag of exactly 1
+;   takes the QR branch, as in the Rust reference, so the return is 0/1, never the
+;   raw hint word. is_qr is kept in r13 across the loop.
 zisklib_sqrt_fp_secp256k1:
 	fcall_param(4, r10) -> r14         ; append x[0..4] (multi-word: from memory at r10)
 	fcall_param(1, r11) -> r14         ; append parity (1-word param: the value in r11)
@@ -285,13 +287,16 @@ fp_sqrt_sq:
 	copyb(0, SECP_FP_DL) -> r7
 	copyb(r5, r7) -> 8[a + 32]
 	arith256_mod(0, r5) -> r14
-	eq(r13, 0), j(fp_sqrt_nqr)
+	eq(r13, 1), j(fp_sqrt_qr)
+	copyb(0, 0) -> r13                 ; any flag but 1: non-QR branch, returns 0
+	jump(fp_sqrt_nqr)
+fp_sqrt_qr:
 	; is_qr: assert DL == x
 	copyb(0, SECP_FP_DL) -> r5
 	copyb(0, r10) -> r6
 	copyb(0, 4) -> r7
 fp_sqrt_eq:
-	eq(r7, 0), j(fp_sqrt_wr)
+	eq(r7, 0), j(fp_sqrt_par)
 	copyb(r5, 8[a + 0]) -> r14
 	copyb(r6, 8[a + 0]) -> r15
 	eq(r14, r15), j(fp_sqrt_eqn)
@@ -301,6 +306,19 @@ fp_sqrt_eqn:
 	add(r6, 8) -> r6
 	sub(r7, 1) -> r7
 	jump(fp_sqrt_eq)
+fp_sqrt_par:
+	; The parity only goes to the hint: check that the root has the one asked for.
+	; sqrt^2 == x, so sqrt = 0 iff x = 0, whose only root 0 is accepted for either
+	; parity (the hint returns it for both).
+	or([SECP_FP_INV + 0], [SECP_FP_INV + 8]) -> r5
+	or(r5, [SECP_FP_INV + 16]) -> r5
+	or(r5, [SECP_FP_INV + 24]) -> r5
+	eq(r5, 0), j(fp_sqrt_wr)
+	copyb(0, [SECP_FP_INV + 0]) -> r5
+	and(r5, 1) -> r5
+	and(r11, 1) -> r6
+	eq(r5, r6), j(fp_sqrt_wr)
+	jump(fp_sqrt_panic)
 fp_sqrt_nqr:
 	; DL2 = x*NQR mod P ; assert DL == DL2
 	copyb(0, SECP_FP_HDR) -> r5

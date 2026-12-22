@@ -228,12 +228,12 @@ mod tests {
 
     #[test]
     fn decode_saved_splits_the_flat_layout() {
-        let tag = hash_tag("Poseidon2").unwrap();
+        let tag = hash_tag("blake3").unwrap();
         let n = expected_n_publics(false);
         let bytes = saved(false, n, 5, tag);
         let s = decode_saved(&bytes).unwrap();
         assert!(!s.proof.compressed);
-        assert_eq!(s.proof.hash, "Poseidon2");
+        assert_eq!(s.proof.hash, "blake3");
         assert_eq!(s.proof.public_values.len(), n);
         assert_eq!(s.proof.public_values[..2], [1, 11]);
         assert_eq!(s.proof.proof, vec![1000, 1001, 1002, 1003, 1004]);
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn decode_saved_rejects_malformed_layouts() {
-        let tag = hash_tag("Poseidon2").unwrap();
+        let tag = hash_tag("blake3").unwrap();
         let n = expected_n_publics(false);
         let good = saved(false, n, 5, tag);
         let err = |b: &[u8]| decode_saved(b).unwrap_err();
@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn decode_saved_reads_the_seed_trailer() {
-        let tag = hash_tag("Poseidon2").unwrap();
+        let tag = hash_tag("blake3").unwrap();
         let plain = saved(false, expected_n_publics(false), 5, tag);
         let mut with_seed = plain.clone();
         for w in seed_trailer([1, 2, 3, 4]) {
@@ -313,8 +313,8 @@ mod tests {
     fn leaf_proof(flag: u64) -> VadcopFinalProof {
         let mut publics = vec![0u64; expected_n_publics(false)];
         publics[0] = flag;
-        let words = proof_size("Poseidon2", false).unwrap().max_bytes() / 8;
-        VadcopFinalProof::new(vec![0; words], publics, false, "Poseidon2".into())
+        let words = proof_size("blake3", false).unwrap().max_bytes() / 8;
+        VadcopFinalProof::new(vec![0; words], publics, false, "blake3".into())
     }
 
     /// Each shape check names itself; only a well-shaped proof reaches the STARK.
