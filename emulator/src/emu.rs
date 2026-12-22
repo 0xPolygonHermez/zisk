@@ -140,8 +140,14 @@ impl<'a> Emu<'a> {
         }
         // Create a new read section for every RO data entry of the rom
         // An empty section holds no data, and a zero-length read section would sit among the
-        // others in the binary search of `Mem::read` without containing any address
-        for section in self.rom.ro_data_64.iter().filter(|s| !s.data.is_empty()) {
+        // others in the binary search of `Mem::read` without containing any address.
+        // They are added in address order, since `add_read_section` only merges a section into
+        // one that ends where it starts, and adjacent sections must merge for a load to read
+        // across their boundary. The ROM keeps its own order: it is that of the ROM trace rows.
+        let mut ro_sections: Vec<_> =
+            self.rom.ro_data_64.iter().filter(|s| !s.data.is_empty()).collect();
+        ro_sections.sort_by_key(|s| s.addr);
+        for section in ro_sections {
             // Convert from DataSection64 to DataSection
             let mut data_section = DataSection {
                 addr: section.addr,
@@ -3139,5 +3145,27 @@ mod tests {
         for (i, expected) in (1..=4).enumerate() {
             assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 8 * i as u64, 8), expected);
         }
+    }
+
+    /// Adjacent RO sections in reverse address order are valid (the ROM trace keeps their order),
+    /// but `add_read_section` only merges a section into one that ends where it starts: added as
+    /// they came they stayed apart, and a load across their boundary found neither
+    #[test]
+    fn reversed_adjacent_ro_sections_read_across_their_boundary() {
+        let section = |addr, data: Vec<u64>| DataSection64 { addr, data };
+        let rom = ZiskRom {
+            ro_data_64: vec![
+                section(ROM_ADDR + 32, vec![0x3333_3333_4444_4444, 6, 7, 8]),
+                section(ROM_ADDR, vec![1, 2, 3, 0x1111_1111_2222_2222]),
+            ],
+            ..Default::default()
+        };
+        let mut emu = Emu::new(&rom);
+        let ctx = emu.create_emu_context(Vec::new(), &EmuOptions::default());
+
+        // The high half of the last word of the first section, then the low half of the next
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 28, 8), 0x4444_4444_1111_1111);
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 24, 8), 0x1111_1111_2222_2222);
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 32, 8), 0x3333_3333_4444_4444);
     }
 }
