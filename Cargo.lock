@@ -1084,7 +1084,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-zisk"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -2961,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "integration-tests"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "rayon",
@@ -7644,7 +7644,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-asm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "num-bigint",
  "zisk-common",
@@ -7654,7 +7654,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-asm-runner"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "libc",
@@ -7672,7 +7672,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-build"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7688,11 +7688,11 @@ dependencies = [
 
 [[package]]
 name = "zisk-circuit"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-cluster-api"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "prost 0.14.6",
  "prost-types 0.14.6",
@@ -7704,7 +7704,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-cluster-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "borsh",
@@ -7723,7 +7723,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "alloy-sol-types",
  "bincode",
@@ -7752,7 +7752,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7784,7 +7784,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-api"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7799,7 +7799,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-client"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bytes",
@@ -7814,7 +7814,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-server"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7850,7 +7850,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-core"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "elf",
  "paste",
@@ -7866,15 +7866,15 @@ dependencies = [
 
 [[package]]
 name = "zisk-cuda-build"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-definitions"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-estimator"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -7899,7 +7899,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-estimator-measure"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -7916,7 +7916,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-executor"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -7962,7 +7962,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-frops-analyzer"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "rayon",
@@ -7975,22 +7975,22 @@ dependencies = [
 
 [[package]]
 name = "zisk-gpu-witness"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "paste",
 ]
 
 [[package]]
 name = "zisk-lib-c"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-lib-float"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-pil"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-common",
  "proofman-fields",
@@ -8001,7 +8001,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-arith-eq"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bn254",
  "ark-ff 0.5.0",
@@ -8032,7 +8032,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-arith-eq-384"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-ff 0.5.0",
@@ -8059,7 +8059,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-big-int"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8077,7 +8077,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-blake2"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8094,7 +8094,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-blake3"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8111,7 +8111,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-fields",
@@ -8124,7 +8124,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-dma"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8141,7 +8141,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-evm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "pil2-std-lib",
@@ -8156,7 +8156,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-helpers"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-bn254",
@@ -8174,7 +8174,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-hints"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "borsh",
@@ -8189,7 +8189,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-keccakf"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8211,7 +8211,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-poseidon"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "paste",
  "pil2-std-lib",
@@ -8230,7 +8230,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-sha256f"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8247,7 +8247,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-twisted-edwards"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bn254",
  "ark-ff 0.5.0",
@@ -8272,7 +8272,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-program-macros"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "blake3",
  "proc-macro-crate",
@@ -8283,7 +8283,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-prove-client"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -8298,7 +8298,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-prover-backend"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "alloy-sol-types",
  "anyhow",
@@ -8330,7 +8330,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-recurser"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8351,7 +8351,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-riscv"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "elf",
  "zisk-asm",
@@ -8361,7 +8361,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-rom-setup"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8377,7 +8377,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sdk"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bincode",
  "proofman",
@@ -8404,14 +8404,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-setup"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "zisk-sm-arith"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8427,7 +8427,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-binary"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8443,7 +8443,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-frequent-ops"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "proofman-common",
@@ -8454,7 +8454,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-main"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8471,7 +8471,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "env",
  "pil2-std-lib",
@@ -8489,7 +8489,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "proofman-fields",
@@ -8503,7 +8503,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem-planner"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-util",
@@ -8517,7 +8517,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-rom"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-common",
  "proofman-fields",
@@ -8534,7 +8534,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-stream"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "libc",
  "quinn",
@@ -8554,7 +8554,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-core",
  "zisk-riscv",
@@ -8563,7 +8563,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-riscv"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-core",
  "zisk-transpiler-common",
@@ -8571,7 +8571,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-wasm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "wasmparser 0.244.0",
  "wat",
@@ -8583,7 +8583,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-verifier"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-verifier",
@@ -8591,7 +8591,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-worker"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bincode",
@@ -8625,14 +8625,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-zkvm-interface"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bindgen",
 ]
 
 [[package]]
 name = "ziskclib"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "sha2",
  "tiny-keccak",
@@ -8640,7 +8640,7 @@ dependencies = [
 
 [[package]]
 name = "ziskemu"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "criterion",
@@ -8684,7 +8684,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "ark-bn254",
@@ -8728,7 +8728,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos-hints"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bincode",
@@ -8754,7 +8754,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos-staticlib"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-zkvm-interface",
  "ziskos",

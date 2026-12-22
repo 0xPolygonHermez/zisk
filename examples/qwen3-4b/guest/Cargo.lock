@@ -377,6 +377,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "constraint-dag"
+version = "1.5.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -589,6 +598,12 @@ checksum = "413ee7dfc52ee1a4949ceeb7dbc8a33f2d6c088194d9f922fb8318faf1f01186"
 dependencies = [
  "either",
 ]
+
+[[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "js-sys"
@@ -831,8 +846,7 @@ dependencies = [
 [[package]]
 name = "proofman-fields"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd5e7dd5495c5f18ef1f61b91e1b22d34b03cebd84786cd2ad28b969b7038e04"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -844,12 +858,13 @@ dependencies = [
 [[package]]
 name = "proofman-verifier"
 version = "1.5.0-alpha"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ad5bd1811ea78e27e503049b0cdbed0ae8336c57825ecd4e3e61010792d5d51"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#defa916f39c317ca74520d9d02532e44e2453302"
 dependencies = [
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1061,6 +1076,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.157"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -1377,19 +1405,19 @@ dependencies = [
 
 [[package]]
 name = "zisk-circuit"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-definitions"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-lib-c"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-precomp-helpers"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-bn254",
@@ -1407,7 +1435,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-stream"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "libc",
  "thiserror",
@@ -1416,7 +1444,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-verifier"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-verifier",
@@ -1424,14 +1452,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-zkvm-interface"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bindgen",
 ]
 
 [[package]]
 name = "ziskos"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "ark-bn254",
@@ -1467,3 +1495,9 @@ dependencies = [
  "zisk-verifier",
  "zisk-zkvm-interface",
 ]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
