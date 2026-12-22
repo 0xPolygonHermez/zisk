@@ -6372,6 +6372,17 @@ impl ZiskRom2Asm {
                 // Get result from precompile results data
                 if ctx.a.constant_value == FCALL_INPUT_READY_ID as u64 {
                     Self::wait_for_input_ready(ctx, code, unusual_code);
+
+                    // As opc_fcall does, input-ready leaves no result: a later fcall_get or
+                    // dma_inputcpy must fail instead of reading the previous fcall's result. The
+                    // free input is set to 0 below, at the fcall_result_zero label
+                    *code += &format!(
+                        "\tmov qword {}[{} + {}*8], 0 {}\n",
+                        ctx.ptr,
+                        ctx.fcall_ctx,
+                        FCALL_RESULT_SIZE,
+                        ctx.comment_str("ctx.result_size = 0")
+                    );
                 } else {
                     // Store a (function id) in context
                     assert!(ctx.a.is_constant);
@@ -10670,4 +10681,5 @@ mod tests {
         assert_eq!(code.matches("call op_counts_mem_ar_").count(), 1, "a only:\n{code}");
         assert_eq!(code.matches("call op_counts_mem_r8_").count(), 1, "b only:\n{code}");
     }
+
 }
