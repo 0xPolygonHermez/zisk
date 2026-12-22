@@ -1325,6 +1325,32 @@ extern int zisk_print_fcall_ctx(void)
     print_fcall_ctx_counter++;
 }
 
+// Called by the generated code when a guest or the hints stream would index fcall_ctx out of its
+// bounds; the kinds are the FCALL_ERROR_* constants of core/src/zisk_rom_2_asm.rs. The Rust
+// emulator panics on the same conditions (opc_fcall_param, opc_fcall_get). It does not return.
+extern void zisk_fcall_bounds_error(uint64_t kind, uint64_t value, uint64_t limit)
+{
+    switch (kind)
+    {
+        case 1:
+            asm_printf("ERROR: fcall_param: params_size=%lu cannot take %lu more words (capacity %d)\n", value, limit, FCALL_PARAMS_MAX_SIZE);
+            break;
+        case 2:
+            asm_printf("ERROR: fcall: the hints stream result size %lu exceeds the result capacity %lu\n", value, limit);
+            break;
+        case 3:
+            asm_printf("ERROR: fcall: result size %lu exceeds the result capacity %lu\n", value, limit);
+            break;
+        case 4:
+            asm_printf("ERROR: fcall_get: result_got=%lu is past result_size=%lu\n", value, limit);
+            break;
+        default:
+            asm_printf("ERROR: fcall bounds violation kind=%lu value=%lu limit=%lu\n", kind, value, limit);
+            break;
+    }
+    exit(-1);
+}
+
 extern int zisk_opcode_fcall(struct FcallContext * ctx)
 {
     ASM_CALL_METRICS_START();

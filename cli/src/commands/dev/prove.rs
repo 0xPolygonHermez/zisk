@@ -51,7 +51,7 @@ pub(crate) struct ProveCmd {
     proving_key: Option<PathBuf>,
 
     /// Path to a precomputed SNARK proving key
-    #[arg(short = 'w', long, alias = "proving-key-plonk")]
+    #[arg(short = 'w', long)]
     proving_key_snark: Option<PathBuf>,
 
     /// Save the generated proof to the specified file path
@@ -62,8 +62,8 @@ pub(crate) struct ProveCmd {
     #[arg(long, default_value_t = false)]
     no_aggregation: bool,
 
-    /// Smaller STARK proof with reduced size at the cost of longer proving time. Mutually exclusive with --plonk and --pilfflonk
-    #[arg(short = 'c', long, conflicts_with_all = ["plonk", "pilfflonk"])]
+    /// Smaller STARK proof with reduced size at the cost of longer proving time. Mutually exclusive with --pilfflonk
+    #[arg(short = 'c', long, conflicts_with = "pilfflonk")]
     minimal: bool,
 
     #[command(flatten)]

@@ -25,9 +25,9 @@ pub(crate) struct ZiskProofmanSetupRecursiveTest {
     #[arg(short = 't', long, default_value = "aggregation")]
     pub r#type: String,
 
-    /// Hash function to use: Poseidon1, Poseidon2 or blake3
-    #[arg(long, default_value = proofman_common::hash_family::DEFAULT_HASH_ID, value_parser = clap::builder::PossibleValuesParser::new(proofman_common::hash_family::FAMILIES))]
-    pub hash: String,
+    /// Hash function to use: blake3, the only one since 1.5.0
+    #[arg(long, default_value = proofman_common::hash_family::HashFamily::DEFAULT.as_str())]
+    pub hash: proofman_common::hash_family::HashFamily,
 
     /// Parallel BLAKE3 permutations per 56-row block (1..=8). blake3 family only; defaults to 4.
     #[arg(long)]
@@ -47,7 +47,7 @@ impl ZiskProofmanSetupRecursiveTest {
         setup_logger(self.verbose.into());
 
         if let Some(l) = self.blake3_lanes {
-            if self.hash != "blake3" {
+            if !self.hash.is_blake3() {
                 anyhow::bail!("--blake3-lanes only applies to --hash blake3, got {:?}", self.hash);
             }
             if !(1..=8).contains(&l) {
@@ -58,7 +58,7 @@ impl ZiskProofmanSetupRecursiveTest {
         }
 
         let opts = SetupRecursiveTestOptions {
-            hash: self.hash.clone(),
+            hash: self.hash,
             build_dir: self.build_dir.clone(),
             circom_path: self.circom_path.clone(),
             circom_name: self.circom_name.clone(),

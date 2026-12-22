@@ -302,18 +302,12 @@ impl<Out> EmbeddedClientBuilder<Out> {
 
     /// Enable the final SNARK proof mode, of `protocol`: proofs are wrapped with
     /// [`ProofKind::Snark`] into a SNARK of it. The SNARK proving key must be set up for it
-    /// (`setup-snark --final-snark`), or [`build`](EmbeddedClientBuilder::build) fails.
+    /// (`setup-snark`), or [`build`](EmbeddedClientBuilder::build) fails.
     #[must_use]
     pub fn snark(mut self, protocol: SnarkProtocol) -> Self {
         self.proof_kind = ProofKind::Snark;
         self.snark = Some(protocol);
         self
-    }
-
-    /// Enable the PLONK final SNARK: [`snark`](Self::snark) of [`SnarkProtocol::Plonk`].
-    #[must_use]
-    pub fn plonk(self) -> Self {
-        self.snark(SnarkProtocol::Plonk)
     }
 
     /// Enable the pilfflonk final SNARK: [`snark`](Self::snark) of [`SnarkProtocol::Pilfflonk`].
@@ -342,13 +336,6 @@ impl<Out> EmbeddedClientBuilder<Out> {
     pub fn proving_key_snark(mut self, path: impl Into<PathBuf>) -> Self {
         self.proving_key_snark = Some(path.into());
         self
-    }
-
-    /// Set the path to the SNARK proving key directory.
-    #[deprecated(note = "the key may be of any final SNARK: use `proving_key_snark`")]
-    #[must_use]
-    pub fn proving_key_plonk(self, path: impl Into<PathBuf>) -> Self {
-        self.proving_key_snark(path)
     }
 
     /// Set the prover verbosity level (`0` = quiet, higher = more verbose).

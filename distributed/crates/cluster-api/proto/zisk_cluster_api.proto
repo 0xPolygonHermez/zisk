@@ -228,7 +228,8 @@ message WorkerReconnectRequest {
 // Protocol of the final SNARK a worker's SNARK proving key is set up for.
 enum SnarkProtocol {
   SNARK_PROTOCOL_NONE      = 0; // no SNARK proving key (a worker started without --snark)
-  SNARK_PROTOCOL_PLONK     = 1;
+  reserved 1; // PLONK, retired in 1.5.0
+  reserved "SNARK_PROTOCOL_PLONK";
   SNARK_PROTOCOL_PILFFLONK = 2;
 }
 
@@ -270,7 +271,7 @@ enum TaskType {
 enum DistributedProofType {
   DISTRIBUTED_PROOF_TYPE_STARK         = 0; // VadcopFinal (default)
   DISTRIBUTED_PROOF_TYPE_STARK_MINIMAL = 1; // VadcopFinalMinimal
-  DISTRIBUTED_PROOF_TYPE_PLONK         = 2; // Plonk/SNARK
+  DISTRIBUTED_PROOF_TYPE_SNARK         = 2; // final SNARK
 }
 
 message ContributionParams {
@@ -305,7 +306,7 @@ message AggParams {
 
 message WrapParams {
   bytes proof_data = 1; // bincode-encoded Proof
-  int32 proof_dest = 2; // ProofKind: 1=VadcopFinalMinimal, 2=Plonk (VadcopFinal is not valid here)
+  int32 proof_dest = 2; // ProofKind: 1=VadcopFinalMinimal, 2=Snark (VadcopFinal is not valid here)
 }
 
 message WrapResult {

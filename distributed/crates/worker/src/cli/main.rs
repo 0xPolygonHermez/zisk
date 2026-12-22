@@ -110,11 +110,11 @@ struct Cli {
     pub cpu_mops: bool,
 
     /// Prove final SNARKs, of whichever protocol the SNARK proving key is set up for
-    #[clap(short = 'p', long, alias = "plonk", default_value_t = false)]
+    #[clap(short = 'p', long, default_value_t = false)]
     pub snark: bool,
 
     /// Load the SNARK proving key at startup. Only with --snark
-    #[clap(short = 'P', long, alias = "preload-plonk", default_value_t = false)]
+    #[clap(short = 'P', long, default_value_t = false)]
     pub preload_snark: bool,
 }
 

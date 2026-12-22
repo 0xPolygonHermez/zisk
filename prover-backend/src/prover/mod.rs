@@ -208,7 +208,7 @@ impl BackendProverOpts {
 
         options.verbose_mode(self.verbose.into());
 
-        // The plonk wrapper borrows the GPU unified buffer; proofman pads the arena to the
+        // The SNARK wrapper borrows the GPU unified buffer; proofman pads the arena to the
         // snark floor only when told a final snark will run.
         if self.snark {
             options.final_snark(zisk_common::ZiskPaths::get_proving_key_snark(
@@ -250,12 +250,6 @@ impl BackendProverOpts {
     /// Whether the SNARK proving key is preloaded.
     pub fn preload_snark(&self) -> bool {
         self.preload_snark
-    }
-
-    /// Whether the SNARK proving key is preloaded.
-    #[deprecated(note = "the key may be of any final SNARK: use `preload_snark`")]
-    pub fn preload_plonk(&self) -> bool {
-        self.preload_snark()
     }
 
     /// Whether the CPU minimal-ops path is enabled.
@@ -322,12 +316,6 @@ impl BackendProverOpts {
         self
     }
 
-    /// Set the SNARK proving-key path.
-    #[deprecated(note = "the key may be of any final SNARK: use `proving_key_snark`")]
-    pub fn proving_key_plonk(self, path: PathBuf) -> Self {
-        self.proving_key_snark(path)
-    }
-
     /// Enable final SNARK proof generation, optionally preloading its key.
     pub fn snark(mut self, preload: bool) -> Self {
         self.snark = true;
@@ -335,12 +323,6 @@ impl BackendProverOpts {
             self.preload_snark = true;
         }
         self
-    }
-
-    /// Enable final SNARK proof generation, optionally preloading its key.
-    #[deprecated(note = "the key may be of any final SNARK: use `snark`")]
-    pub fn plonk(self, preload: bool) -> Self {
-        self.snark(preload)
     }
 
     /// Use the GPU proving path.
@@ -523,7 +505,7 @@ pub trait ProverEngine {
         prover_options: BackendProverOpts,
     ) -> Result<ProveOutput>;
 
-    /// Wrap a vadcop_final proof to `proof_kind` (Plonk or minimal).
+    /// Wrap a vadcop_final proof to `proof_kind` (SNARK or minimal).
     ///
     /// `publics_full` is the canonical flag-free, full-width
     /// `[program_vk(4)][user(ZISK_PUBLICS)]` blob — a recurser proof's publics
@@ -614,7 +596,7 @@ pub trait ProverEngine {
         root_c_recurser_agg: Option<[u64; 4]>,
     ) -> Result<VadcopFinalProof>;
 
-    /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
+    /// Hash family the loaded proving key was generated with (e.g. "blake3").
     fn hash(&self) -> Result<String>;
 
     /// Broadcast `data` from rank 0 to all MPI ranks.
@@ -979,16 +961,16 @@ impl<C: ZiskBackend> ZiskProver<C> {
         ProveBuilder::new(self, ProveJob::Begin(program), stdin)
     }
 
-    /// Wrap an existing proof to a different format (minimal or PLONK/SNARK).
+    /// Wrap an existing proof to a different format (minimal or SNARK).
     /// Returns a `WrapBuilder` that allows overriding publics or program_vk before wrapping.
     ///
     /// # Example
     /// ```ignore
     /// // Wrap to minimal
-    /// let minimal = prover.wrap_proof(&proof, ProofMode::VadcopFinalMinimal).run()?;
+    /// let minimal = prover.wrap_proof(&proof, ProofKind::VadcopFinalMinimal).run()?;
     ///
     /// // Wrap to SNARK with custom verification key
-    /// let snark = prover.wrap_proof(&proof, ProofMode::Plonk)
+    /// let snark = prover.wrap_proof(&proof, ProofKind::Snark)
     ///     .with_program_vk(&custom_vk)
     ///     .run()?;
     /// ```
@@ -1076,7 +1058,7 @@ impl<C: ZiskBackend> ZiskProver<C> {
         self.prover.get_vadcop_vk(minimal)
     }
 
-    /// Hash family the loaded proving key was generated with (e.g. "Poseidon1" / "Poseidon2").
+    /// Hash family the loaded proving key was generated with (e.g. "blake3").
     pub fn hash(&self) -> Result<String> {
         self.prover.hash()
     }
@@ -1401,10 +1383,10 @@ impl<'a, C: ZiskBackend> ProveBuilder<'a, C> {
 /// # Example
 /// ```ignore
 /// // Wrap to minimal
-/// let minimal = prover.wrap(&proof, ProofMode::VadcopFinalMinimal).run()?;
+/// let minimal = prover.wrap(&proof, ProofKind::VadcopFinalMinimal).run()?;
 ///
 /// // Wrap to SNARK with custom publics
-/// let snark = prover.wrap(&proof, ProofMode::Plonk)
+/// let snark = prover.wrap(&proof, ProofKind::Snark)
 ///     .with_publics(&custom_publics)
 ///     .run()?;
 /// ```
@@ -1427,7 +1409,7 @@ impl<'a, C: ZiskBackend> WrapBuilder<'a, C> {
             ProofBody::Vadcop { proof, kind, publics_full, .. } => {
                 (proof.as_slice(), *kind, publics_full)
             }
-            ProofBody::Plonk { .. } | ProofBody::Pilfflonk { .. } => {
+            ProofBody::Pilfflonk { .. } => {
                 return Err(anyhow::anyhow!("Cannot wrap a SNARK proof"));
             }
         };
