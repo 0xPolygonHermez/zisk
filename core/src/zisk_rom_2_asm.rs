@@ -10682,4 +10682,111 @@ mod tests {
         assert_eq!(code.matches("call op_counts_mem_r8_").count(), 1, "b only:\n{code}");
     }
 
+    /// The lines of the block of code generated for `pc`, trimmed.
+    fn pc_block(asm: &str, pc: u64) -> Vec<&str> {
+        asm.lines()
+            .skip_while(|l| !l.starts_with(&format!("pc_{pc:x}:")))
+            .skip(1)
+            .take_while(|l| !l.starts_with("pc_") || l.starts_with(&format!("pc_{pc:x}_")))
+            .map(str::trim)
+            .collect()
+    }
+
+    /// dma_inputcpy must check its count and the fcall result before the copy, in every mode,
+    /// as opc_dma_inputcpy does, and input-ready must leave no result behind, as opc_fcall does:
+    /// the C++ DMA tests call the copy routines directly and never see this generated code.
+    #[test]
+    fn dma_inputcpy_checks_the_fcall_result_before_the_copy() {
+        use crate::ZiskInstBuilder;
+
+        let ready_pc = ROM_ADDR;
+        let copy_pc = ROM_ADDR + 4;
+
+        let mut ready = ZiskInstBuilder::new(ready_pc);
+        ready.src_a("imm", FCALL_INPUT_READY_ID as u64, false);
+        ready.src_b("imm", 0, false);
+        ready.op("fcall").unwrap();
+        ready.store("none", 0, false, false);
+        ready.j(4, 4);
+
+        let mut copy = ZiskInstBuilder::new(copy_pc);
+        copy.src_a("imm", crate::RAM_ADDR, false);
+        copy.src_b("imm", 16, false);
+        copy.op("dma_inputcpy").unwrap();
+        copy.store("none", 0, false, false);
+        copy.j(4, 4);
+        copy.i.end = true;
+
+        let rom = ZiskRom {
+            sorted_pc_list: vec![ready_pc, copy_pc],
+            insts: BTreeMap::from([(ready_pc, ready), (copy_pc, copy)]),
+            ..Default::default()
+        };
+
+        let methods = [
+            (AsmGenerationMethod::AsmFast, "fast_inputcpy"),
+            (AsmGenerationMethod::AsmRomHistogram, "fast_inputcpy"),
+            (AsmGenerationMethod::AsmMinimalTraces, "direct_dma_inputcpy_mtrace_with_count_check"),
+            (AsmGenerationMethod::AsmMemOp, "direct_dma_inputcpy_mops"),
+            (AsmGenerationMethod::AsmMemOpLight, "direct_dma_inputcpy_mops"),
+            (AsmGenerationMethod::AsmOpCounts, "direct_dma_inputcpy_op_counts"),
+        ];
+        for (method, routine) in methods {
+            let mut asm = String::new();
+            ZiskRom2Asm::save_to_asm(&rom, &mut asm, method, false, false, false);
+
+            // input-ready clears result_size and the free input
+            let block = pc_block(&asm, ready_pc);
+            let result_size = format!("+ {FCALL_RESULT_SIZE}*8], 0");
+            assert!(
+                block.iter().any(|l| l.starts_with("mov qword") && l.ends_with(&result_size)),
+                "{method:?}: input-ready must clear result_size:\n{}",
+                block.join("\n")
+            );
+            assert!(
+                block
+                    .iter()
+                    .any(|l| l.starts_with("mov qword") && l.ends_with("[MEM_FREE_INPUT], 0")),
+                "{method:?}: input-ready must clear the free input:\n{}",
+                block.join("\n")
+            );
+
+            // dma_inputcpy: the three checks, in order, then the copy
+            let block = pc_block(&asm, copy_pc);
+            let position = |line: &str| {
+                block.iter().position(|l| *l == line).unwrap_or_else(|| {
+                    panic!("{method:?}: missing `{line}` in:\n{}", block.join("\n"))
+                })
+            };
+            let steps = [
+                position("test rdx, 7"),
+                position(&format!("jnz pc_{copy_pc:x}_inputcpy_count_error")),
+                position(&format!("je pc_{copy_pc:x}_inputcpy_no_result")),
+                position(&format!("ja pc_{copy_pc:x}_inputcpy_past_result")),
+                position(&format!("call {routine}")),
+            ];
+            assert!(steps.is_sorted(), "{method:?}: checks out of order:\n{}", block.join("\n"));
+
+            // Each check jumps to an out-of-line call to zisk_fcall_bounds_error with its kind
+            for (label, kind) in [
+                ("count_error", FCALL_ERROR_INPUTCPY_COUNT),
+                ("no_result", FCALL_ERROR_INPUTCPY_NO_RESULT),
+                ("past_result", FCALL_ERROR_INPUTCPY_PAST_RESULT),
+            ] {
+                let handler: Vec<&str> = asm
+                    .lines()
+                    .skip_while(|l| *l != format!("pc_{copy_pc:x}_inputcpy_{label}:"))
+                    .skip(1)
+                    .take(5)
+                    .map(str::trim)
+                    .collect();
+                assert!(
+                    handler.contains(&format!("mov rdi, {kind}").as_str())
+                        && handler.contains(&"call zisk_fcall_bounds_error"),
+                    "{method:?}: bad handler for {label}:\n{}",
+                    handler.join("\n")
+                );
+            }
+        }
+    }
 }
