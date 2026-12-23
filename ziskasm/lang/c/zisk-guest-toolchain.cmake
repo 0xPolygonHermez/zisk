@@ -11,6 +11,13 @@
 # containing 16-bit instructions. Building the archive without C keeps it usable
 # by the default toolchain; a consumer who enables `compressed` can override
 # ZISK_GUEST_ARCH.
+#
+# The A extension stays in the arch string so that C11 / `__atomic_*` atomics
+# compile to instructions instead of libatomic calls, which a freestanding build
+# cannot link. ZisK, though, transpiles A (the AMOs and LR/SC) only when built
+# with its `atomic` cargo feature, also OFF by default: a guest whose code uses
+# atomics needs a ZisK built with `atomic`. The ZisK C library itself has no
+# atomics, so code that doesn't use them runs on a default ZisK.
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)

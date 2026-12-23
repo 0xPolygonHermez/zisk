@@ -8,11 +8,15 @@ and runs them on `ziskemu -X`.
 
 - A RISC-V bare-metal C compiler, set in `RISCV_CC`: `riscv64-unknown-elf-gcc`
   (the default) or the xpack `riscv-none-elf-gcc`.
-- A ziskemu. This is the default `ZISKEMU`:
+- A ziskemu built with the `atomic` feature. This is the default `ZISKEMU`:
 
   ```
-  cargo build --release -p ziskemu
+  cargo build --release -p ziskemu --features atomic
   ```
+
+  The `scratch_regs` guest runs AMOs (RISC-V A), which ZisK transpiles only with
+  `atomic`; without it that check fails with a trap. The other guests have no AMOs
+  and run the same either way.
 
 - Python 3. The curve vectors also need `py_ecc`, and the KZG cases read the
   Ethereum trusted setup that ships with the `c-kzg` crate (found in
