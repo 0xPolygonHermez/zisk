@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use proofman_common::hash_family::{merkle_tree_arity, CommitmentHash};
 use proofman_common::{write_custom_commit_trace, ProofCtx, ProofmanError, ProofmanResult};
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::fs;
@@ -32,7 +33,8 @@ pub fn get_output_path(output_dir: &Option<PathBuf>) -> Result<PathBuf> {
 }
 
 /// Build the ROM custom-commit trace for `elf`, write it to `rom_buffer_path`,
-/// and return its Merkle root (the raw material for the verkey).
+/// and return its Merkle root (the raw material for the verkey). The tree is
+/// the key's: its commitment hash and that hash's arity.
 pub fn gen_elf_hash<F: PrimeField64>(
     pctx: &ProofCtx<F>,
     elf: &[u8],
@@ -46,7 +48,7 @@ pub fn gen_elf_hash<F: PrimeField64>(
         pctx,
         &mut custom_rom_trace,
         hash_mode.blowup_factor(),
-        hash_mode.merkle_tree_arity(),
+        merkle_tree_arity(pctx.global_info.commitment_hash()),
         rom_buffer_path,
     )
 }
@@ -96,14 +98,15 @@ pub fn mem_config_tag() -> String {
 
 /// Build the cache path of the ROM custom-commit binary for `hash`.
 ///
-/// The filename encodes the ELF hash, PILOUT hash, row count, and hash-mode
-/// parameters (plus a `_gpu` suffix when `gpu` is set) so incompatible setups
-/// never collide.
+/// The filename encodes the ELF hash, PILOUT hash, row count, and the tree's
+/// parameters: the key's commitment hash, the blowup and the arity (plus a
+/// `_gpu` suffix when `gpu` is set), so incompatible setups never collide.
 pub fn get_elf_bin_file_path_with_hash(
     hash: &str,
     default_cache_path: &Path,
     gpu: bool,
     hash_mode: HashMode,
+    commitment_hash: CommitmentHash,
 ) -> Result<PathBuf> {
     let pilout_hash = PILOUT_HASH;
 
@@ -115,9 +118,9 @@ pub fn get_elf_bin_file_path_with_hash(
         hash,
         pilout_hash,
         n,
-        hash_mode.file_tag(),
+        commitment_hash.as_str(),
         hash_mode.blowup_factor(),
-        hash_mode.merkle_tree_arity(),
+        merkle_tree_arity(commitment_hash),
         gpu_suffix
     );
 
@@ -130,6 +133,7 @@ pub fn get_elf_bin_verkey_file_path_with_hash(
     hash: &str,
     default_cache_path: &Path,
     hash_mode: HashMode,
+    commitment_hash: CommitmentHash,
 ) -> Result<PathBuf> {
     let pilout_hash = PILOUT_HASH;
 
@@ -140,9 +144,9 @@ pub fn get_elf_bin_verkey_file_path_with_hash(
         hash,
         pilout_hash,
         n,
-        hash_mode.file_tag(),
+        commitment_hash.as_str(),
         hash_mode.blowup_factor(),
-        hash_mode.merkle_tree_arity(),
+        merkle_tree_arity(commitment_hash),
     );
 
     Ok(default_cache_path.join(rom_cache_file_name))

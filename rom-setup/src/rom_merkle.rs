@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use proofman_common::hash_family::{merkle_tree_arity, CommitmentHash};
 use proofman_common::ProofCtx;
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::path::{Path, PathBuf};
@@ -10,7 +11,11 @@ use crate::{
     get_elf_data_hash, get_elf_vk, get_output_path, HashMode,
 };
 
-fn validate_custom_commit_file_size(elf_bin_path: &Path, hash_mode: HashMode) -> Result<()> {
+fn validate_custom_commit_file_size(
+    elf_bin_path: &Path,
+    hash_mode: HashMode,
+    commitment_hash: CommitmentHash,
+) -> Result<()> {
     let n = RomRomTrace::<Goldilocks>::NUM_ROWS as u64;
     let n_cols = RomRomTrace::<Goldilocks>::ROW_SIZE as u64;
     let n_extended = hash_mode.blowup_factor() * n;
@@ -19,7 +24,7 @@ fn validate_custom_commit_file_size(elf_bin_path: &Path, hash_mode: HashMode) ->
         n,
         n_extended,
         n_cols,
-        hash_mode.merkle_tree_arity(),
+        merkle_tree_arity(commitment_hash),
     )
     .map(|_| ())
     .map_err(|e| {
@@ -38,12 +43,18 @@ pub fn get_rom_path<F: PrimeField64>(
     hash_mode: HashMode,
 ) -> Result<PathBuf> {
     let output_path = get_output_path(output_dir)?;
+    let commitment_hash = pctx.global_info.commitment_hash();
 
-    let elf_bin_path =
-        get_elf_bin_file_path_with_hash(elf_hash, &output_path, pctx.gpu, hash_mode)?;
+    let elf_bin_path = get_elf_bin_file_path_with_hash(
+        elf_hash,
+        &output_path,
+        pctx.gpu,
+        hash_mode,
+        commitment_hash,
+    )?;
 
     let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_hash(elf_hash, &output_path, hash_mode)?;
+        get_elf_bin_verkey_file_path_with_hash(elf_hash, &output_path, hash_mode, commitment_hash)?;
 
     if !elf_bin_path.exists() || !elf_verkey_bin_path.exists() {
         return Err(anyhow::anyhow!(
@@ -73,18 +84,31 @@ pub fn rom_merkle_setup<F: PrimeField64>(
 
     let elf_hash = get_elf_data_hash(elf);
 
-    let elf_bin_path =
-        get_elf_bin_file_path_with_hash(&elf_hash, &output_path, pctx.gpu, hash_mode)?;
+    // The ROM tree is one of the key's trees: named and shaped by the key's commitment hash,
+    // which is the family's unless the key names another one.
+    let commitment_hash = pctx.global_info.commitment_hash();
 
-    let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_hash(&elf_hash, &output_path, hash_mode)?;
+    let elf_bin_path = get_elf_bin_file_path_with_hash(
+        &elf_hash,
+        &output_path,
+        pctx.gpu,
+        hash_mode,
+        commitment_hash,
+    )?;
+
+    let elf_verkey_bin_path = get_elf_bin_verkey_file_path_with_hash(
+        &elf_hash,
+        &output_path,
+        hash_mode,
+        commitment_hash,
+    )?;
 
     // A cached ROM that no longer matches the current layout (one written before the packed
     // custom-commit format, say) is a cache MISS, not an error: fall through and rebuild it.
     let reuse_cached = !force
         && elf_bin_path.exists()
         && elf_verkey_bin_path.exists()
-        && match validate_custom_commit_file_size(&elf_bin_path, hash_mode) {
+        && match validate_custom_commit_file_size(&elf_bin_path, hash_mode, commitment_hash) {
             Ok(()) => true,
             Err(err) => {
                 tracing::info!("Regenerating ROM custom commit: {err}");
@@ -125,6 +149,8 @@ pub fn rom_merkle_setup_verkey(
 
 /// [`rom_merkle_setup_verkey`], but `Ok(None)` when this mode has no cached artifact. One that
 /// exists and will not read stays an error, so callers probing modes cannot read it as absence.
+/// No key is loaded here: the artifact looked up is the one of a key that commits with the
+/// mode's own hash.
 pub fn rom_merkle_setup_verkey_opt(
     elf: &[u8],
     output_dir: &Option<PathBuf>,
@@ -134,8 +160,12 @@ pub fn rom_merkle_setup_verkey_opt(
 
     let elf_hash = get_elf_data_hash(elf);
 
-    let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_hash(&elf_hash, &output_path, hash_mode)?;
+    let elf_verkey_bin_path = get_elf_bin_verkey_file_path_with_hash(
+        &elf_hash,
+        &output_path,
+        hash_mode,
+        hash_mode.commitment_hash(),
+    )?;
 
     if !elf_verkey_bin_path.exists() {
         return Ok(None);

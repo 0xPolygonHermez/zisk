@@ -108,6 +108,7 @@ impl<'a, C: Client> SetupRequest<'a, C> {
                             &hash_id,
                             &output_path,
                             hash_mode,
+                            hash_mode.commitment_hash(),
                         )
                         .map_err(SdkError::backend)?;
                         std::fs::write(&path, vk)?;

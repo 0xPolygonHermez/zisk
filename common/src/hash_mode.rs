@@ -1,15 +1,17 @@
 use crate::error::{CommonError, Result};
 use crate::paths::ZiskPaths;
+use proofman_common::hash_family::CommitmentHash;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// Hashing mode used for the ROM merkle tree and the STARK.
+/// Hashing mode of a proving key: its hash family.
 ///
-/// Different modes may use different merkle-tree parameters and are encoded in
-/// the cache/verkey filenames so their artifacts never collide. A verkey is
-/// only valid relative to a mode, so the mode travels with the verkey
-/// ([`crate::ProgramVK`]) and is compared against a proof's hash family at
-/// verify time.
+/// The key's trees, the ROM tree among them, are built with its commitment
+/// hash: the family's unless the key names another one. The cache/verkey
+/// filenames carry that hash and its tree parameters, so artifacts of different
+/// keys never collide. A verkey is only valid relative to a mode, so the mode
+/// travels with the verkey ([`crate::ProgramVK`]) and is compared against a
+/// proof's hash family at verify time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum HashMode {
     /// Blake3 hashing. Poseidon1 and Poseidon2 were retired in 1.5.0.
@@ -24,10 +26,11 @@ impl HashMode {
     /// list by `the_modes_match_proofmans_family_list`.
     pub const ALL: [HashMode; 1] = [HashMode::Blake3];
 
-    /// Merkle-tree arity for this mode.
-    pub fn merkle_tree_arity(&self) -> u64 {
+    /// Commitment hash of a key of this mode that names none of its own, as every key with
+    /// recursion does. A loaded key is asked for its own: `GlobalInfo::commitment_hash`.
+    pub fn commitment_hash(&self) -> CommitmentHash {
         match self {
-            HashMode::Blake3 => 2,
+            HashMode::Blake3 => CommitmentHash::Blake3,
         }
     }
 
@@ -35,14 +38,6 @@ impl HashMode {
     pub fn blowup_factor(&self) -> u64 {
         match self {
             HashMode::Blake3 => 2,
-        }
-    }
-
-    /// Short, lowercase tag embedded in cache/verkey filenames so the two modes'
-    /// artifacts are distinct on disk.
-    pub fn file_tag(&self) -> &'static str {
-        match self {
-            HashMode::Blake3 => "blake3",
         }
     }
 

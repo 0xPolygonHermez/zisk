@@ -140,9 +140,13 @@ impl<'a> SetupByIdRequest<'a> {
             {
                 let hash_mode = hash_mode.parse::<HashMode>().map_err(SdkError::backend)?;
                 let output_path = get_output_path(&output_dir).map_err(SdkError::backend)?;
-                let path =
-                    get_elf_bin_verkey_file_path_with_hash(&hash_id, &output_path, hash_mode)
-                        .map_err(SdkError::backend)?;
+                let path = get_elf_bin_verkey_file_path_with_hash(
+                    &hash_id,
+                    &output_path,
+                    hash_mode,
+                    hash_mode.commitment_hash(),
+                )
+                .map_err(SdkError::backend)?;
                 std::fs::write(&path, vk).map_err(SdkError::backend)?;
             }
             Ok(())
