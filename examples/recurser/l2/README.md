@@ -52,7 +52,7 @@ Foreign programVK correctly rejected by the allow-list.
 ### Optional: wrap to a SNARK
 
 Set `ZISK_L2_PILFFLONK=1` to also wrap the final folded proof into a pilfflonk SNARK and verify it.
-It's off by default because it's heavy (BN128 setup) and needs the `provingKeySnark` artifacts:
+It's off by default because it's heavy (BLS12-381 setup) and needs the `provingKeySnark` artifacts:
 
 ```bash
 ZISK_L2_PILFFLONK=1 cargo run --release -p recurser-l2-host

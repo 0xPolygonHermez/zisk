@@ -851,7 +851,7 @@ dependencies = [
  "bitflags",
  "cexpr",
  "clang-sys",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "log",
  "prettyplease 0.2.37",
  "proc-macro2",
@@ -1084,7 +1084,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-zisk"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -1323,7 +1323,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1439,6 +1439,15 @@ name = "constant_time_eq"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
+
+[[package]]
+name = "constraint-dag"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "conv"
@@ -1906,7 +1915,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1928,7 +1937,7 @@ checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
 dependencies = [
  "cfg-if",
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2094,7 +2103,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2952,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "integration-tests"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "rayon",
@@ -3612,7 +3621,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4035,22 +4044,21 @@ dependencies = [
 
 [[package]]
 name = "pil-info"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
- "indexmap 2.14.2",
+ "constraint-dag",
  "num-bigint",
  "pil2-pilout",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
 name = "pil2-pilout"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "bytes",
  "prost 0.13.5",
@@ -4060,28 +4068,34 @@ dependencies = [
 
 [[package]]
 name = "pil2-stark-recurser"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "anyhow",
+ "constraint-dag",
  "num-bigint",
+ "pil-info",
+ "pil2-pilout",
  "proofman-common",
  "proofman-fields",
+ "proofman-pilfflonk",
+ "proofman-verifier",
  "serde",
  "serde_json",
- "tera",
  "tracing",
 ]
 
 [[package]]
 name = "pil2-stark-setup"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "anyhow",
  "clap",
  "indexmap 2.14.2",
  "mpi",
+ "num-bigint",
+ "num-traits",
  "pil-info",
  "pil2-pilout",
  "pil2-stark-recurser",
@@ -4092,6 +4106,7 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "proofman-util",
+ "proofman-verifier",
  "prost 0.13.5",
  "rayon",
  "serde",
@@ -4104,8 +4119,8 @@ dependencies = [
 
 [[package]]
 name = "pil2-std-lib"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "colored",
  "proofman-common",
@@ -4123,8 +4138,8 @@ dependencies = [
 
 [[package]]
 name = "pilfflonk-setup"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4133,17 +4148,15 @@ dependencies = [
  "proofman-pilfflonk",
  "proofman-starks-lib-c",
  "prost 0.13.5",
- "serde",
  "serde_json",
- "tera",
  "thiserror 2.0.21",
  "tracing",
 ]
 
 [[package]]
 name = "pilfflonk-wrap-witness"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "cc",
  "proofman-common",
@@ -4369,8 +4382,8 @@ dependencies = [
 
 [[package]]
 name = "proofman"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "bincode",
  "blake3",
@@ -4404,8 +4417,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-common"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "borsh",
  "colored",
@@ -4436,16 +4449,16 @@ dependencies = [
 
 [[package]]
 name = "proofman-curves"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "proofman-fields",
 ]
 
 [[package]]
 name = "proofman-exps-codegen"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "anyhow",
  "num-bigint",
@@ -4459,8 +4472,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-fields"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "blake3",
  "cfg-if",
@@ -4471,8 +4484,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-hints"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "itoa",
  "proofman-common",
@@ -4483,8 +4496,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-macros"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4493,8 +4506,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-pilfflonk"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "libloading",
  "num-bigint",
@@ -4509,8 +4522,8 @@ dependencies = [
 
 [[package]]
 name = "proofman-starks-lib-c"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "crossbeam-channel",
  "proofman-starks-src",
@@ -4518,13 +4531,13 @@ dependencies = [
 
 [[package]]
 name = "proofman-starks-src"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 
 [[package]]
 name = "proofman-util"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "colored",
  "sysinfo 0.35.2",
@@ -4532,20 +4545,22 @@ dependencies = [
 
 [[package]]
 name = "proofman-verifier"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "bincode",
+ "constraint-dag",
  "num-traits",
  "proofman-fields",
  "serde",
+ "serde_json",
  "tracing",
 ]
 
 [[package]]
 name = "proofman-witness"
-version = "1.5.0-alpha"
-source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.5.0-alpha#b5296e1adca07fe858ffcf81e625ea39918833ec"
+version = "1.6.0-alpha"
+source = "git+https://github.com/0xPolygonHermez/pil2-proofman.git?branch=pre-develop-1.6.0-alpha#12a800fba88cbc234e6263b9809308c5ce91c77e"
 dependencies = [
  "libloading",
  "proofman-common",
@@ -4595,7 +4610,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be769465445e8c1474e9c5dac2018218498557af32d9ed057325ec9a41ae81bf"
 dependencies = [
  "heck",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "log",
  "multimap",
  "once_cell",
@@ -4636,7 +4651,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
 dependencies = [
  "anyhow",
- "itertools 0.13.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -4773,7 +4788,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5251,7 +5266,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5264,7 +5279,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5323,7 +5338,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6028,10 +6043,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7062,7 +7077,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7629,7 +7644,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-asm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "num-bigint",
  "zisk-common",
@@ -7639,7 +7654,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-asm-runner"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "libc",
@@ -7657,7 +7672,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-build"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7673,11 +7688,11 @@ dependencies = [
 
 [[package]]
 name = "zisk-circuit"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-cluster-api"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "prost 0.14.6",
  "prost-types 0.14.6",
@@ -7689,7 +7704,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-cluster-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "borsh",
@@ -7708,7 +7723,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "alloy-sol-types",
  "bincode",
@@ -7721,6 +7736,7 @@ dependencies = [
  "proofman",
  "proofman-common",
  "proofman-fields",
+ "proofman-pilfflonk",
  "proofman-verifier",
  "serde",
  "serde_json",
@@ -7736,7 +7752,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7768,7 +7784,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-api"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "chrono",
@@ -7783,7 +7799,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-client"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bytes",
@@ -7798,7 +7814,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-coordinator-server"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7834,7 +7850,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-core"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "elf",
  "paste",
@@ -7850,15 +7866,15 @@ dependencies = [
 
 [[package]]
 name = "zisk-cuda-build"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-definitions"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-estimator"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -7883,7 +7899,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-estimator-measure"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -7900,7 +7916,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-executor"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -7946,7 +7962,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-frops-analyzer"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "rayon",
@@ -7959,22 +7975,22 @@ dependencies = [
 
 [[package]]
 name = "zisk-gpu-witness"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "paste",
 ]
 
 [[package]]
 name = "zisk-lib-c"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-lib-float"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 
 [[package]]
 name = "zisk-pil"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-common",
  "proofman-fields",
@@ -7985,7 +8001,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-arith-eq"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bn254",
  "ark-ff 0.5.0",
@@ -8016,7 +8032,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-arith-eq-384"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-ff 0.5.0",
@@ -8043,7 +8059,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-big-int"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8061,7 +8077,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-blake2"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8078,7 +8094,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-blake3"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8095,7 +8111,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-fields",
@@ -8108,7 +8124,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-dma"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8125,7 +8141,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-evm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "pil2-std-lib",
@@ -8140,7 +8156,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-helpers"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bls12-381",
  "ark-bn254",
@@ -8158,7 +8174,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-hints"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "borsh",
@@ -8173,7 +8189,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-keccakf"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8195,7 +8211,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-poseidon"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "paste",
  "pil2-std-lib",
@@ -8214,7 +8230,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-sha256f"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8231,7 +8247,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-precomp-twisted-edwards"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "ark-bn254",
  "ark-ff 0.5.0",
@@ -8256,7 +8272,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-program-macros"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "blake3",
  "proc-macro-crate",
@@ -8267,7 +8283,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-prove-client"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -8282,7 +8298,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-prover-backend"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "alloy-sol-types",
  "anyhow",
@@ -8314,7 +8330,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-recurser"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8335,7 +8351,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-riscv"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "elf",
  "zisk-asm",
@@ -8345,7 +8361,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-rom-setup"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8361,7 +8377,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sdk"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bincode",
  "proofman",
@@ -8388,14 +8404,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-setup"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "zisk-sm-arith"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8411,7 +8427,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-binary"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8427,7 +8443,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-frequent-ops"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "proofman-common",
@@ -8438,7 +8454,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-main"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "pil2-std-lib",
  "proofman-common",
@@ -8455,7 +8471,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "env",
  "pil2-std-lib",
@@ -8473,7 +8489,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "proofman-fields",
@@ -8487,7 +8503,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-mem-planner"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-util",
@@ -8501,7 +8517,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-sm-rom"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-common",
  "proofman-fields",
@@ -8518,7 +8534,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-stream"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "libc",
  "quinn",
@@ -8538,7 +8554,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-common"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-core",
  "zisk-riscv",
@@ -8547,7 +8563,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-riscv"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-core",
  "zisk-transpiler-common",
@@ -8555,7 +8571,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-transpiler-wasm"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "wasmparser 0.244.0",
  "wat",
@@ -8567,7 +8583,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-verifier"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "proofman-fields",
  "proofman-verifier",
@@ -8575,7 +8591,7 @@ dependencies = [
 
 [[package]]
 name = "zisk-worker"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bincode",
@@ -8609,14 +8625,14 @@ dependencies = [
 
 [[package]]
 name = "zisk-zkvm-interface"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "bindgen",
 ]
 
 [[package]]
 name = "ziskclib"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "sha2",
  "tiny-keccak",
@@ -8624,7 +8640,7 @@ dependencies = [
 
 [[package]]
 name = "ziskemu"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "clap",
  "criterion",
@@ -8668,7 +8684,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "ark-bn254",
@@ -8712,7 +8728,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos-hints"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "anyhow",
  "bincode",
@@ -8738,7 +8754,7 @@ dependencies = [
 
 [[package]]
 name = "ziskos-staticlib"
-version = "1.5.0-alpha"
+version = "1.6.0-alpha"
 dependencies = [
  "zisk-zkvm-interface",
  "ziskos",

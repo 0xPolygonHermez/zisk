@@ -39,13 +39,7 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository ||
       contains(github.event.pull_request.labels.*.name, 'ci:full')
-    # TEMPORARY (rocket is reserved for other use): runs on the zisk-gpu group
-    # instead of rocket. It still runs on CPU only: the job container below gets
-    # no --gpus and has no CUDA toolkit (install_deps.sh runs without --cuda), so
-    # the build finds no nvcc and leaves the GPU code out.
-    # To revert: set this back to `runs-on: rocket` and delete this comment.
-    runs-on:
-      group: zisk-gpu
+    runs-on: rocket
     container:
       image: ubuntu:22.04
     env:

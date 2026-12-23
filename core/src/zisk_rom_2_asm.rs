@@ -3303,16 +3303,16 @@ impl ZiskRom2Asm {
             }
             ZiskOp::SubW => {
                 assert!(ctx.store_a_in_a);
-                // DEBUG: Used only to preserve b value
-                // s += &format!(
-                //     "\tmov {}, {} {}\n",
-                //     REG_ADDRESS, ctx.a.string_value,
-                //     ctx.commit_str("SubW: address = a")
-                // );
-                // s +=
-                //     &format!("\tmov {}, {} {}\n", REG_VALUE, ctx.b.string_value, ctx.comment_str("SubW: value = b"));
+                // REG_A must still hold `a` after the operation: STORE_IND forms its address from
+                // it. So the difference is computed in REG_VALUE, never in place over REG_A.
                 if ctx.b.is_constant && (ctx.b.constant_value == 0) {
                     *code += &ctx.full_line_comment("SubW: ignoring b since b = 0".to_string());
+                    *code += &format!(
+                        "\tmovsxd {}, {} {}\n",
+                        REG_C,
+                        REG_A_W,
+                        ctx.comment_str("SubW: c = sign-extend 32 to 64 bits of a")
+                    );
                 } else {
                     // If B can't be encoded as a sign-extended imm32, move it to a register
                     if ctx.b.is_constant
@@ -3328,25 +3328,25 @@ impl ZiskRom2Asm {
                         ctx.b.string_value = REG_B.to_string();
                     }
                     *code += &format!(
-                        "\tsub {}, {} {}\n",
+                        "\tmov {}, {} {}\n",
+                        REG_VALUE,
                         REG_A,
+                        ctx.comment_str("SubW: value = a")
+                    );
+                    *code += &format!(
+                        "\tsub {}, {} {}\n",
+                        REG_VALUE,
                         ctx.b.string_value,
-                        ctx.comment_str("SubW: a -= b")
+                        ctx.comment_str("SubW: value -= b")
+                    );
+                    *code += &format!(
+                        "\tmovsxd {}, {} {}\n",
+                        REG_C,
+                        REG_VALUE_W,
+                        ctx.comment_str("SubW: c = sign-extend 32 to 64 bits of value")
                     );
                 }
-                *code += &format!(
-                    "\tmov {}, {} {}\n",
-                    REG_B,
-                    REG_A,
-                    ctx.comment_str("SubW: b = a = a - b")
-                );
-                *code += &format!("\tcdqe {}\n", ctx.comment_str("SubW: trunk b"));
-                *code +=
-                    &format!("\tmov {}, {} {}\n", REG_C, REG_B, ctx.comment_str("SubW: c = b"));
                 ctx.c.is_saved = true;
-                // DEBUG: Used only to preserver a,b values
-                // s += &format!("\tmov {}, {} {}\n", REG_A, REG_ADDRESS, ctx.comment_str("SubW: a = address"));
-                // s += &format!("\tmov {}, {} {}\n", REG_B, REG_VALUE, ctx.comment_str("SubW: b = value"));
                 ctx.flag_is_always_zero = true;
             }
             ZiskOp::Sll => {
@@ -4122,7 +4122,8 @@ impl ZiskRom2Asm {
             ZiskOp::Brev8 => {
                 assert!(ctx.store_b_in_c);
                 // Reverse bits within each byte: 3 stages swapping bit groups of width 1,2,4.
-                // x=REG_C (a), t=REG_AUX, mask=REG_A.
+                // x=REG_C (b), t=REG_AUX, mask=REG_VALUE. The mask must not go in REG_A: STORE_IND
+                // forms its address from it after the operation.
                 for (w, mask) in [
                     (1u32, "0x5555555555555555"),
                     (2u32, "0x3333333333333333"),
@@ -4135,9 +4136,9 @@ impl ZiskRom2Asm {
                         ctx.comment_str("Brev8: t = x")
                     );
                     *code += &format!("\tshr {}, {}\n", REG_AUX, w); // t = x >> w
-                    *code += &format!("\tmov {}, {}\n", REG_A, mask); // m
-                    *code += &format!("\tand {}, {}\n", REG_AUX, REG_A); // t = (x>>w) & m
-                    *code += &format!("\tand {}, {}\n", REG_C, REG_A); // x = x & m
+                    *code += &format!("\tmov {}, {}\n", REG_VALUE, mask); // m
+                    *code += &format!("\tand {}, {}\n", REG_AUX, REG_VALUE); // t = (x>>w) & m
+                    *code += &format!("\tand {}, {}\n", REG_C, REG_VALUE); // x = x & m
                     *code += &format!("\tshl {}, {}\n", REG_C, w); // x = (x & m) << w
                     *code += &format!(
                         "\tor  {}, {} {}\n",
@@ -10390,27 +10391,46 @@ mod tests {
     /// `b` mimics what the b-source code leaves behind: either a constant known at generation time
     /// or a value already loaded in REG_B.
     fn operation_asm(op: ZiskOp, b_constant: Option<u64>) -> (ZiskAsmContext, String) {
+        let (ctx, code, unusual_code) = operation_asm_with_unusual(op, None, b_constant);
+        assert!(unusual_code.is_empty());
+        (ctx, code)
+    }
+
+    /// As `operation_asm`, with `a` either a constant or in REG_A, and also returning the
+    /// out-of-line (`unusual`) code.
+    fn operation_asm_with_unusual(
+        op: ZiskOp,
+        a_constant: Option<u64>,
+        b_constant: Option<u64>,
+    ) -> (ZiskAsmContext, String, String) {
         let inst = ZiskInst { op: op.code(), ..Default::default() };
         let mut ctx = ZiskAsmContext::default();
         let (mut code, mut unusual_code) = (String::new(), String::new());
 
         ZiskRom2Asm::set_store_hints(&mut ctx, &inst);
 
+        // As the b-source code leaves it: a register b is saved in REG_B unless the op wants it in
+        // REG_C, and a constant one is only an immediate (no `mov` to REG_B is emitted here)
+        ctx.b.is_saved = b_constant.is_none() && !ctx.store_b_in_c;
         ctx.b.is_constant = b_constant.is_some();
         ctx.b.constant_value = b_constant.unwrap_or(0);
         ctx.b.string_value = match b_constant {
             Some(value) => format!("0x{value:x}"),
             None => REG_B.to_string(),
         };
-        ctx.a.string_value = REG_A.to_string();
+        ctx.a.is_constant = a_constant.is_some();
+        ctx.a.constant_value = a_constant.unwrap_or(0);
+        ctx.a.string_value = match a_constant {
+            Some(value) => format!("0x{value:x}"),
+            None => REG_A.to_string(),
+        };
 
         ZiskRom2Asm::operation_to_asm(&mut ctx, &inst, &mut code, &mut unusual_code);
-        assert!(unusual_code.is_empty());
 
         // Comments are disabled here, which leaves a trailing space on every line
-        let code = code.lines().map(|l| format!("{}\n", l.trim_end())).collect();
+        let trim = |s: &str| s.lines().map(|l| format!("{}\n", l.trim_end())).collect();
 
-        (ctx, code)
+        (ctx, trim(&code), trim(&unusual_code))
     }
 
     #[test]
@@ -10569,6 +10589,132 @@ mod tests {
             "the store address must be a + store_offset:\n{}",
             block.join("\n")
         );
+    }
+
+    /// Whether an emitted assembly line writes REG_A (rbx or any of its sub-registers).
+    /// Memory destinations (`mov [rbx], ...`) only read it; push/pop come in save/restore pairs,
+    /// and the calls follow the System V ABI, where rbx is callee-saved.
+    fn writes_reg_a(line: &str) -> bool {
+        const NAMES: [&str; 5] = ["rbx", "ebx", "bx", "bl", "bh"];
+        let line = line.trim();
+        if line.is_empty() || line.ends_with(':') || line.starts_with("/*") {
+            return false;
+        }
+        let line = line.split("/*").next().unwrap().trim();
+        let (mnemonic, operands) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let operands: Vec<&str> = operands.split(',').map(str::trim).collect();
+        let is_reg_a = |operand: &str| NAMES.contains(&operand);
+        match mnemonic {
+            "cpuid" => true,
+            "xchg" => operands.iter().any(|o| is_reg_a(o)),
+            "cmp" | "test" | "bt" | "push" | "pop" | "call" | "ret" | "nop" => false,
+            m if m.starts_with('j') => false,
+            // One-operand multiplies and divides write rdx:rax, not their operand
+            "mul" | "imul" | "div" | "idiv" if operands.len() == 1 => false,
+            _ => is_reg_a(operands[0]),
+        }
+    }
+
+    /// STORE_IND forms its address from REG_A after the operation has run (`a + store_offset`),
+    /// so no operation may write REG_A. SubW (`sub rbx, b`) and Brev8 (its masks in rbx) did, and
+    /// stored to `a - b + offset` and `0x0f0f0f0f0f0f0f0f + offset` instead.
+    ///
+    /// Every op is generated with `a` in REG_A and `b` both in a register and as a constant, and
+    /// both its inline and its out-of-line code are checked. A constant `a` needs no check:
+    /// STORE_IND materializes it again from its value. Skipped, since their generation panics on
+    /// this setup: the ops that require a constant `a` (the fcalls), Profile, and the B-extension
+    /// ops the assembly emulator does not support. The ops this regression is about, and those that
+    /// read a register b from REG_B, must not be among them.
+    #[test]
+    fn no_operation_writes_reg_a() {
+        let mut checked = Vec::new();
+        for code in 0..=u8::MAX {
+            let Ok(op) = ZiskOp::try_from_code(code) else { continue };
+            for b_constant in [None, Some(0), Some(0x10), Some(0x1_0000_0008)] {
+                let Ok((_, code, unusual_code)) =
+                    std::panic::catch_unwind(|| operation_asm_with_unusual(op, None, b_constant))
+                else {
+                    continue;
+                };
+                let asm = code + &unusual_code;
+                let writes: Vec<&str> = asm.lines().filter(|l| writes_reg_a(l)).collect();
+                assert!(
+                    writes.is_empty(),
+                    "{op:?} (b = {b_constant:?}) writes REG_A, which STORE_IND needs intact:\n{}",
+                    writes.join("\n")
+                );
+                checked.push((op, b_constant));
+            }
+        }
+        // Rol..Bext assert that a register b is saved in REG_B, so their register-b form is
+        // skipped if the helper stops leaving it so
+        for op in [
+            ZiskOp::SubW,
+            ZiskOp::Brev8,
+            ZiskOp::Rol,
+            ZiskOp::Ror,
+            ZiskOp::Bclr,
+            ZiskOp::Bset,
+            ZiskOp::Binv,
+            ZiskOp::Bext,
+        ] {
+            for b_constant in [None, Some(0x10)] {
+                assert!(
+                    checked.contains(&(op, b_constant)),
+                    "{op:?} (b = {b_constant:?}) was not checked"
+                );
+            }
+        }
+    }
+
+    /// The audit's reproducer: `sub_w(r10, r11) -> 8[a + 0]` and `brev8(r10, r11) -> 8[a + 8]`.
+    /// Once `a` is read into REG_A, the only later write to it must be the store offset.
+    #[test]
+    fn indirect_store_after_sub_w_and_brev8_uses_a() {
+        for (op, store_offset) in [("sub_w", 0i64), ("brev8", 8)] {
+            for method in [AsmGenerationMethod::AsmFast, AsmGenerationMethod::AsmMinimalTraces] {
+                let pc = ROM_ADDR;
+                let mut zib = crate::ZiskInstBuilder::new(pc);
+                zib.src_a("reg", 10, false);
+                zib.src_b("reg", 11, false);
+                zib.op(op).unwrap();
+                zib.ind_width(8);
+                zib.store("ind", store_offset, false, false);
+                zib.j(4, 4);
+                let mut rom = ZiskRom { next_init_inst_addr: ROM_ENTRY, ..Default::default() };
+                zib.build(&mut rom);
+                rom.optimize_instruction_lookup().unwrap();
+
+                let mut asm = String::new();
+                ZiskRom2Asm::save_to_asm(&rom, &mut asm, method, false, false, false);
+                let block: Vec<&str> = asm
+                    .lines()
+                    .skip_while(|l| !l.starts_with(&format!("pc_{pc:x}:")))
+                    .skip(1)
+                    .take_while(|l| !l.starts_with("pc_"))
+                    .map(str::trim)
+                    .collect();
+                assert!(!block.is_empty(), "no code emitted for pc {pc:#x}");
+
+                // The a read, then (with a nonzero offset) the store offset, and nothing else
+                let writes: Vec<&str> = block.iter().copied().filter(|l| writes_reg_a(l)).collect();
+                let expected = if store_offset == 0 { 1 } else { 2 };
+                assert_eq!(
+                    writes.len(),
+                    expected,
+                    "{op} {method:?}: REG_A written other than by the a read and the store \
+                     offset:\n{}",
+                    block.join("\n")
+                );
+                if store_offset != 0 {
+                    assert!(
+                        writes[1].starts_with(&format!("add {REG_A}, 0x{store_offset:x}")),
+                        "{op} {method:?}: the last write to REG_A must be the store offset:\n{}",
+                        block.join("\n")
+                    );
+                }
+            }
+        }
     }
 
     /// An indirect b read after a constant-address a read (a = mem[A], b = mem[a + 16]) must

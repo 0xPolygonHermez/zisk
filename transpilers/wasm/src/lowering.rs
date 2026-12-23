@@ -1095,6 +1095,10 @@ impl<'a, 'b> FuncGen<'a, 'b> {
                     }
                 }
             }
+            // The result is in its slot, written by every branch to `end_label` and by the
+            // fallthrough's flush: forget what a dead tail (e.g. under a `return`) left above
+            // `start_depth`, so `sync` reads the slot.
+            self.vals.truncate(frame.start_depth as usize);
             self.depth = frame.start_depth + frame.result_arity;
         }
         // The function-level End (empty ctrl stack) just falls into the epilogue.

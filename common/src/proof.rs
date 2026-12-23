@@ -540,6 +540,7 @@ fn zisk_publics_info() -> &'static PublicsInfo {
             n_values,
             chunks: [1, 64],
             verification_key,
+            avoid_alias: false,
         };
         PublicsInfo {
             n_publics: PROGRAM_VK_LEN + ZISK_PUBLICS,
@@ -547,7 +548,6 @@ fn zisk_publics_info() -> &'static PublicsInfo {
                 section("rom_root", 0, PROGRAM_VK_LEN, true),
                 section("inputs", PROGRAM_VK_LEN, ZISK_PUBLICS, false),
             ],
-            has_program_vk: true,
         }
     })
 }
@@ -577,7 +577,11 @@ pub fn snark_publics_hash(publics_full: &[u64], rootc: &[u64]) -> Vec<u8> {
     let rootc: &[u64; PROGRAM_VK_LEN] =
         rootc.get(..PROGRAM_VK_LEN).and_then(|r| r.try_into().ok()).expect("rootc too short");
     zisk_publics_info()
-        .snark_public_digest(program_publics(publics_full), rootc)
+        .snark_public_digest(
+            program_publics(publics_full),
+            rootc,
+            proofman_pilfflonk::curve::R_DECIMAL,
+        )
         .expect("publics_full has ZisK's layout")
         .to_vec()
 }
