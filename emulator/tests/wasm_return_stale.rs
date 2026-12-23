@@ -66,3 +66,44 @@ fn if_else_return_leaves_local() {
     assert_eq!(eval(f, 5), 1);
     assert_eq!(eval(f, 0), 3);
 }
+
+/// The stale entry is a call's result, which is still in the accumulator register.
+#[test]
+fn if_else_return_leaves_call_result() {
+    let f = r#"(func $id (param i64) (result i64) (local.get 0))
+      (func $f (param i64) (result i64)
+        (if (result i64) (i64.ne (local.get 0) (i64.const 0))
+          (then (i64.const 1))
+          (else (call $id (i64.const 2)) (i64.const 3) (return))))"#;
+    assert_eq!(eval(f, 1), 1);
+    assert_eq!(eval(f, 0), 3);
+}
+
+/// The block opens above a live value, which must survive the merge.
+#[test]
+fn if_else_return_above_live_value() {
+    let f = r#"(func $f (param i64) (result i64)
+        (i64.add (i64.mul (local.get 0) (i64.const 10))
+          (if (result i64) (i64.ne (local.get 0) (i64.const 0))
+            (then (i64.const 1))
+            (else (i64.const 2) (i64.const 3) (return)))))"#;
+    assert_eq!(eval(f, 5), 51);
+    assert_eq!(eval(f, 0), 3);
+}
+
+/// Nested blocks, each with its own `br_if`, around a tail that leaves two constants.
+#[test]
+fn nested_blocks_return_leaves_consts() {
+    let f = r#"(func $f (param i64) (result i64)
+        (block (result i64)
+          (i64.add (i64.const 100)
+            (block (result i64)
+              (br_if 1 (i64.const 7) (i64.eq (local.get 0) (i64.const 1)))
+              (drop)
+              (br_if 0 (i64.const 8) (i64.eq (local.get 0) (i64.const 2)))
+              (drop)
+              (i64.const 2) (i64.const 4) (i64.const 3) (return)))))"#;
+    assert_eq!(eval(f, 1), 7);
+    assert_eq!(eval(f, 2), 108);
+    assert_eq!(eval(f, 0), 3);
+}
