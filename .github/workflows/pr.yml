@@ -130,6 +130,19 @@ jobs:
           RUSTFLAGS: -Copt-level=3 -Cdebug-assertions -Coverflow-checks=y -Cdebuginfo=0 -C target-cpu=native
           RUST_BACKTRACE: 1
 
+      # The diagnostic tests every AMO and LR/SC (.w and .d) only with its own `atomic` feature,
+      # which test_diagnostic.sh leaves off. The transpiler lowers them to ordinary ZisK
+      # instructions, so emulating them covers what is specific to them.
+      - name: Run the diagnostic with the atomic feature
+        run: |
+          # The host RUSTFLAGS (target-cpu=native) must not reach the guest build.
+          (cd test-artifacts/programs && env -u RUSTFLAGS ../../target/debug/cargo-zisk build --release -p diagnostic --features atomic)
+          cargo run --release -p ziskemu --features atomic --bin ziskemu -- \
+            -e test-artifacts/programs/target/elf/riscv64ima-zisk-zkvm-elf/release/diagnostic
+        env:
+          RUSTFLAGS: -Copt-level=3 -Cdebug-assertions -Coverflow-checks=y -Cdebuginfo=0 -C target-cpu=native
+          RUST_BACKTRACE: 1
+
   zisk-contracts:
     name: Hardhat tests (zisk-contracts)
     runs-on: ubuntu-latest
