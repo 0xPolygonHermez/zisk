@@ -62,3 +62,7 @@ stats = ["zisk-prover-backend/stats"]
 witness_timers = ["zisk-prover-backend/witness_timers"]
 mem-witness-test = ["zisk-prover-backend/mem-witness-test"]
 diagnostic = ["zisk-prover-backend/diagnostic"]
+# RISC-V C (compressed) extension decoding and A (atomic) extension transpilation, across ROM
+# setup and proving (see zisk-riscv's `compressed` and `atomic`). Both OFF by default.
+compressed = ["zisk-prover-backend/compressed", "zisk-rom-setup/compressed"]
+atomic = ["zisk-prover-backend/atomic", "zisk-rom-setup/atomic"]
