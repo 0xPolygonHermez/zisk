@@ -108,8 +108,9 @@ impl ProverEngine for EmuProver {
     ) -> Result<ProgramVK> {
         self.core_prover.backend.forget_registered_program();
         let pctx = self.core_prover.backend.get_pctx()?;
+        let sctx = self.core_prover.backend.get_sctx()?;
 
-        let program_vk = ensure_program_vk(&pctx, elf)?;
+        let program_vk = ensure_program_vk(&pctx, &sctx, elf)?;
 
         let rv2zk = ZiskTranspiler::new(elf.elf());
 
@@ -146,7 +147,8 @@ impl ProverEngine for EmuProver {
             anyhow::anyhow!("Program '{}' not found in cache. Call setup() first.", program_id.name)
         })?;
         let pctx = self.core_prover.backend.get_pctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, program_id)?;
+        let sctx = self.core_prover.backend.get_sctx()?;
+        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
         self.core_prover.backend.register_program(rom, &rom_bin_path, false)?;
         Ok(ProverJob::new(program_id.clone(), false, None))
     }

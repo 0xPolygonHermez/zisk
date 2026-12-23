@@ -115,6 +115,7 @@ impl ProgramSetupCmd {
         })?;
         rom_merkle_setup::<Goldilocks>(
             &pctx,
+            &sctx,
             guest_program.elf(),
             &self.output_dir,
             true,
