@@ -73,12 +73,14 @@ fn compressed_ebreak_fails() {
 
 /// trap_c_ebreak fails either way, but only with the `compressed` feature does the
 /// parcel decode as c.ebreak and reach its own transpiler arm: without it, every
-/// 16-bit parcel is c.halt. CI runs this file with `--features compressed` too.
+/// 16-bit parcel is c.halt. CI runs this file with `--features compressed` too. The
+/// expectation follows the linked transpiler, which another package of the same build can
+/// give `compressed` without this crate's feature.
 #[test]
 fn compressed_ebreak_takes_its_own_path() {
     let elf = std::fs::read(elf_path("trap_c_ebreak")).expect("committed ELF");
     let rom = program2rom(&elf).expect("ELF must transpile");
-    let expected = if cfg!(feature = "compressed") { "c.ebreak" } else { "c.halt" };
+    let expected = if zisk_riscv::COMPRESSED { "c.ebreak" } else { "c.halt" };
     assert_eq!(rom.get_instruction(ROM_ADDR).riscv_inst.as_deref(), Some(expected));
 }
 
@@ -121,10 +123,12 @@ fn abort_guest_destructor_runs_on_return() {
 
 /// Without the `atomic` feature an AMO is an illegal instruction: the run traps at the
 /// amoadd.d (pc ROM_ADDR + 0x20). With it, the guest checks the AMO and LR/SC results
-/// and exits 0. CI runs this file with `--features atomic` too.
+/// and exits 0. CI runs this file with `--features atomic` too. The expectation follows the
+/// linked transpiler, which another package of the same build can give `atomic` without
+/// this crate's feature.
 #[test]
 fn atomic_needs_the_atomic_feature() {
-    if cfg!(feature = "atomic") {
+    if zisk_riscv::ATOMIC {
         emulate("atomic_amo").expect("atomic_amo must succeed with the atomic feature");
         minimal_traces("atomic_amo").expect("atomic_amo minimal traces must succeed");
     } else {
