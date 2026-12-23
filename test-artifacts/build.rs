@@ -92,11 +92,14 @@ fn main() -> Result<()> {
     // selection (the historical behavior).
     let subset = enabled.len() < PROGRAMS.len();
 
-    // `bit_manipulation_extensions` exists only on the `diagnostic` guest, so
-    // forward it scoped to that package (`diagnostic/...`) and only in a subset
-    // build that includes `diagnostic` (so `--bin diagnostic` is in the build).
-    // Forwarding it otherwise — the full build, or a subset without `diagnostic` —
-    // would make Cargo error, so it has no effect in those cases.
+    // The guest features below (`zba` ... `zicond_native`, `atomic`) are declared
+    // only by the `diagnostic` guest, and are forwarded unqualified. The build
+    // selects targets with `--bin`, never `--package`, so every workspace member
+    // stays selected, and Cargo applies an unqualified feature to the members that
+    // declare it, whether or not `diagnostic` is in the subset. Their
+    // `-C target-feature` flags (e.g. `+a` for `atomic`, see
+    // `target_features_from_features`) go through the rustflags of the whole
+    // build, though, so every guest built with them gets that extension.
     let mut features = Vec::new();
 
     // Check for zba feature
