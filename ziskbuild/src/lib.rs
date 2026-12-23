@@ -190,18 +190,29 @@ pub const GUEST_TARGET_FEATURES: &[&str] = &["zba", "zbc", "zbkc", "zbkx", "zico
 /// it already uses the Zbb / Zbs / Zbkb instructions that the base target carries.
 pub const GUEST_DEFAULT_TARGET_FEATURES: &[&str] = &["zba"];
 
+/// Cargo features named apart from the RISC-V extension they enable, as `(feature, ext)`.
+/// The guest target has no A extension since toolchain 5 (atomics are lowered to plain loads
+/// and stores), so a guest's `atomic` feature, which ZisK's own `atomic` transpiles, gets `+a`
+/// to assemble its AMO and LR/SC instructions.
+pub const GUEST_NAMED_TARGET_FEATURES: &[(&str, &str)] = &[("atomic", "a")];
+
 /// Translate the requested Cargo features into `-C target-feature=+...` flags,
 /// keeping guest codegen in lockstep with the `#[cfg(feature = ...)]` gates.
 ///
 /// `features` is cargo's space/comma-separated `--features` value; every name in
 /// [`GUEST_TARGET_FEATURES`] it selects — either as `ext` or as its `ext_native`
-/// variant — (or all of them under `all_features`) is emitted as a `+ext`, on top of the
-/// always-on [`GUEST_DEFAULT_TARGET_FEATURES`]. Features that don't name a guest extension
+/// variant — and every feature of [`GUEST_NAMED_TARGET_FEATURES`] (or all of them under
+/// `all_features`) is emitted as a `+ext`, on top of the always-on
+/// [`GUEST_DEFAULT_TARGET_FEATURES`]. Features that don't name a guest extension
 /// are ignored here — they still reach cargo as ordinary `--features`.
 pub fn target_features_from_features(features: Option<&str>, all_features: bool) -> Vec<String> {
     let requested: Vec<&str> = features
         .map(|f| f.split([',', ' ']).filter(|s| !s.is_empty()).collect())
         .unwrap_or_default();
+    let named = GUEST_NAMED_TARGET_FEATURES
+        .iter()
+        .filter(|(feature, _)| all_features || requested.contains(feature))
+        .map(|(_, ext)| format!("+{ext}"));
     let enabled: Vec<String> = GUEST_TARGET_FEATURES
         .iter()
         .filter(|ext| {
@@ -211,6 +222,7 @@ pub fn target_features_from_features(features: Option<&str>, all_features: bool)
                 || requested.contains(&format!("{ext}_native").as_str())
         })
         .map(|ext| format!("+{ext}"))
+        .chain(named)
         .collect();
     if enabled.is_empty() {
         Vec::new()
@@ -688,8 +700,26 @@ mod tests {
     #[test]
     fn target_features_all_features_enables_every_extension() {
         let flags = target_features_from_features(None, true);
-        let expected: String =
-            GUEST_TARGET_FEATURES.iter().map(|e| format!("+{e}")).collect::<Vec<_>>().join(",");
+        let expected: String = GUEST_TARGET_FEATURES
+            .iter()
+            .copied()
+            .chain(GUEST_NAMED_TARGET_FEATURES.iter().map(|(_, ext)| *ext))
+            .map(|e| format!("+{e}"))
+            .collect::<Vec<_>>()
+            .join(",");
         assert_eq!(flags, vec!["-C".to_string(), format!("target-feature={expected}")]);
+        assert!(flags[1].ends_with(",+a"), "{flags:?}");
+    }
+
+    /// The `atomic` feature enables the A extension, which the guest target lacks.
+    #[test]
+    fn target_features_atomic_enables_a() {
+        let flags = target_features_from_features(Some("zbc,atomic"), false);
+        assert_eq!(flags, vec!["-C".to_string(), "target-feature=+zba,+zbc,+a".to_string()]);
+        // Not on by default, and not from a feature that merely contains the name.
+        for features in [None, Some("atomics"), Some("non_atomic")] {
+            let flags = target_features_from_features(features, false);
+            assert!(!flags[1].contains("+a"), "{features:?}: {flags:?}");
+        }
     }
 }
