@@ -48,13 +48,21 @@ pub struct RomTreeParams {
 
 impl RomTreeParams {
     /// Those of the Rom air in the loaded key, which is where proofman takes them from when it
-    /// builds the tree.
+    /// builds the tree. A key whose Rom air has another size is refused here, so that a cached
+    /// file cannot hide it.
     pub fn from_key<F: PrimeField64>(
         pctx: &ProofCtx<F>,
         sctx: &SetupCtx<F>,
     ) -> ProofmanResult<Self> {
         let setup = sctx.get_setup(RomRomTrace::<F>::AIRGROUP_ID, RomRomTrace::<F>::AIR_ID)?;
         let stark_struct = &setup.stark_info.stark_struct;
+        if RomRomTrace::<F>::NUM_ROWS as u64 != 1u64 << stark_struct.n_bits {
+            return Err(ProofmanError::InvalidParameters(format!(
+                "the ROM trace has {} rows, the Rom air in the proving key has 2^{}",
+                RomRomTrace::<F>::NUM_ROWS,
+                stark_struct.n_bits
+            )));
+        }
         Ok(Self {
             commitment_hash: pctx.global_info.commitment_hash(),
             blowup_factor: 1 << (stark_struct.n_bits_ext - stark_struct.n_bits),
