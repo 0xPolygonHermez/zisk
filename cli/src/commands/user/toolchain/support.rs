@@ -189,6 +189,18 @@ async fn fetch_matching_tags_rest(client: &Client, major: u64) -> Result<Vec<Str
         .collect())
 }
 
+/// The highest `zisk-<TOOLCHAIN_MAJOR>.x.y` tag of `0xPolygonHermez/rust`, i.e. the
+/// toolchain that `cargo-zisk toolchain install` downloads by default.
+///
+/// Tags are listed with `git ls-remote` only (no REST fallback): the caller is
+/// `cargo-zisk toolchain build`, which needs `git` anyway to clone the fork.
+pub(crate) fn latest_toolchain_tag() -> Result<String> {
+    let tags = fetch_matching_tags_git(TOOLCHAIN_MAJOR)?;
+    select_latest_tag(&tags, TOOLCHAIN_MAJOR).with_context(|| {
+        format!("no `zisk-{TOOLCHAIN_MAJOR}.x.y` toolchain tag found for 0xPolygonHermez/rust")
+    })
+}
+
 /// Build the GitHub release URL for the toolchain tarball.
 ///
 /// With an explicit `version` the URL points at that exact release. Otherwise we
