@@ -25,8 +25,43 @@ use zisk_core::rom_layout::InlineBody;
 use zisk_core::zisk_inst::{SRC_IMM, SRC_REG};
 use zisk_core::zisk_rom::ZiskRom;
 use zisk_core::{
-    convert_vector, ZiskInstBuilder, CSR_ADDR, EXTRA_PARAMS_ADDR, INPUT_ADDR, MAX_ZISK_OS_ROM_ADDR,
+    convert_vector, ZiskInstBuilder, CSR_ADDR, EXTRA_PARAMS_ADDR, FCSR, INPUT_ADDR,
+    MAX_ZISK_OS_ROM_ADDR,
 };
+
+/// How a CSR instruction changes its CSR: csrrw[i] writes it, csrrs[i] sets bits, csrrc[i]
+/// clears bits.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CsrOp {
+    Write,
+    Set,
+    Clear,
+}
+
+/// The value a CSR instruction writes, sets or clears: a register (csrrw, csrrs, csrrc) or a
+/// 5-bit immediate (csrrwi, csrrsi, csrrci).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CsrSrc {
+    Reg(u32),
+    Imm(u64),
+}
+
+/// A ZisK source or store of `transpile_float_csr`: its kind (`imm`, `reg` or `mem`) and value
+type FloatCsrOperand = (&'static str, u64);
+
+/// A ZisK instruction of `transpile_float_csr`: its operation, a, b, store and comment
+type FloatCsrStep = (&'static str, FloatCsrOperand, FloatCsrOperand, FloatCsrOperand, String);
+
+/// `fflags` (CSR 0x001) and `frm` (CSR 0x002) are views of `fcsr` (CSR 0x003), its bits 4..0 and
+/// 7..5. Returns the (shift, mask) of the view `csr` is, or None if it is not a floating-point CSR.
+fn float_csr_field(csr: u32) -> Option<(u64, u64)> {
+    match csr {
+        0x001 => Some((0, 0x1f)),
+        0x002 => Some((5, 0x7)),
+        0x003 => Some((0, 0xff)),
+        _ => None,
+    }
+}
 
 #[cfg(not(feature = "float"))]
 use zisk_core::rom_layout::ECALL_HANDLER_ADDR;
@@ -1639,6 +1674,174 @@ impl<'a> Riscv2ZiskContext<'a> {
     // RISC-V defines a separate address space of 4096 Control and Status registers associated with
     // each hart. All CSR instructions atomically read-modify-write a single CSR,
 
+    /// Transpiles a CSR instruction on `fflags`, `frm` or `fcsr`. RISC-V defines the three as
+    /// views of one register, so all of them read and write the `fcsr` word at FCSR, the one
+    /// lib-float reads the dynamic rounding mode from and writes the accrued flags to. The view
+    /// is the `mask` bits of `fcsr` at `shift`; `fcsr` itself keeps only its 8 defined bits.
+    ///
+    /// ```text
+    /// copyb(0, [fcsr]) -> r33                         t = fcsr
+    /// and(rs1, mask) -> r34; sll(r34, shift) -> r34   v = (rs1 & mask) << shift (a register only)
+    /// srl(r33, shift) -> rd; and(rd, mask) -> rd      rd = view of t (unless rd = x0)
+    /// write: and(r33, ~(mask << shift)) -> r33; or(r33, v) -> [fcsr]
+    /// set:   or(r33, v) -> [fcsr]
+    /// clear: xor(r34, 0xff) -> r34; and(r33, r34) -> [fcsr]
+    /// ```
+    ///
+    /// rd is written after rs1 has been read into r34, so rd = rs1 works. As the specification
+    /// says, set and clear do not write the CSR when the source is x0 or the immediate 0, and an
+    /// immediate source is masked and shifted here.
+    fn transpile_float_csr(
+        &mut self,
+        i: &RiscvInst,
+        op: CsrOp,
+        src: CsrSrc,
+        shift: u64,
+        mask: u64,
+    ) {
+        const T: u64 = 33;
+        const V: u64 = 34;
+        let field = mask << shift;
+
+        let mut steps: Vec<FloatCsrStep> = Vec::new();
+        steps.push(("copyb", ("imm", 0), ("mem", FCSR), ("reg", T), "t = fcsr".to_string()));
+
+        // The value to write, set or clear, already in its place within fcsr
+        let writes = op == CsrOp::Write || !matches!(src, CsrSrc::Reg(0) | CsrSrc::Imm(0));
+        let v = match src {
+            // x0 is not a main-trace register: read it as the immediate 0
+            CsrSrc::Reg(0) => ("imm", 0),
+            CsrSrc::Imm(imm) => ("imm", (imm & mask) << shift),
+            CsrSrc::Reg(rs1) => {
+                if writes {
+                    steps.push((
+                        "and",
+                        ("reg", rs1 as u64),
+                        ("imm", mask),
+                        ("reg", V),
+                        format!("v = r{rs1} & 0x{mask:x}"),
+                    ));
+                    if shift != 0 {
+                        steps.push((
+                            "sll",
+                            ("reg", V),
+                            ("imm", shift),
+                            ("reg", V),
+                            format!("v <<= {shift}"),
+                        ));
+                    }
+                }
+                ("reg", V)
+            }
+        };
+
+        // The old value of the view
+        if i.rd != 0 {
+            let rd = i.rd as u64;
+            if shift != 0 {
+                steps.push((
+                    "srl",
+                    ("reg", T),
+                    ("imm", shift),
+                    ("reg", rd),
+                    format!("r{rd} = t >> {shift}"),
+                ));
+                steps.push((
+                    "and",
+                    ("reg", rd),
+                    ("imm", mask),
+                    ("reg", rd),
+                    format!("r{rd} &= 0x{mask:x}"),
+                ));
+            } else {
+                steps.push((
+                    "and",
+                    ("reg", T),
+                    ("imm", mask),
+                    ("reg", rd),
+                    format!("r{rd} = t & 0x{mask:x}"),
+                ));
+            }
+        }
+
+        // The new value of fcsr
+        if writes {
+            let fcsr = ("mem", FCSR);
+            match (op, v) {
+                (CsrOp::Write, _) if field == 0xff => {
+                    steps.push(("copyb", ("imm", 0), v, fcsr, "fcsr = v".to_string()));
+                }
+                (CsrOp::Write, _) => {
+                    let keep = 0xff & !field;
+                    steps.push((
+                        "and",
+                        ("reg", T),
+                        ("imm", keep),
+                        ("reg", T),
+                        format!("t &= 0x{keep:x}"),
+                    ));
+                    steps.push(("or", ("reg", T), v, fcsr, "fcsr = t | v".to_string()));
+                }
+                (CsrOp::Set, _) => {
+                    steps.push(("or", ("reg", T), v, fcsr, "fcsr = t | v".to_string()));
+                }
+                (CsrOp::Clear, ("imm", value)) => {
+                    let keep = 0xff & !value;
+                    steps.push((
+                        "and",
+                        ("reg", T),
+                        ("imm", keep),
+                        fcsr,
+                        format!("fcsr = t & 0x{keep:x}"),
+                    ));
+                }
+                (CsrOp::Clear, _) => {
+                    steps.push(("xor", v, ("imm", 0xff), v, "v = ~v & 0xff".to_string()));
+                    steps.push(("and", ("reg", T), v, fcsr, "fcsr = t & v".to_string()));
+                }
+            }
+        }
+
+        // Chain the steps: the first one at the RISC-V address, the rest at internal ones, and
+        // the last one continues with the next RISC-V instruction
+        let rom_address = i.rom_address;
+        let addrs: Vec<u64> = (0..steps.len())
+            .map(|k| if k == 0 { rom_address } else { self.rom.get_internal_address() })
+            .collect();
+        for (k, (op_name, (a_src, a), (b_src, b), (store, store_value), comment)) in
+            steps.into_iter().enumerate()
+        {
+            let mut zib = if k == 0 {
+                ZiskInstBuilder::new_from_riscv(rom_address, i.inst_name.to_string())
+            } else {
+                ZiskInstBuilder::new_internal(addrs[k], rom_address)
+            };
+            zib.src_a(a_src, a, false);
+            zib.src_b(b_src, b, false);
+            zib.op(op_name).unwrap();
+            zib.store(store, store_value as i64, false, false);
+            let next = match addrs.get(k + 1) {
+                Some(&next) => {
+                    zib.set_next_internal_address(next);
+                    next
+                }
+                None => rom_address + 4,
+            };
+            let jump = next as i64 - addrs[k] as i64;
+            zib.j(jump, jump);
+            zib.verbose(&format!(
+                "{} r{}, 0x{:x}, {:?} # float CSR {}/{}: {comment}",
+                i.inst_name,
+                i.rd,
+                i.csr,
+                src,
+                k + 1,
+                addrs.len()
+            ));
+            zib.build(self.rom);
+        }
+    }
+
     /*
     csrrw rd, csr, rs1
         if (rd == rs1) {
@@ -1665,6 +1868,9 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// If rd=x0, then the instruction shall not read the CSR and shall not cause any of the side
     /// effects that might occur on a CSR read.
     pub fn csrrw(&mut self, i: &RiscvInst) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(i, CsrOp::Write, CsrSrc::Reg(i.rs1), shift, mask);
+        }
         let rom_address = i.rom_address;
         if i.rd == i.rs1 {
             if i.rd == 0 {
@@ -1791,6 +1997,9 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// the CSR. Any bit that is high in rs1 will cause the corresponding bit to be set in the CSR,
     /// if that CSR bit is writable.
     pub fn csrrs(&mut self, i: &RiscvInst, next_instructions: &[RiscvInst]) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(i, CsrOp::Set, CsrSrc::Reg(i.rs1), shift, mask);
+        }
         let rom_address = i.rom_address;
         // Special DMA patterns that can have rd != 0
         match i.csr as u16 {
@@ -2082,6 +2291,9 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// in the CSR. Any bit that is high in rs1 will cause the corresponding bit to be cleared in
     /// the CSR, if that CSR bit is writable.
     pub fn csrrc(&mut self, i: &RiscvInst) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(i, CsrOp::Clear, CsrSrc::Reg(i.rs1), shift, mask);
+        }
         let rom_address = i.rom_address;
         if i.rd == i.rs1 {
             if i.rd == 0 {
@@ -2248,6 +2460,15 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// unsigned immediate (`uimm[4:0]`) field encoded in the rs1 field instead of a value from an
     /// integer register.
     pub fn csrrwi(&mut self, i: &RiscvInst) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(
+                i,
+                CsrOp::Write,
+                CsrSrc::Imm(i.imme as u64),
+                shift,
+                mask,
+            );
+        }
         let rom_address = i.rom_address;
         if i.rd == 0 {
             let mut zib = ZiskInstBuilder::new_from_riscv(rom_address, i.inst_name.to_string());
@@ -2323,6 +2544,15 @@ impl<'a> Riscv2ZiskContext<'a> {
         }
     */
     pub fn csrrsi(&mut self, i: &RiscvInst, next_instructions: &[RiscvInst]) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(
+                i,
+                CsrOp::Set,
+                CsrSrc::Imm(i.imme as u64),
+                shift,
+                mask,
+            );
+        }
         let rom_address = i.rom_address;
         if i.rd == 0 {
             if i.csr == SYSCALL_DMA_MEMSET_ID as u32 {
@@ -2412,6 +2642,15 @@ impl<'a> Riscv2ZiskContext<'a> {
         }
     */
     pub fn csrrci(&mut self, i: &RiscvInst) {
+        if let Some((shift, mask)) = float_csr_field(i.csr) {
+            return self.transpile_float_csr(
+                i,
+                CsrOp::Clear,
+                CsrSrc::Imm(i.imme as u64),
+                shift,
+                mask,
+            );
+        }
         let rom_address = i.rom_address;
         if i.rd == 0 {
             if i.imme == 0 {

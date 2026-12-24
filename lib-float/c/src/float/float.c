@@ -2639,8 +2639,10 @@ void _zisk_float (void)
         fregs[f32_result_rd] = F32_NAN_BOX(fregs[f32_result_rd]);
     }
 
-    // Update flags: copy flags from the library state register to fcsr
-    fcsr = (fcsr & ~0x1F) | (softfloat_exceptionFlags & 0x1F);
+    // Update flags: accrue the flags of this instruction into fcsr. RISC-V fflags (fcsr bits 4..0)
+    // are sticky: they record every exception since software last cleared them, so they are
+    // only ever set here, never cleared
+    fcsr |= (softfloat_exceptionFlags & 0x1F);
 }
 
 void set_rounding_mode (uint64_t rm)
