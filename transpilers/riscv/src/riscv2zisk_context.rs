@@ -733,11 +733,13 @@ impl<'a> Riscv2ZiskContext<'a> {
                 feature = "zicond_native",
                 feature = "compressed"
             )))]
+            // An instruction of a disabled subset is an illegal instruction, like `Reserved`:
+            // it halts with an error if it is ever executed. It is not an error to find one,
+            // because an executable segment can hold bytes that are not code, e.g. the ELF and
+            // program headers that GNU ld places at the start of the first `R E` segment.
             _ => {
-                panic!(
-                    "Riscv2ZiskContext::convert() found invalid riscv_instruction.inst_name={}",
-                    riscv_instruction.inst_name
-                )
+                let inst_size = if riscv_instruction.rvinst & 3 == 3 { 4 } else { 2 };
+                self.halt_with_error(riscv_instruction, inst_size);
             }
         }
     }
@@ -3356,5 +3358,81 @@ mod tests {
             assert_eq!((zi.store, zi.store_offset), (STORE_REG, 5), "{next:?}");
             assert_eq!((zi.jmp_offset1, zi.jmp_offset2), (skip, skip), "{next:?}");
         }
+    }
+
+    /// An executable segment can hold bytes that are not code: GNU ld puts the ELF and program
+    /// headers at the start of the first `R E` PT_LOAD segment, and `add_zisk_code` decodes the
+    /// whole segment. A word there that decodes to an instruction of a disabled subset (here
+    /// `fsd f11, 8(a0)`, an F/D store, without the `float` feature) must become an illegal
+    /// instruction that halts with an error if it is ever executed, as `Reserved` does, instead
+    /// of making the transpiler panic and the whole ELF fail to load (issue #1336).
+    #[cfg(not(feature = "float"))]
+    #[test]
+    fn instruction_of_a_disabled_subset_halts_instead_of_panicking() {
+        let halt = ZiskOp::try_from_name("halt").unwrap().code();
+        let fsd: u32 = 0x00B5_3427;
+        let mut data = fsd.to_le_bytes().to_vec();
+        data.extend_from_slice(&0x0000_0013u32.to_le_bytes()); // nop, after it
+
+        let mut rom = ZiskRom::default();
+        add_zisk_code(
+            &mut rom,
+            ROM_ADDR,
+            &data,
+            &std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
+        );
+
+        let zi = &rom.insts[&ROM_ADDR].i;
+        assert_eq!(zi.op, halt, "the unsupported instruction halts with an error");
+        assert_eq!((zi.jmp_offset1, zi.jmp_offset2), (4, 4), "it is 4 bytes long");
+        assert!(rom.insts.contains_key(&(ROM_ADDR + 4)), "the code after it is still transpiled");
+    }
+
+    /// The executable segment of the ELF in issue #1336, byte for byte as GNU ld 2.42 writes it
+    /// for the issue's reproduction: the ELF header and the three program headers (232 bytes),
+    /// then `_start: nop`. Some of those header words decode as floating-point instructions
+    /// (`c.fsdsp` with `compressed`), so with any feature set the segment must transpile without
+    /// panicking, with the `nop` intact.
+    #[test]
+    fn elf_headers_in_the_text_segment_transpile() {
+        fn phdr(p_type: u32, flags: u32, offset: u64, vaddr: u64, size: u64) -> Vec<u8> {
+            let mut v = Vec::new();
+            v.extend_from_slice(&p_type.to_le_bytes());
+            v.extend_from_slice(&flags.to_le_bytes());
+            for x in [offset, vaddr, vaddr, size, size, if p_type == 1 { 0x1000 } else { 1 }] {
+                v.extend_from_slice(&x.to_le_bytes());
+            }
+            v
+        }
+        let mut seg = b"\x7fELF\x02\x01\x01\0\0\0\0\0\0\0\0\0".to_vec();
+        seg.extend_from_slice(&2u16.to_le_bytes()); // e_type: EXEC
+        seg.extend_from_slice(&243u16.to_le_bytes()); // e_machine: RISC-V
+        seg.extend_from_slice(&1u32.to_le_bytes()); // e_version
+        for x in [0x8000_00e8u64, 64, 0x1218] {
+            seg.extend_from_slice(&x.to_le_bytes()); // e_entry, e_phoff, e_shoff
+        }
+        seg.extend_from_slice(&0u32.to_le_bytes()); // e_flags
+        for x in [64u16, 56, 3, 64, 7, 6] {
+            seg.extend_from_slice(&x.to_le_bytes()); // ehsize, phentsize, phnum, shentsize, ...
+        }
+        seg.extend(phdr(0x7000_0003, 4, 0x1001, 0, 0x1a)); // RISCV_ATTRIBUTES
+        seg.extend(phdr(1, 5, 0, 0x8000_0000, 0xec)); // LOAD R E: this segment
+        seg.extend(phdr(1, 6, 0x1000, 0xa002_0000, 1)); // LOAD RW: .data
+        assert_eq!(seg.len(), 0xe8);
+        seg.extend_from_slice(&0x0000_0013u32.to_le_bytes()); // _start: nop
+
+        let mut rom = ZiskRom::default();
+        add_zisk_code(
+            &mut rom,
+            ROM_ADDR,
+            &seg,
+            &std::collections::HashMap::new(),
+            &std::collections::HashMap::new(),
+        );
+
+        let halt = ZiskOp::try_from_name("halt").unwrap().code();
+        let nop = &rom.insts.get(&(ROM_ADDR + 0xe8)).expect("the nop at _start is transpiled").i;
+        assert_ne!(nop.op, halt, "the nop at _start is not an illegal instruction");
     }
 }
