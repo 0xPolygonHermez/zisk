@@ -174,6 +174,8 @@ To install the SNARK proving key (provingKeySnark, pilfflonk), run:
     cargo-zisk toolchain build
     ```
 
+    By default this builds the same toolchain version that `cargo-zisk toolchain install` downloads (the latest `zisk-<major>.x.y` tag of the ZisK Rust fork). Use `--tag` or `--branch` to build another one.
+
 7. Verify the installation:
     ```bash
     rustup toolchain list

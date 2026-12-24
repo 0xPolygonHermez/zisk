@@ -1,6 +1,6 @@
 use std::{path::PathBuf, process::Command};
 
-use super::support::{get_target, CommandExecutor};
+use super::support::{get_target, latest_toolchain_tag, CommandExecutor};
 use anyhow::{Context, Result};
 use zisk_build::{RUSTUP_TOOLCHAIN_NAME, ZISK_VERSION_MESSAGE};
 
@@ -12,7 +12,8 @@ pub(crate) struct ZiskBuildToolchain {
     #[arg(short = 'n', long)]
     name: Option<String>,
 
-    /// Git branch to checkout (default: zisk)
+    /// Git branch to checkout (default: the latest `zisk-<major>.x.y` tag, the same toolchain
+    /// that `cargo-zisk toolchain install` downloads)
     #[arg(short = 'b', long)]
     branch: Option<String>,
 
@@ -41,8 +42,15 @@ impl ZiskBuildToolchain {
                 println!("No ZISK_BUILD_DIR detected, cloning rust.");
                 let repo_url = "https://github.com/0xPolygonHermez/rust";
 
-                // Determine the ref to checkout: tag takes precedence over branch
-                let git_ref = Self::resolve_git_ref(self.tag.as_deref(), self.branch.as_deref());
+                // Determine the ref to checkout: tag takes precedence over branch; with
+                // neither, build the latest `zisk-<major>.x.y` tag, i.e. the toolchain
+                // that `cargo-zisk toolchain install` downloads.
+                let git_ref =
+                    match Self::explicit_git_ref(self.tag.as_deref(), self.branch.as_deref()) {
+                        Some(git_ref) => git_ref.to_string(),
+                        None => latest_toolchain_tag()?,
+                    };
+                println!("Using rust ref {git_ref}");
 
                 Command::new("git")
                     .args([
@@ -226,11 +234,12 @@ impl ZiskBuildToolchain {
         Ok(())
     }
 
-    /// Git ref to check out when cloning rust: an explicit `--tag` takes
-    /// precedence over `--branch`, falling back to the `zisk` branch. Pure, so
-    /// the precedence is unit-tested without invoking git.
-    fn resolve_git_ref<'a>(tag: Option<&'a str>, branch: Option<&'a str>) -> &'a str {
-        tag.or(branch).unwrap_or("zisk")
+    /// Git ref requested on the command line: an explicit `--tag` takes precedence
+    /// over `--branch`. `None` when neither is given, in which case the latest
+    /// `zisk-<major>.x.y` tag is used. Pure, so the precedence is unit-tested
+    /// without invoking git.
+    fn explicit_git_ref<'a>(tag: Option<&'a str>, branch: Option<&'a str>) -> Option<&'a str> {
+        tag.or(branch)
     }
 }
 
@@ -239,17 +248,18 @@ mod tests {
     use super::ZiskBuildToolchain;
 
     #[test]
-    fn git_ref_defaults_to_zisk() {
-        assert_eq!(ZiskBuildToolchain::resolve_git_ref(None, None), "zisk");
+    fn git_ref_defaults_to_latest_tag() {
+        // No explicit ref: the caller falls back to the latest `zisk-<major>.x.y` tag.
+        assert_eq!(ZiskBuildToolchain::explicit_git_ref(None, None), None);
     }
 
     #[test]
     fn git_ref_uses_branch_when_no_tag() {
-        assert_eq!(ZiskBuildToolchain::resolve_git_ref(None, Some("dev")), "dev");
+        assert_eq!(ZiskBuildToolchain::explicit_git_ref(None, Some("dev")), Some("dev"));
     }
 
     #[test]
     fn git_ref_tag_takes_precedence_over_branch() {
-        assert_eq!(ZiskBuildToolchain::resolve_git_ref(Some("v1.0"), Some("dev")), "v1.0");
+        assert_eq!(ZiskBuildToolchain::explicit_git_ref(Some("v1.0"), Some("dev")), Some("v1.0"));
     }
 }
