@@ -206,14 +206,18 @@ impl<'a> Riscv2ZiskContext<'a> {
             // LR is translated as a plain load: no reservation is recorded. This is
             // sound for a single-hart machine; see `sc_w` for the full rationale and
             // the conformance caveat it implies.
+            #[cfg(feature = "atomic")]
             RiscvInstName::LrW => self.load_op(riscv_instruction, "signextend_w", 4, 4),
+            #[cfg(feature = "atomic")]
             RiscvInstName::LrD => self.load_op(riscv_instruction, "copyb", 8, 4),
             RiscvInstName::Lui => self.lui(riscv_instruction, 4),
             RiscvInstName::Sb => self.store_op(riscv_instruction, "copyb", 1, 4),
             RiscvInstName::Sh => self.store_op(riscv_instruction, "copyb", 2, 4),
             RiscvInstName::Sw => self.store_op(riscv_instruction, "copyb", 4, 4),
             RiscvInstName::Sd => self.store_op(riscv_instruction, "copyb", 8, 4),
+            #[cfg(feature = "atomic")]
             RiscvInstName::ScW => self.sc_w(riscv_instruction),
+            #[cfg(feature = "atomic")]
             RiscvInstName::ScD => self.sc_d(riscv_instruction),
 
             // I.5. Memory Ordering & Fence Instructions
@@ -256,60 +260,106 @@ impl<'a> Riscv2ZiskContext<'a> {
 
             // A: Atomic Instructions
             /////////////////////////
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoswapD => {
                 self.create_atomic_swap(riscv_instruction, "copyb", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoaddD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "add", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoxorD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "xor", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoandD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "and", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoorD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "or", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmominD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "min", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmomaxD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "max", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmominuD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "minu", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmomaxuD => {
                 self.create_atomic_op(riscv_instruction, "copyb", "maxu", "copyb", 8)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoswapW => {
                 self.create_atomic_swap(riscv_instruction, "signextend_w", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoaddW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "add_w", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoxorW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "xor", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoandW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "and", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmoorW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "or", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmominW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "min_w", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmomaxW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "max_w", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmominuW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "minu_w", "copyb", 4)
             }
+            #[cfg(feature = "atomic")]
             RiscvInstName::AmomaxuW => {
                 self.create_atomic_op(riscv_instruction, "signextend_w", "maxu_w", "copyb", 4)
             }
+
+            // Without the `atomic` feature the RISC-V A extension is not supported: an
+            // AMO or LR/SC instruction is an illegal instruction, so emit a
+            // halt-with-error instead of transpiling it, aborting the run. Guests built
+            // with the ZisK toolchain lower their atomics to plain loads and stores.
+            #[cfg(not(feature = "atomic"))]
+            RiscvInstName::LrW
+            | RiscvInstName::LrD
+            | RiscvInstName::ScW
+            | RiscvInstName::ScD
+            | RiscvInstName::AmoswapD
+            | RiscvInstName::AmoaddD
+            | RiscvInstName::AmoxorD
+            | RiscvInstName::AmoandD
+            | RiscvInstName::AmoorD
+            | RiscvInstName::AmominD
+            | RiscvInstName::AmomaxD
+            | RiscvInstName::AmominuD
+            | RiscvInstName::AmomaxuD
+            | RiscvInstName::AmoswapW
+            | RiscvInstName::AmoaddW
+            | RiscvInstName::AmoxorW
+            | RiscvInstName::AmoandW
+            | RiscvInstName::AmoorW
+            | RiscvInstName::AmominW
+            | RiscvInstName::AmomaxW
+            | RiscvInstName::AmominuW
+            | RiscvInstName::AmomaxuW => self.halt_with_error(riscv_instruction, 4),
 
             // C: Compressed Instructions (16-bit)
             //////////////////////////////////////
@@ -755,6 +805,7 @@ impl<'a> Riscv2ZiskContext<'a> {
 
     /// Creates a set of Zisk operations that implement a RISC-V atomic operation,
     /// i.e. a load-modify-store operation
+    #[cfg(feature = "atomic")]
     pub fn create_atomic_op(&mut self, i: &RiscvInst, loadf: &str, op: &str, storef: &str, w: u64) {
         let rom_address = i.rom_address;
         if (i.rd != i.rs1) && (i.rd != i.rs2) {
@@ -865,6 +916,7 @@ impl<'a> Riscv2ZiskContext<'a> {
     //    copyb_d(0, [%tmp1]) -> [%rd], j(pc+2, pc+2)
 
     /// Creates a set of Zisk operations that implement a RISC-V atomic swap operation
+    #[cfg(feature = "atomic")]
     pub fn create_atomic_swap(&mut self, i: &RiscvInst, loadf: &str, storef: &str, w: u64) {
         let rom_address = i.rom_address;
         if (i.rd != i.rs1) && (i.rd != i.rs2) {
@@ -1317,6 +1369,7 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// Compiler-generated code always does. This only becomes a concern under a
     /// threat model where the guest ELF itself is adversarial and unvetted; where
     /// the verifier trusts a known ELF hash, the exposure is nil.
+    #[cfg(feature = "atomic")]
     pub fn sc_w(&mut self, i: &RiscvInst) {
         let rom_address = i.rom_address;
         if i.rd > 0 {
@@ -1366,6 +1419,7 @@ impl<'a> Riscv2ZiskContext<'a> {
     /// Like Riscv2ZiskContext::sc_w(), this always succeeds: no reservation state
     /// is modeled, the store is unconditional, and `rd` is set to 0. See `sc_w` for
     /// the rationale and the conformance caveat.
+    #[cfg(feature = "atomic")]
     pub fn sc_d(&mut self, i: &RiscvInst) {
         let rom_address = i.rom_address;
         if i.rd > 0 {

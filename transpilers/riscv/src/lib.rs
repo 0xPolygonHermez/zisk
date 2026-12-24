@@ -23,3 +23,14 @@ pub use riscv_inst_type::*;
 pub use riscv_interpreter::*;
 pub use riscv_registers::*;
 pub use rom_optimizer::*;
+
+/// This crate transpiles the RISC-V A extension (AMOs and LR/SC) — its `atomic` feature.
+/// Without it those instructions are illegal and halt the run. Cargo unifies features per
+/// build, so this, not a dependent's own `atomic` feature, tells what the linked transpiler
+/// does.
+pub const ATOMIC: bool = cfg!(feature = "atomic");
+
+/// This crate decodes the RISC-V C extension (16-bit parcels) — its `compressed` feature.
+/// Without it every 16-bit parcel is `c.halt`. Like [`ATOMIC`], it reflects the transpiler
+/// actually linked, whichever crate enabled the feature.
+pub const COMPRESSED: bool = cfg!(feature = "compressed");

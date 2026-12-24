@@ -29,3 +29,5 @@ thiserror = { workspace = true }
 default = []
 # RISC-V C (compressed) extension decoding (see zisk-riscv's `compressed`). OFF by default.
 compressed = ["zisk-transpiler-common/compressed"]
+# RISC-V A (atomic) extension transpilation (see zisk-riscv's `atomic`). OFF by default.
+atomic = ["zisk-transpiler-common/atomic"]

@@ -57,3 +57,7 @@ cpu-only = ["zisk-prover-backend/cpu-only"]
 # the features of zisk-core).
 input_2gb = ["zisk-prover-backend/input_2gb"]
 ram_2gb = ["zisk-prover-backend/ram_2gb"]
+# RISC-V C (compressed) extension decoding and A (atomic) extension transpilation (see
+# zisk-riscv's `compressed` and `atomic`). Both OFF by default.
+compressed = ["zisk-prover-backend/compressed"]
+atomic = ["zisk-prover-backend/atomic"]

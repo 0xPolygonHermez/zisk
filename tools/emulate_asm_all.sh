@@ -70,7 +70,7 @@ fi
 
 # Build ZisK
 echo "Building ZisK..."
-cargo build --features=float,zba,zbc,zbkc,zbkx,compressed
+cargo build --features=float,zba,zbc,zbkc,zbkx,compressed,atomic
 
 # Create an empty input file
 echo "Creating empty input file"

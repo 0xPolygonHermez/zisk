@@ -83,55 +83,60 @@ pub fn diagnostic_riscv_ima() {
     sub_w(0x1_0000, 0x1, 0xFFFF);
     sub_w(0, 0x1, 0xFFFF_FFFF_FFFF_FFFF);
 
-    amomax_d(0x0000_0001, 0x0000_0002, 0x0000_0002);
-    amomin_d(0x0000_0001, 0x0000_0002, 0x0000_0001);
-    amomaxu_d(0x0000_0001, 0x0000_0002, 0x0000_0002);
-    amominu_d(0x0000_0001, 0x0000_0002, 0x0000_0001);
+    // A extension: AMOs are illegal instructions unless ZisK is built with its
+    // `atomic` feature, so they are tested only with this program's `atomic` feature.
+    #[cfg(feature = "atomic")]
+    {
+        amomax_d(0x0000_0001, 0x0000_0002, 0x0000_0002);
+        amomin_d(0x0000_0001, 0x0000_0002, 0x0000_0001);
+        amomaxu_d(0x0000_0001, 0x0000_0002, 0x0000_0002);
+        amominu_d(0x0000_0001, 0x0000_0002, 0x0000_0001);
 
-    amomax_w(0x0000_0001, 0x0000_0002, 0x0000_0002);
-    amomin_w(0x0000_0001, 0x0000_0002, 0x0000_0001);
-    amomaxu_w(0x0000_0001, 0x0000_0002, 0x0000_0002);
-    amominu_w(0x0000_0001, 0x0000_0002, 0x0000_0001);
+        amomax_w(0x0000_0001, 0x0000_0002, 0x0000_0002);
+        amomin_w(0x0000_0001, 0x0000_0002, 0x0000_0001);
+        amomaxu_w(0x0000_0001, 0x0000_0002, 0x0000_0002);
+        amominu_w(0x0000_0001, 0x0000_0002, 0x0000_0001);
 
-    amoand_d(0x0000_0001, 0x0000_0002, 0x0000_0000);
-    amoor_d(0x0000_0001, 0x0000_0002, 0x0000_0003);
-    amoxor_d(0x1000_0001, 0x1000_0002, 0x0000_0003);
+        amoand_d(0x0000_0001, 0x0000_0002, 0x0000_0000);
+        amoor_d(0x0000_0001, 0x0000_0002, 0x0000_0003);
+        amoxor_d(0x1000_0001, 0x1000_0002, 0x0000_0003);
 
-    amoand_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
-    amoand_w(0x0000_0001, 0x0000_0002, 0x0000_0000);
-    amoand_w(0x0000_FFFF, 0x0000_FF00, 0x0000_FF00);
-    amoand_w(0xFF00_FF00, 0x0000_FFFF, 0x0000_FF00);
-    amoand_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        amoand_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
+        amoand_w(0x0000_0001, 0x0000_0002, 0x0000_0000);
+        amoand_w(0x0000_FFFF, 0x0000_FF00, 0x0000_FF00);
+        amoand_w(0xFF00_FF00, 0x0000_FFFF, 0x0000_FF00);
+        amoand_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF);
 
-    amoor_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
-    amoor_w(0x0000_0001, 0x0000_0002, 0x0000_0003);
-    amoor_w(0x0000_FF00, 0x00FF_0000, 0x00FF_FF00);
-    amoor_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        amoor_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
+        amoor_w(0x0000_0001, 0x0000_0002, 0x0000_0003);
+        amoor_w(0x0000_FF00, 0x00FF_0000, 0x00FF_FF00);
+        amoor_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF);
 
-    amoxor_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
-    amoxor_w(0x1000_0001, 0x1000_0002, 0x0000_0003);
-    amoxor_w(0xFFFF_0000, 0xFF00_FF00, 0x00FF_FF00);
-    amoxor_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0x0000_0000);
+        amoxor_w(0x0000_0000, 0x0000_0000, 0x0000_0000);
+        amoxor_w(0x1000_0001, 0x1000_0002, 0x0000_0003);
+        amoxor_w(0xFFFF_0000, 0xFF00_FF00, 0x00FF_FF00);
+        amoxor_w(0xFFFF_FFFF, 0xFFFF_FFFF, 0x0000_0000);
 
-    amoadd_d(0, 0, 0);
-    amoadd_d(0, 1, 1);
-    amoadd_d(1, 2, 3);
-    amoadd_d(2, 2, 4);
-    amoadd_d(0xFFFF_FFFF_FFFF_0000, 0xFFFF, 0xFFFF_FFFF_FFFF_FFFF);
+        amoadd_d(0, 0, 0);
+        amoadd_d(0, 1, 1);
+        amoadd_d(1, 2, 3);
+        amoadd_d(2, 2, 4);
+        amoadd_d(0xFFFF_FFFF_FFFF_0000, 0xFFFF, 0xFFFF_FFFF_FFFF_FFFF);
 
-    amoadd_w(0, 0, 0);
-    amoadd_w(0, 1, 1);
-    amoadd_w(1, 2, 3);
-    amoadd_w(2, 2, 4);
-    amoadd_w(0xFFFF_0000, 0xFFFF, 0xFFFF_FFFF);
+        amoadd_w(0, 0, 0);
+        amoadd_w(0, 1, 1);
+        amoadd_w(1, 2, 3);
+        amoadd_w(2, 2, 4);
+        amoadd_w(0xFFFF_0000, 0xFFFF, 0xFFFF_FFFF);
 
-    amoswap_d(1, 2, 1);
-    amoswap_d(0, 0xFFFF_FFFF_FFFF_FFFF, 0);
-    amoswap_d(0xFFFF_FFFF_FFFF_FFFF, 0, 0xFFFF_FFFF_FFFF_FFFF);
+        amoswap_d(1, 2, 1);
+        amoswap_d(0, 0xFFFF_FFFF_FFFF_FFFF, 0);
+        amoswap_d(0xFFFF_FFFF_FFFF_FFFF, 0, 0xFFFF_FFFF_FFFF_FFFF);
 
-    amoswap_w(1, 2, 1);
-    amoswap_w(0, 0xFFFF_FFFF, 0);
-    amoswap_w(0xFFFF_FFFF, 0, 0xFFFF_FFFF);
+        amoswap_w(1, 2, 1);
+        amoswap_w(0, 0xFFFF_FFFF, 0);
+        amoswap_w(0xFFFF_FFFF, 0, 0xFFFF_FFFF);
+    }
 
     signextend_b(127, 127);
     signextend_b(1, 1);
@@ -164,10 +169,14 @@ pub fn diagnostic_riscv_ima() {
     // ebreak ends the execution as failed (a breakpoint exception), so it cannot be
     // exercised here
     // riscv_ebreak();
-    riscv_lr_d();
-    riscv_lr_w();
-    riscv_sc_d();
-    riscv_sc_w();
+    // LR/SC belong to the A extension: see the AMOs above.
+    #[cfg(feature = "atomic")]
+    {
+        riscv_lr_d();
+        riscv_lr_w();
+        riscv_sc_d();
+        riscv_sc_w();
+    }
     riscv_sll(1, 2, 4);
     riscv_srl(4, 2, 1);
     riscv_sra(4, 2, 1);
@@ -855,6 +864,7 @@ fn add_w(input_a: u64, input_b: u64, expected_c: u64) {
 /* amomin / amomax */
 /*******************/
 
+#[cfg(feature = "atomic")]
 fn amomax_d(input_a: i64, input_b: i64, expected_c: i64) {
     let a: i64 = input_a;
     let b: i64 = input_b;
@@ -871,6 +881,7 @@ fn amomax_d(input_a: i64, input_b: i64, expected_c: i64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amomin_d(input_a: i64, input_b: i64, expected_c: i64) {
     let a: i64 = input_a;
     let b: i64 = input_b;
@@ -887,6 +898,7 @@ fn amomin_d(input_a: i64, input_b: i64, expected_c: i64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amomaxu_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -903,6 +915,7 @@ fn amomaxu_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amominu_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -919,6 +932,7 @@ fn amominu_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amomax_w(input_a: i32, input_b: i32, expected_c: i32) {
     let a: i32 = input_a;
     let b: i32 = input_b;
@@ -935,6 +949,7 @@ fn amomax_w(input_a: i32, input_b: i32, expected_c: i32) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amomin_w(input_a: i32, input_b: i32, expected_c: i32) {
     let a: i32 = input_a;
     let b: i32 = input_b;
@@ -951,6 +966,7 @@ fn amomin_w(input_a: i32, input_b: i32, expected_c: i32) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amomaxu_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -967,6 +983,7 @@ fn amomaxu_w(input_a: u32, input_b: u32, expected_c: u32) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amominu_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -987,6 +1004,7 @@ fn amominu_w(input_a: u32, input_b: u32, expected_c: u32) {
 /* amoand / amoor / amoxor */
 /***************************/
 
+#[cfg(feature = "atomic")]
 fn amoand_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -1003,6 +1021,7 @@ fn amoand_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoor_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -1019,6 +1038,7 @@ fn amoor_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoxor_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -1035,6 +1055,7 @@ fn amoxor_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoand_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -1051,6 +1072,7 @@ fn amoand_w(input_a: u32, input_b: u32, expected_c: u32) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoor_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -1067,6 +1089,7 @@ fn amoor_w(input_a: u32, input_b: u32, expected_c: u32) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoxor_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -1087,6 +1110,7 @@ fn amoxor_w(input_a: u32, input_b: u32, expected_c: u32) {
 /* amoadd */
 /**********/
 
+#[cfg(feature = "atomic")]
 fn amoadd_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -1103,6 +1127,7 @@ fn amoadd_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoadd_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -1123,6 +1148,7 @@ fn amoadd_w(input_a: u32, input_b: u32, expected_c: u32) {
 /* amoswap */
 /***********/
 
+#[cfg(feature = "atomic")]
 fn amoswap_d(input_a: u64, input_b: u64, expected_c: u64) {
     let a: u64 = input_a;
     let b: u64 = input_b;
@@ -1139,6 +1165,7 @@ fn amoswap_d(input_a: u64, input_b: u64, expected_c: u64) {
     assert_eq!(b, expected_c);
 }
 
+#[cfg(feature = "atomic")]
 fn amoswap_w(input_a: u32, input_b: u32, expected_c: u32) {
     let a: u32 = input_a;
     let b: u32 = input_b;
@@ -1312,6 +1339,7 @@ fn riscv_fence_i() {
 //     }
 // }
 
+#[cfg(feature = "atomic")]
 fn riscv_lr_d() {
     let a: u64 = 0xFFFF_FFFF_0000_0000;
     let expected_c: u64 = a;
@@ -1329,6 +1357,7 @@ fn riscv_lr_d() {
     assert_eq!(c, expected_c); // Check result
 }
 
+#[cfg(feature = "atomic")]
 fn riscv_lr_w() {
     let a: u32 = 0xFFFF_FFFF;
     let expected_c: u32 = a;
@@ -1346,6 +1375,7 @@ fn riscv_lr_w() {
     assert_eq!(c, expected_c); // Check result
 }
 
+#[cfg(feature = "atomic")]
 fn riscv_sc_d() {
     let a: u64 = 0xFFFF_FFFF_0000_0000;
     let b: u64;
@@ -1367,6 +1397,7 @@ fn riscv_sc_d() {
     assert_eq!(b, 0); // Check result
 }
 
+#[cfg(feature = "atomic")]
 fn riscv_sc_w() {
     let a: u32 = 0xFFFF_FFFF;
     let b: u32;
