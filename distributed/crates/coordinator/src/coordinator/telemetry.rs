@@ -22,21 +22,26 @@ const REPORT_FRESH: Duration = Duration::from_secs(90);
 const REPORT_KEPT: Duration = Duration::from_secs(600);
 
 impl Coordinator {
-    /// A program's setup was just sent to a worker: its ack will say how long it took.
-    pub(crate) async fn note_setup_sent(&self, worker_id: &WorkerId, hash_id: &str) {
+    /// Setup job `job_id` was just sent to a worker: its ack will say how long it took.
+    pub(crate) async fn note_setup_sent(&self, worker_id: &WorkerId, job_id: &str) {
         self.setups_sent
             .write()
             .await
-            .insert((worker_id.clone(), hash_id.to_owned()), Instant::now());
+            .insert((worker_id.clone(), job_id.to_owned()), Instant::now());
     }
 
-    /// Seconds since the program's setup was sent to the worker, if it was and is not acked yet.
-    pub(crate) async fn take_setup_sent(&self, worker_id: &WorkerId, hash_id: &str) -> Option<f64> {
+    /// Seconds since setup job `job_id` was sent to the worker, if it was and is not acked yet.
+    pub(crate) async fn take_setup_sent(&self, worker_id: &WorkerId, job_id: &str) -> Option<f64> {
         self.setups_sent
             .write()
             .await
-            .remove(&(worker_id.clone(), hash_id.to_owned()))
+            .remove(&(worker_id.clone(), job_id.to_owned()))
             .map(|sent| sent.elapsed().as_secs_f64())
+    }
+
+    /// Whether the worker has still to ack a setup it was sent.
+    pub(crate) async fn owes_setup(&self, worker_id: &WorkerId) -> bool {
+        self.setups_sent.read().await.keys().any(|(owing, _)| owing == worker_id)
     }
 
     /// Keep a worker's telemetry, bounded, until its next report.

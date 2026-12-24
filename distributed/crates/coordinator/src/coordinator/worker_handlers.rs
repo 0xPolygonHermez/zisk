@@ -1,4 +1,5 @@
 use crate::{
+    coordinator::ActiveSetup,
     coordinator_errors::{CoordinatorError, CoordinatorResult},
     job_events::{CoordinatorJobEvent, CoordinatorJobResult},
     Coordinator,
@@ -36,9 +37,14 @@ impl Coordinator {
     /// Called when a worker reports that it has completed (or failed) a setup operation.
     pub(crate) async fn handle_stream_setup_program_ack(
         &self,
-        ack: SetupProgramAckDto,
+        mut ack: SetupProgramAckDto,
     ) -> CoordinatorResult<()> {
         let job_id = JobId::from(ack.job_id.clone());
+
+        if ack.success && self.differs_from_cluster(&ack).await {
+            ack.success = false;
+            ack.error_message = Some("its VK differs from the cluster's".into());
+        }
 
         if ack.success {
             info!(
@@ -55,7 +61,7 @@ impl Coordinator {
             );
         }
         // How long this worker took, if the setup was sent to it.
-        let setup_seconds = self.take_setup_sent(&ack.worker_id, &ack.hash_id).await;
+        let setup_seconds = self.take_setup_sent(&ack.worker_id, &ack.job_id).await;
         crate::metrics::record_setup_ack(
             &ack.worker_id,
             &ack.hash_id,
@@ -68,10 +74,13 @@ impl Coordinator {
         // lingering pending_recovery entry is stale (WRC will never arrive).
         // A failure proves the opposite — no artifacts for this program — so the
         // worker goes back to `Idle` (out of dispatch, still back-fillable) and
-        // keeps any pending_recovery entry.
+        // keeps any pending_recovery entry. While it owes other setups (a connecting worker is
+        // sent them all) it stays `SettingUp`, since any of them may still fail.
         let worker_id = ack.worker_id.clone();
         if self.workers_pool.worker_state(&worker_id).await == Some(WorkerState::SettingUp) {
-            if ack.success {
+            if ack.success && self.owes_setup(&worker_id).await {
+                debug!("[Setup] Worker {} has more setups to finish", worker_id);
+            } else if ack.success {
                 if self.pending_recovery.write().await.remove(&worker_id).is_some() {
                     warn!(
                         "[Recovery] Dropped stale pending_recovery for {} on SetupProgramAck",
@@ -125,6 +134,32 @@ impl Coordinator {
         Ok(())
     }
 
+    /// Whether a successful ack disagrees with the recorded setup of its program, in any mode:
+    /// the VK does not depend on it.
+    ///
+    /// With no other worker in service the record is of workers since replaced (an upgrade):
+    /// it is dropped instead, so that the program can be set up again.
+    async fn differs_from_cluster(&self, ack: &SetupProgramAckDto) -> bool {
+        let in_service = self.workers_pool.worker_states().await.iter().any(|(id, state)| {
+            *id != ack.worker_id && matches!(state, WorkerState::Ready | WorkerState::Computing(_))
+        });
+        let differs = |key: &SetupKey, s: &ActiveSetup| {
+            key.hash_id == ack.hash_id && (s.vk != ack.vk || s.hash_mode != ack.hash_mode)
+        };
+        let mut setups = self.active_setups.write().await;
+        let mismatch = setups.iter().any(|(key, s)| differs(key, s));
+        if in_service || !mismatch {
+            return mismatch;
+        }
+        setups.retain(|key, s| !differs(key, s));
+        warn!(
+            "[Setup] The workers that set up hash_id {} are gone and worker {} has another VK: \
+             set the program up again to prove it",
+            ack.hash_id, ack.worker_id
+        );
+        false
+    }
+
     /// Fires the terminal event for a completed `setup_pending` entry —
     /// success (with a single agreed VK) or failure (VKs disagreed or none
     /// arrived). Shared by `handle_stream_setup_program_ack` (normal path)
@@ -147,7 +182,7 @@ impl Coordinator {
             Ok((vk, hash_mode)) => {
                 self.active_setups.write().await.insert(
                     key.clone(),
-                    crate::coordinator::ActiveSetup {
+                    ActiveSetup {
                         program_name: program_name.clone(),
                         vk: vk.clone(),
                         hash_mode: hash_mode.clone(),
@@ -286,7 +321,10 @@ impl Coordinator {
         // when one is pending, and a failed ack never promotes to Ready.
         let worker_id = ack.worker_id.clone();
         if self.workers_pool.worker_state(&worker_id).await == Some(WorkerState::SettingUp) {
-            if ack.success && !self.pending_recovery.read().await.contains_key(&worker_id) {
+            if ack.success
+                && !self.pending_recovery.read().await.contains_key(&worker_id)
+                && !self.owes_setup(&worker_id).await
+            {
                 let _ =
                     self.workers_pool.mark_worker_with_state(&worker_id, WorkerState::Ready).await;
             } else if !ack.success {
@@ -546,17 +584,7 @@ impl Coordinator {
                 if let Some(exit) = req.previous_exit {
                     self.record_worker_exit(&worker_id, exit);
                 }
-                if let Some(setup) = &first_setup {
-                    self.note_setup_sent(&worker_id, &setup.hash_id).await;
-                }
-                // Send any additional known setups (beyond the first) as messages.
-                for setup in setups {
-                    self.note_setup_sent(&worker_id, &setup.hash_id).await;
-                    let msg = CoordinatorMessageDto::SetupProgram(setup);
-                    if let Err(e) = self.workers_pool.send_message(&worker_id, msg).await {
-                        warn!("[Setup] Failed to send additional setup to {}: {}", worker_id, e);
-                    }
-                }
+                self.replay_setups(&worker_id, first_setup.as_ref(), setups).await;
                 // Rehydrate recurser setups so this worker can serve recurser-prove jobs.
                 for agg in self.read_all_recurser_setup_dtos().await {
                     let recurser_id = agg.recurser_id.clone();
@@ -571,6 +599,28 @@ impl Coordinator {
                 (true, "Registration successful".to_string(), first_setup, Some(generation))
             }
             Err(e) => (false, format!("Registration failed: {e}"), None, None),
+        }
+    }
+
+    /// Sends a worker that just connected the known setups: `first` goes with the response to
+    /// its connection, the `rest` as messages.
+    async fn replay_setups(
+        &self,
+        worker_id: &WorkerId,
+        first: Option<&SetupProgramDto>,
+        rest: Vec<SetupProgramDto>,
+    ) {
+        // What it was sent on its previous connection will not be acked on this one.
+        self.setups_sent.write().await.retain(|(owing, _), _| owing != worker_id);
+        if let Some(setup) = first {
+            self.note_setup_sent(worker_id, &setup.job_id).await;
+        }
+        for setup in rest {
+            self.note_setup_sent(worker_id, &setup.job_id).await;
+            let msg = CoordinatorMessageDto::SetupProgram(setup);
+            if let Err(e) = self.workers_pool.send_message(worker_id, msg).await {
+                warn!("[Setup] Failed to send additional setup to {}: {}", worker_id, e);
+            }
         }
     }
 
@@ -690,20 +740,7 @@ impl Coordinator {
             }
         }
 
-        if let Some(setup) = &first_setup {
-            self.note_setup_sent(&worker_id, &setup.hash_id).await;
-        }
-        // Send any additional known setups (beyond the first) as messages.
-        for setup in setups {
-            self.note_setup_sent(&worker_id, &setup.hash_id).await;
-            let msg = CoordinatorMessageDto::SetupProgram(setup);
-            if let Err(e) = self.workers_pool.send_message(&worker_id, msg).await {
-                warn!(
-                    "[Setup] Failed to send additional setup on reconnect to {}: {}",
-                    worker_id, e
-                );
-            }
-        }
+        self.replay_setups(&worker_id, first_setup.as_ref(), setups).await;
         // Rehydrate recurser setups (symmetric with the registration path).
         for agg in self.read_all_recurser_setup_dtos().await {
             let recurser_id = agg.recurser_id.clone();
