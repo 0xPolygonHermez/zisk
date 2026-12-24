@@ -447,6 +447,10 @@ main() {
       # The bundle's pil2-proofman files: extracting over them would keep any the release dropped.
       rm -rf "${ZISK_BIN_DIR}/setup" "${ZISK_BIN_DIR}/pil2-components" "${ZISK_BIN_DIR}/pil2-stark" \
         "${ZISK_DIR}/zisk/pilfflonk-js"
+      # The tarball ships its own bin/ziskup, which may be this very script, still being read by bash.
+      # Unlink it first so tar writes a new file instead of rewriting the open one in place
+      # (GNU tar --overwrite does that); bash keeps reading the old one to its end.
+      rm -f "${ZISK_BIN_DIR}/ziskup"
       # --no-same-owner: tar(1) honors the archive's UID/GID when extractor is
       # root, which leaks the packager's identity into /opt/zisk if the tarball
       # was built on a dev machine. Force root-as-extractor; apply_ownership_and_perms
@@ -1192,4 +1196,7 @@ Ziskup - The ZisK Installer
 EOF
 }
 
-main "$@"
+# Exit on the same line as the call: bash reads a script as it runs, so once main returns it would
+# go on reading this file at the old offset. The release tarball can replace this file meanwhile
+# (it ships its own bin/ziskup), and bash would then run whatever lies at that offset of the new one.
+main "$@"; exit $?
