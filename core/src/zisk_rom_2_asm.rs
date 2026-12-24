@@ -79,9 +79,11 @@ const TRACE_ADDR_NUMBER: u64 = 0x2_0000_0000 + 0x20;
 // They must match CONTROL_INPUT_ADDR and CONTROL_OUTPUT_ADDR in emulator-asm/src/constants.hpp.
 // The generated code accesses them as absolute 32-bit displacements, which are sign-extended, so
 // they must lie below 2GB; and they must lie outside the guest data regions, so they sit just
-// below INPUT_ADDR, at the top of the BIOS ROM span, which the guest never accesses as data.
-const CONTROL_INPUT_ADDR: u64 = 0x0FF0_0000;
-const CONTROL_OUTPUT_ADDR: u64 = 0x0FF0_1000;
+// below INPUT_ADDR, at the very top of the BIOS ROM span, which the guest never accesses as data.
+// Everything the emulator places in that span sits as high as it can, since the emulator's
+// executable lies below it all (see the .zisk_region of emulator-asm/Makefile).
+const CONTROL_INPUT_ADDR: u64 = INPUT_ADDR - 0x2000; // 0x1FFF_E000
+const CONTROL_OUTPUT_ADDR: u64 = CONTROL_INPUT_ADDR + 0x1000; // 0x1FFF_F000
 const _: () = {
     assert!(CONTROL_INPUT_ADDR < 0x8000_0000 && CONTROL_OUTPUT_ADDR < 0x8000_0000);
     assert!(CONTROL_OUTPUT_ADDR + 0x1000 <= INPUT_ADDR);
@@ -123,16 +125,17 @@ const OP_COUNTS_REG_CHUNK: &str = "rcx";
 const OP_COUNTS_REG_CHUNK_W: &str = "ecx";
 const OP_COUNTS_REG_CHUNK_H: &str = "cx";
 /// Op counts: address of the stamps of the RAM words (2 bytes each). Must match OC_STAMPS_ADDR
-/// in emulator-asm/src/op_counts.c. Those of 512 MB of RAM fit in the gap between the control
-/// pages and the input, where the thunks reach them with a 32-bit displacement; those of 2 GB
-/// (`ram_2gb`) go between the RAM window and the trace window, and the thunks load the address.
+/// in emulator-asm/src/op_counts.c. Those of 512 MB of RAM (128 MB) fit just below the control
+/// pages, where the thunks reach them with a 32-bit displacement; those of 2 GB (`ram_2gb`) go
+/// between the RAM window and the trace window, and the thunks load the address.
 const OP_COUNTS_STAMPS_ADDR: u64 =
-    if OP_COUNTS_STAMPS_LOW_ADDR + OP_COUNTS_STAMPS_SIZE <= INPUT_ADDR {
+    if OP_COUNTS_STAMPS_LOW_ADDR + OP_COUNTS_STAMPS_SIZE <= CONTROL_INPUT_ADDR {
         OP_COUNTS_STAMPS_LOW_ADDR
     } else {
         0x1_8000_0000
     };
-const OP_COUNTS_STAMPS_LOW_ADDR: u64 = 0x1000_0000;
+/// The start of the .zisk_region of emulator-asm/Makefile: the executable must end below it.
+const OP_COUNTS_STAMPS_LOW_ADDR: u64 = CONTROL_INPUT_ADDR - 0x0800_0000; // 0x17FF_E000
 const OP_COUNTS_STAMPS_SIZE: u64 = crate::RAM_SIZE >> 2;
 /// Op counts: names of the kinds of memory access, by `asm_op_counts::OC_MEM_*`.
 const OP_COUNTS_MEM_NAMES: [&str; crate::asm_op_counts::OC_MEM_KINDS] =
@@ -848,10 +851,10 @@ impl ZiskRom2Asm {
         }
         if ctx.op_counts() {
             // Checked here, not when zisk-core is built: only this method places the stamps
-            let stamps_fit = CONTROL_OUTPUT_ADDR + 0x1000 <= OP_COUNTS_STAMPS_LOW_ADDR
-                && (OP_COUNTS_STAMPS_ADDR == OP_COUNTS_STAMPS_LOW_ADDR
-                    || (OP_COUNTS_STAMPS_ADDR >= crate::RAM_ADDR + crate::RAM_WINDOW_SIZE
-                        && OP_COUNTS_STAMPS_ADDR + OP_COUNTS_STAMPS_SIZE <= TRACE_ADDR_NUMBER));
+            let stamps_fit = (OP_COUNTS_STAMPS_ADDR == OP_COUNTS_STAMPS_LOW_ADDR
+                && OP_COUNTS_STAMPS_LOW_ADDR + OP_COUNTS_STAMPS_SIZE <= CONTROL_INPUT_ADDR)
+                || (OP_COUNTS_STAMPS_ADDR >= crate::RAM_ADDR + crate::RAM_WINDOW_SIZE
+                    && OP_COUNTS_STAMPS_ADDR + OP_COUNTS_STAMPS_SIZE <= TRACE_ADDR_NUMBER);
             assert!(stamps_fit, "the op-counts stamps overlap the memory of the emulator");
             *code += ".extern op_counts\n";
             for thunk in OP_COUNTS_EXTERN {

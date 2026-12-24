@@ -79,12 +79,14 @@
 // The generated assembly addresses these pages with absolute 32-bit displacements (see
 // CONTROL_INPUT_ADDR in core/src/zisk_rom_2_asm.rs), so they must lie below 2GB, and outside the
 // guest data regions (input, ROM data, RAM). Below 2GB that leaves only the BIOS ROM span
-// [0x1000, 0x10000000), which the guest fetches instructions from but never accesses as data: they
-// sit at its top, above this executable, which is linked at 0x400000 in the
-// same span and must end below them (see the .zisk_region in the Makefile). As with the executable
+// [0x1000, INPUT_ADDR), which the guest fetches instructions from but never accesses as data: they
+// sit at its very top, just below the input. Below them come the op-counts stamps of the default
+// RAM (OC_STAMPS_ADDR in op_counts.c), and below those this executable, which is linked at
+// 0x400000 in the same span and must end below them (see the .zisk_region in the Makefile): the
+// higher these regions, the bigger a program the executable can hold. As with the executable
 // itself, this emulator does no software bounds check, so a guest load or store there is not
 // trapped; it is rejected by the Rust emulator and cannot be proven, as no Mem area covers it.
-#define CONTROL_INPUT_ADDR (uint64_t)0x0FF00000
+#define CONTROL_INPUT_ADDR (INPUT_ADDR - 0x2000) // 0x1FFFE000
 #define CONTROL_INPUT_SIZE (uint64_t)0x1000 // 4kB
 
 // Control input u64 slots carrying the seed of zkvm_random_u64 for the next execution: the
@@ -92,7 +94,7 @@
 // match ControlShmemOffsets in asm-runner/src/control_shmem.rs
 #define CONTROL_INPUT_RANDOM_SEED_INDEX 4
 #define CONTROL_INPUT_RANDOM_SEED_SET_INDEX 8
-#define CONTROL_OUTPUT_ADDR (uint64_t)0x0FF01000
+#define CONTROL_OUTPUT_ADDR (CONTROL_INPUT_ADDR + CONTROL_INPUT_SIZE) // 0x1FFFF000
 #define CONTROL_OUTPUT_SIZE (uint64_t)0x1000 // 4kB
 #define CONTROL_RETRY_DELAY_US 1000 // 1ms
 #define CONTROL_NUMBER_OF_RETRIES 1000 // 1s max total
