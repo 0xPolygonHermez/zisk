@@ -113,14 +113,11 @@ impl AsmRunnerMT {
         // the producer to map new files while we still hold Cow::Borrowed references to old
         // mappings, creating dangling pointers.
         //
-        // Constants from main.c:
-        //   MAX_MTRACE_REGS_ACCESS_SIZE = (2 + 2 + 3) * 8    // Register access overhead per step
-        //   MAX_BYTES_DIRECT_MTRACE     = 256                // Direct memory trace data per step
-        //   MAX_BYTES_MTRACE_STEP       = 256 + 56 = 312     // Total per-step overhead
-        //   MAX_TRACE_CHUNK_INFO        = chunk header + 3 words + 32 (asm_mt.rs)
-        const MAX_MTRACE_REGS_ACCESS_SIZE: usize = (2 + 2 + 3) * 8; // 56 bytes
-        const MAX_BYTES_DIRECT_MTRACE: usize = 256;
-        const MAX_BYTES_MTRACE_STEP: usize = MAX_BYTES_DIRECT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE;
+        // The C side computes it as MAX_CHUNK_TRACE_SIZE in constants.hpp:
+        //   MAX_BYTES_MTRACE_STEP = zisk_core::MAX_MT_BYTES_PER_STEP, the most a step writes
+        //   MAX_TRACE_CHUNK_INFO  = chunk header + 3 words + 32 (asm_mt.rs)
+        // The test per_step_trace_bound_covers_every_operation (asm_mt.rs) keeps them equal.
+        const MAX_BYTES_MTRACE_STEP: usize = zisk_core::MAX_MT_BYTES_PER_STEP as usize;
 
         let threshold_bytes = (chunk_size as usize * MAX_BYTES_MTRACE_STEP) + MAX_TRACE_CHUNK_INFO;
         let mut threshold = unsafe {

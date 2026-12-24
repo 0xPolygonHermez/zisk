@@ -139,4 +139,58 @@ mod tests {
         assert_eq!(std::mem::size_of::<AsmMTChunk>(), (4 + REGS_IN_MAIN_TO + 4) * 8);
         assert_eq!(MAX_TRACE_CHUNK_INFO, (4 + REGS_IN_MAIN_TO + 4 + 3) * 8 + 32);
     }
+
+    /// The chunk loop keeps room for a whole chunk of steps that each write the most a step can,
+    /// and checks it only at chunk ends: a step that writes more runs past the mapped trace. The
+    /// C runtime, the DMA assembly and the runner must all use the worst case zisk_core derives
+    /// from the operation table, which keccak_xor (344 bytes) once exceeded.
+    #[test]
+    fn per_step_trace_bound_covers_every_operation() {
+        use zisk_core::{
+            zisk_ops::ZiskOp, MAX_MT_BYTES_PER_STEP, MAX_MT_DIRECT_BYTES, MAX_MT_OPERANDS_BYTES,
+            MAX_MT_OP_INPUT_BYTES,
+        };
+
+        for op in (0..=u8::MAX).filter_map(|code| ZiskOp::try_from_code(code).ok()) {
+            assert!(
+                op.input_size() <= MAX_MT_OP_INPUT_BYTES,
+                "{op:?} adds {} bytes to the minimal trace, more than MAX_MT_OP_INPUT_BYTES",
+                op.input_size()
+            );
+        }
+        assert_eq!(MAX_MT_BYTES_PER_STEP, MAX_MT_OP_INPUT_BYTES + MAX_MT_OPERANDS_BYTES);
+
+        // The two copies of the base values ...
+        for (name, value) in [
+            ("MAX_BYTES_DIRECT_MTRACE", MAX_MT_DIRECT_BYTES),
+            ("MAX_BYTES_OP_INPUT_MTRACE", MAX_MT_OP_INPUT_BYTES),
+        ] {
+            assert_eq!(
+                c_define(name) as u64,
+                value,
+                "set {name} in emulator-asm/src/constants.hpp to {value}"
+            );
+            assert_eq!(
+                asm_equ(name).parse::<u64>().ok(),
+                Some(value),
+                "set {name} in emulator-asm/src/dma/dma_constants.inc to {value}"
+            );
+        }
+
+        // ... and of the formulas built on them (constants.hpp has a second, larger
+        // MAX_BYTES_MTRACE_STEP for the memory-ops target)
+        let header = include_str!("../../src/constants.hpp");
+        for line in [
+            "#define MAX_MTRACE_REGS_ACCESS_SIZE ((2 + 2 + 3) * 8)",
+            "#define MAX_BYTES_MTRACE_STEP (MAX_BYTES_OP_INPUT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)",
+        ] {
+            assert!(header.lines().any(|l| l == line), "constants.hpp must define `{line}`");
+        }
+        assert_eq!(MAX_MT_OPERANDS_BYTES, (2 + 2 + 3) * 8);
+        assert_eq!(asm_equ("MAX_MTRACE_REGS_ACCESS_SIZE"), "(2 + 2 + 3) * 8");
+        assert_eq!(
+            asm_equ("MAX_BYTES_MTRACE_STEP"),
+            "(MAX_BYTES_OP_INPUT_MTRACE + MAX_MTRACE_REGS_ACCESS_SIZE)"
+        );
+    }
 }
