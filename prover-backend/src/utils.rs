@@ -7,7 +7,7 @@ use zisk_common::ProgramVK;
 
 use crate::{GuestProgram, ProgramId};
 use proofman_common::{
-    initialize_logger, json_to_debug_instances_map, DebugInfo, ProofCtx, ProofmanResult,
+    initialize_logger, json_to_debug_instances_map, DebugInfo, ProofCtx, ProofmanResult, SetupCtx,
     VerboseMode,
 };
 use zisk_rom_setup::{get_elf_data_hash, get_rom_path, rom_merkle_setup, HashMode};
@@ -25,20 +25,21 @@ fn hash_mode_from_pctx<F: PrimeField64>(pctx: &ProofCtx<F>) -> Result<HashMode> 
 /// key, using the hash mode declared in the proving key's global info.
 pub fn ensure_program_vk<F: PrimeField64>(
     pctx: &ProofCtx<F>,
+    sctx: &SetupCtx<F>,
     elf: &GuestProgram,
 ) -> Result<ProgramVK> {
     let hash_mode = hash_mode_from_pctx(pctx)?;
-    rom_merkle_setup(pctx, elf.elf(), &None, false, hash_mode)
+    rom_merkle_setup(pctx, sctx, elf.elf(), &None, false, hash_mode)
 }
 
 /// Resolve the on-disk path of the compiled ROM binary for `program_id`,
-/// using the hash mode declared in the proving key's global info.
+/// named after the Rom air of the loaded proving key.
 pub fn get_rom_bin_path<F: PrimeField64>(
     pctx: &ProofCtx<F>,
+    sctx: &SetupCtx<F>,
     program_id: &ProgramId,
 ) -> Result<PathBuf> {
-    let hash_mode = hash_mode_from_pctx(pctx)?;
-    let rom_bin_path = get_rom_path(pctx, program_id.get_hash(), &None, hash_mode)?;
+    let rom_bin_path = get_rom_path(pctx, sctx, program_id.get_hash(), &None)?;
     Ok(rom_bin_path)
 }
 

@@ -1,5 +1,8 @@
 use anyhow::{Context, Result};
-use proofman_common::{write_custom_commit_trace, ProofCtx, ProofmanError, ProofmanResult};
+use proofman_common::hash_family::CommitmentHash;
+use proofman_common::{
+    write_custom_commit_trace, ProofCtx, ProofmanError, ProofmanResult, SetupCtx,
+};
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::fs;
 use std::fs::File;
@@ -31,24 +34,65 @@ pub fn get_output_path(output_dir: &Option<PathBuf>) -> Result<PathBuf> {
     Ok(output_path)
 }
 
+/// What shapes the ROM tree of a loaded key and names its cache files: the commitment hash, the
+/// blowup and the arity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RomTreeParams {
+    /// Hash of the tree.
+    pub commitment_hash: CommitmentHash,
+    /// Rows of the extended trace over rows of the trace.
+    pub blowup_factor: u64,
+    /// Children of each node of the tree.
+    pub merkle_tree_arity: u64,
+}
+
+impl RomTreeParams {
+    /// Those of the Rom air in the loaded key, which is where proofman takes them from when it
+    /// builds the tree. A key whose Rom air has another size is refused here, so that a cached
+    /// file cannot hide it.
+    pub fn from_key<F: PrimeField64>(
+        pctx: &ProofCtx<F>,
+        sctx: &SetupCtx<F>,
+    ) -> ProofmanResult<Self> {
+        let setup = sctx.get_setup(RomRomTrace::<F>::AIRGROUP_ID, RomRomTrace::<F>::AIR_ID)?;
+        let stark_struct = &setup.stark_info.stark_struct;
+        if RomRomTrace::<F>::NUM_ROWS as u64 != 1u64 << stark_struct.n_bits {
+            return Err(ProofmanError::InvalidParameters(format!(
+                "the ROM trace has {} rows, the Rom air in the proving key has 2^{}",
+                RomRomTrace::<F>::NUM_ROWS,
+                stark_struct.n_bits
+            )));
+        }
+        Ok(Self {
+            commitment_hash: pctx.global_info.commitment_hash(),
+            blowup_factor: 1 << (stark_struct.n_bits_ext - stark_struct.n_bits),
+            merkle_tree_arity: stark_struct.merkle_tree_arity,
+        })
+    }
+
+    fn file_tag(&self) -> String {
+        format!(
+            "{}_{}_{}",
+            self.commitment_hash.as_str(),
+            self.blowup_factor,
+            self.merkle_tree_arity
+        )
+    }
+}
+
 /// Build the ROM custom-commit trace for `elf`, write it to `rom_buffer_path`,
-/// and return its Merkle root (the raw material for the verkey).
+/// and return its Merkle root (the raw material for the verkey). proofman
+/// shapes the tree from the Rom air in the key.
 pub fn gen_elf_hash<F: PrimeField64>(
     pctx: &ProofCtx<F>,
+    sctx: &SetupCtx<F>,
     elf: &[u8],
     rom_buffer_path: &Path,
-    hash_mode: HashMode,
 ) -> ProofmanResult<Vec<F>> {
     let mut custom_rom_trace =
         CustomRom::build::<F>(elf).map_err(|e| ProofmanError::InvalidParameters(e.to_string()))?;
 
-    write_custom_commit_trace(
-        pctx,
-        &mut custom_rom_trace,
-        hash_mode.blowup_factor(),
-        hash_mode.merkle_tree_arity(),
-        rom_buffer_path,
-    )
+    write_custom_commit_trace(pctx, sctx, &mut custom_rom_trace, rom_buffer_path)
 }
 
 /// Read a verification key (a `PROGRAM_VK_LEN` array of little-endian `u64`s)
@@ -96,30 +140,22 @@ pub fn mem_config_tag() -> String {
 
 /// Build the cache path of the ROM custom-commit binary for `hash`.
 ///
-/// The filename encodes the ELF hash, PILOUT hash, row count, and hash-mode
-/// parameters (plus a `_gpu` suffix when `gpu` is set) so incompatible setups
+/// The filename encodes the ELF hash, PILOUT hash, row count, and the tree's
+/// parameters (plus a `_gpu` suffix when `gpu` is set), so incompatible setups
 /// never collide.
 pub fn get_elf_bin_file_path_with_hash(
     hash: &str,
     default_cache_path: &Path,
     gpu: bool,
-    hash_mode: HashMode,
+    params: RomTreeParams,
 ) -> Result<PathBuf> {
     let pilout_hash = PILOUT_HASH;
 
     let n = RomRomTrace::<Goldilocks>::NUM_ROWS;
 
     let gpu_suffix = if gpu { "_gpu" } else { "" };
-    let rom_cache_file_name = format!(
-        "{}_{}_{}_{}_{}_{}{}.bin",
-        hash,
-        pilout_hash,
-        n,
-        hash_mode.file_tag(),
-        hash_mode.blowup_factor(),
-        hash_mode.merkle_tree_arity(),
-        gpu_suffix
-    );
+    let rom_cache_file_name =
+        format!("{}_{}_{}_{}{}.bin", hash, pilout_hash, n, params.file_tag(), gpu_suffix);
 
     Ok(default_cache_path.join(rom_cache_file_name))
 }
@@ -146,6 +182,23 @@ pub fn get_elf_bin_verkey_file_path_with_hash(
     );
 
     Ok(default_cache_path.join(rom_cache_file_name))
+}
+
+/// [`get_elf_bin_verkey_file_path_with_hash`] where a key is loaded: named after its ROM tree.
+pub(crate) fn get_elf_bin_verkey_file_path_with_params(
+    hash: &str,
+    default_cache_path: &Path,
+    params: RomTreeParams,
+) -> PathBuf {
+    let n = RomRomTrace::<Goldilocks>::NUM_ROWS;
+
+    default_cache_path.join(format!(
+        "{}_{}_{}_{}.verkey.bin",
+        hash,
+        PILOUT_HASH,
+        n,
+        params.file_tag()
+    ))
 }
 
 /// Create `path` (and any missing parents) if it does not already exist.
