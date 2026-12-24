@@ -4,7 +4,8 @@ use std::io;
 use std::path::Path;
 
 /// Hash `path` (a file, or a directory in sorted order): each file's path relative to `root`,
-/// length and bytes. Skips hidden entries and `target` directories; a missing path adds nothing.
+/// length and bytes. Skips hidden entries and `target` and `scripts` directories; a missing path
+/// adds nothing.
 pub fn hash_tree(hasher: &mut blake3::Hasher, root: &Path, path: &Path) -> io::Result<()> {
     if path.is_dir() {
         let mut entries: Vec<_> =
@@ -12,7 +13,7 @@ pub fn hash_tree(hasher: &mut blake3::Hasher, root: &Path, path: &Path) -> io::R
         entries.sort();
         for entry in entries {
             let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-            if name.starts_with('.') || (name == "target" && entry.is_dir()) {
+            if name.starts_with('.') || matches!(name, "target" | "scripts") {
                 continue;
             }
             hash_tree(hasher, root, &entry)?;

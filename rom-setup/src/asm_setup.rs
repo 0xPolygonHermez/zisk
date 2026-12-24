@@ -3,7 +3,7 @@ use anyhow::Result;
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::Mutex,
+    sync::OnceLock,
 };
 use zisk_common::ZiskPaths;
 use zisk_core::{
@@ -187,71 +187,54 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
     Ok(())
 }
 
-/// Change it (to a new random value, not a counter, so that two branches changing it conflict
-/// on merge) to force the ASM binaries to be regenerated when nothing [`asm_impl_id`] hashes
-/// has changed.
-const ASM_IMPL_SALT: &str = "06bce157e49cb823";
+/// What the ASM binaries are built from besides the assembly: the emulator, and the libraries it
+/// links with their headers. Relative to the parent of `emulator-asm`; an installed ZisK has only
+/// some of them.
+const ASM_SOURCES: &[&str] = &[
+    "emulator-asm/Makefile",
+    "emulator-asm/src",
+    "lib-c/c/src",
+    "lib-c/c/Makefile",
+    "lib-c/build.rs",
+    "lib-c/Cargo.toml",
+    "ziskclib/src",
+    "ziskclib/Cargo.toml",
+];
 
-/// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into
-/// this binary (its sources and features), the `emulator-asm` sources, the `lib-c` headers they
-/// include, and the libraries they link: the installed `.a` files, or in a workspace the
-/// sources of `lib-c` and `ziskclib` (the `.a` files there may not be rebuilt yet). Reads files
-/// only, so a build script can call it. Computed once per process.
-pub fn asm_impl_id() -> Result<String> {
-    static ID: Mutex<Option<String>> = Mutex::new(None);
-
-    let mut id = ID.lock().unwrap();
-    if let Some(id) = id.as_ref() {
-        return Ok(id.clone());
+/// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into this
+/// binary (its sources, this file included, and features), [`ASM_SOURCES`] and, installed, the
+/// libraries themselves (in a workspace they may not be rebuilt yet). Reads files only, so a
+/// build script can call it. Computed once per process.
+pub fn asm_impl_id() -> Result<&'static str> {
+    static ID: OnceLock<String> = OnceLock::new();
+    if let Some(id) = ID.get() {
+        return Ok(id);
     }
+
     let (emu_dir, source) = resolve_emulator_asm()?;
     let root = emu_dir.parent().context("emulator-asm has no parent directory")?;
     let mut hasher = blake3::Hasher::new();
-    hasher.update(ASM_IMPL_SALT.as_bytes());
     hasher.update(env!("ZISK_ASM_GENERATOR_HASH").as_bytes());
-    let features = format!("{:?}{:?}", zisk_core::BUILD_FEATURES, zisk_riscv::BUILD_FEATURES);
-    hasher.update(features.as_bytes());
-
-    let mut sources = vec!["emulator-asm/Makefile", "emulator-asm/src", "lib-c/c/src"];
-    match source {
-        EmulatorAsmSource::Workspace => {
-            sources.extend([
-                "lib-c/c/Makefile",
-                "lib-c/build.rs",
-                "lib-c/Cargo.toml",
-                "ziskclib/src",
-                "ziskclib/Cargo.toml",
-            ]);
-        }
-        EmulatorAsmSource::Installed => {
-            let ziskclib = &ZiskPaths::global().libziskclib;
-            let bin = ziskclib.parent().context("libziskclib.a has no parent directory")?;
-            for lib in [ziskclib.clone(), bin.join("libziskc.a")] {
-                hash_tree(&mut hasher, bin, &lib)
-                    .with_context(|| format!("Failed to hash {}", lib.display()))?;
-            }
+    let mut hash = |dir: &Path, name: &str| {
+        hash_tree(&mut hasher, dir, &dir.join(name))
+            .with_context(|| format!("Failed to hash {name} of {}", dir.display()))
+    };
+    for name in ASM_SOURCES {
+        hash(root, name)?;
+    }
+    if source == EmulatorAsmSource::Installed {
+        for name in ["libziskclib.a", "libziskc.a"] {
+            hash(&ZiskPaths::global().bin, name)?;
         }
     }
-    for rel in sources {
-        hash_tree(&mut hasher, root, &root.join(rel))
-            .with_context(|| format!("Failed to hash {rel}"))?;
-    }
-
-    let new_id = hasher.finalize().to_hex()[..16].to_string();
-    *id = Some(new_id.clone());
-    Ok(new_id)
+    Ok(ID.get_or_init(|| hasher.finalize().to_hex()[..16].to_string()))
 }
 
-/// Base filename of a program's ASM binaries: `{elf_hash}_{key}`, where the key hashes
-/// everything else they are generated from (memory layout, hints mode and [`asm_impl_id`]), so
-/// a change to any of them is a cache miss. The `-mt`/`-rh`/`-moh`/`-mol` suffixes are added
-/// where the files are generated and resolved.
+/// Base filename of a program's ASM binaries: the ELF hash, [`asm_impl_id`] and the hints mode, so
+/// a change to any of them is a cache miss. The `-mt`/`-rh`/`-moh`/`-mol` suffixes are added where
+/// the files are generated and resolved.
 pub fn asm_file_base(elf_hash: &str, hints: bool) -> Result<String> {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(crate::mem_config_tag().as_bytes());
-    hasher.update(&[hints as u8]);
-    hasher.update(asm_impl_id()?.as_bytes());
-    Ok(format!("{elf_hash}_{}", &hasher.finalize().to_hex()[..16]))
+    Ok(format!("{elf_hash}_{}{}", asm_impl_id()?, if hints { "-hints" } else { "" }))
 }
 
 /// Get the paths to all assembly binary files for a given ELF and output path

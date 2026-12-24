@@ -16,4 +16,11 @@ fn main() {
         let enabled = std::env::var_os(format!("CARGO_FEATURE_{}", feature.to_uppercase()));
         println!("cargo:{feature}={}", if enabled.is_some() { 1 } else { 0 });
     }
+
+    // And every enabled feature, for the key of the ASM binaries (see rom-setup's build.rs)
+    let mut features: Vec<_> = std::env::vars_os()
+        .filter_map(|(name, _)| Some(name.to_str()?.strip_prefix("CARGO_FEATURE_")?.to_owned()))
+        .collect();
+    features.sort();
+    println!("cargo:features={}", features.join(","));
 }
