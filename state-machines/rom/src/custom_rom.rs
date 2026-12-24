@@ -52,6 +52,11 @@ impl CustomRom {
     /// Builds a trace with one row per ROM instruction followed by the data rows, padding the
     /// tail with copies of the first row.
     fn build_trace<F: PrimeField64>(rom: &ZiskRom) -> RomResult<RomRomTrace<F>> {
+        // Each data row is one INIT claim per word, and rom_data.pil relies on every ROM address
+        // being initialized only once, so the sections must not overlap. Checked first, so a
+        // rejected ROM does not allocate the whole trace.
+        rom.check_data_sections().map_err(RomError::Custom)?;
+
         let buffer = vec![F::ZERO; RomRomTrace::<F>::NUM_ROWS * RomRomTrace::<F>::ROW_SIZE];
         let mut trace = RomRomTrace::new_from_vec(buffer)
             .map_err(|e| RomError::TraceConstruction(e.to_string()))?;
@@ -119,16 +124,10 @@ impl CustomRom {
         //   store_offset  = value[3] low  32 bits    jmp_offset1   = value[3] high 32 bits
         //   flags         = MEMORY_STORE_OP (2) for RAM or MEMORY_ROM_INIT_OP (4) for ROM
         //   is_data       = 1
+        // (The sections were checked before allocating the trace.)
         let mut data_row_index = rom.insts.len();
         let sections = rom.ro_data_64.iter().chain(rom.rw_data_64.iter());
         for section in sections {
-            if section.data.len() % 4 != 0 {
-                return Err(RomError::Custom(format!(
-                    "ro_data_64/rw_data_64 section at 0x{:x} has {} u64s; expected a multiple of 4",
-                    section.addr,
-                    section.data.len(),
-                )));
-            }
             let is_rom = section.addr >= ROM_ADDR && section.addr <= ROM_ADDR_MAX;
             let operation = if is_rom { MEMORY_ROM_INIT_OP } else { MEMORY_STORE_OP };
             for (chunk_idx, chunk) in section.data.chunks(4).enumerate() {
@@ -313,6 +312,16 @@ mod tests {
             assert_eq!(trace[index].a_offset_imm0, F::from_u64(0), "row {index}: a_offset_imm0");
             assert_eq!(trace[index].flags, F::from_u64(0), "row {index}: flags");
         }
+    }
+
+    /// Overlapping sections would emit two INIT claims for one address (see rom_data.pil)
+    #[test]
+    fn build_trace_rejects_overlapping_data_sections() {
+        let section = |data: u64| zisk_core::DataSection64 { addr: ROM_ADDR, data: vec![data; 4] };
+        let rom = ZiskRom { ro_data_64: vec![section(1), section(2)], ..Default::default() };
+
+        let err = CustomRom::build_trace::<F>(&rom).err().expect("overlapping sections");
+        assert!(err.to_string().contains("overlapping data sections"), "{err}");
     }
 
     #[test]

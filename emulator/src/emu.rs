@@ -138,19 +138,32 @@ impl<'a> Emu<'a> {
         if !options.with_memory_data {
             return ctx;
         }
-        // Create a new read section for every RO data entry of the rom
-        for section in &self.rom.ro_data_64 {
-            // Convert from DataSection64 to DataSection
-            let mut data_section = DataSection {
-                addr: section.addr,
-                data: Vec::with_capacity(section.data.len() * 8),
-            };
-            for value in &section.data {
-                data_section.data.extend_from_slice(&value.to_le_bytes());
+        // Create a read section for every run of adjacent RO data sections of the rom.
+        // An empty section holds no data, and a zero-length read section would sit among the
+        // others in the binary search of `Mem::read` without containing any address.
+        // Adjacent sections must form one read section for a load to read across their boundary,
+        // so they are merged here, in one pass over a view sorted by address (the ROM keeps its
+        // own order: it is that of the ROM trace rows). `add_read_section` could merge them too,
+        // but it scans every section added before for one that ends where the new one starts.
+        let mut ro_sections: Vec<_> =
+            self.rom.ro_data_64.iter().filter(|s| !s.data.is_empty()).collect();
+        ro_sections.sort_by_key(|s| s.addr);
+        let mut runs: Vec<DataSection> = Vec::new();
+        for section in ro_sections {
+            let adjacent =
+                runs.last().is_some_and(|run| run.addr + run.data.len() as u64 == section.addr);
+            if !adjacent {
+                runs.push(DataSection { addr: section.addr, data: Vec::new() });
             }
-
-            // Add the read section to the memory
-            ctx.inst_ctx.mem.add_read_section(data_section.addr, &data_section.data);
+            let run = runs.last_mut().unwrap();
+            run.data.reserve(section.data.len() * 8);
+            for value in &section.data {
+                run.data.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        // `add_read_section` copies the bytes, so each run is dropped once it is in memory
+        for run in runs {
+            ctx.inst_ctx.mem.add_read_section(run.addr, &run.data);
         }
 
         // Write the initial RAM data to the memory, as it will be used for the execution of the program (e.g. for jumps to code in the ROM, or for read-only data)
@@ -3109,5 +3122,55 @@ impl<'a> Emu<'a> {
             print!("fx{i}={r}={r:x} ");
         }
         println!();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zisk_core::{DataSection64, ZiskRom, ROM_ADDR};
+
+    /// An empty RO section holds no data: loaded as a zero-length read section inside another
+    /// one, it sat between the sections `Mem::read` binary-searches, and a load from the
+    /// enclosing section missed it
+    #[test]
+    fn empty_ro_sections_do_not_hide_data() {
+        let section = |addr, data: Vec<u64>| DataSection64 { addr, data };
+        let rom = ZiskRom {
+            ro_data_64: vec![
+                section(ROM_ADDR, vec![1, 2, 3, 4]),
+                section(ROM_ADDR + 16, vec![]),
+                section(ROM_ADDR + 24, vec![]),
+            ],
+            ..Default::default()
+        };
+        let mut emu = Emu::new(&rom);
+        let ctx = emu.create_emu_context(Vec::new(), &EmuOptions::default());
+
+        for (i, expected) in (1..=4).enumerate() {
+            assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 8 * i as u64, 8), expected);
+        }
+    }
+
+    /// Adjacent RO sections in reverse address order are valid (the ROM trace keeps their order),
+    /// but `add_read_section` only merges a section into one that ends where it starts: added as
+    /// they came they stayed apart, and a load across their boundary found neither
+    #[test]
+    fn reversed_adjacent_ro_sections_read_across_their_boundary() {
+        let section = |addr, data: Vec<u64>| DataSection64 { addr, data };
+        let rom = ZiskRom {
+            ro_data_64: vec![
+                section(ROM_ADDR + 32, vec![0x3333_3333_4444_4444, 6, 7, 8]),
+                section(ROM_ADDR, vec![1, 2, 3, 0x1111_1111_2222_2222]),
+            ],
+            ..Default::default()
+        };
+        let mut emu = Emu::new(&rom);
+        let ctx = emu.create_emu_context(Vec::new(), &EmuOptions::default());
+
+        // The high half of the last word of the first section, then the low half of the next
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 28, 8), 0x4444_4444_1111_1111);
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 24, 8), 0x1111_1111_2222_2222);
+        assert_eq!(ctx.inst_ctx.mem.read(ROM_ADDR + 32, 8), 0x3333_3333_4444_4444);
     }
 }
