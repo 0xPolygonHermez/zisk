@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use proofman_common::ProofCtx;
+use proofman_common::{ProofCtx, SetupCtx};
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::path::{Path, PathBuf};
 use zisk_common::ProgramVK;
@@ -7,19 +7,20 @@ use zisk_pil::RomRomTrace;
 
 use crate::{
     gen_elf_hash, get_elf_bin_file_path_with_hash, get_elf_bin_verkey_file_path_with_hash,
-    get_elf_data_hash, get_elf_vk, get_output_path, HashMode,
+    get_elf_bin_verkey_file_path_with_params, get_elf_data_hash, get_elf_vk, get_output_path,
+    HashMode, RomTreeParams,
 };
 
-fn validate_custom_commit_file_size(elf_bin_path: &Path, hash_mode: HashMode) -> Result<()> {
+fn validate_custom_commit_file_size(elf_bin_path: &Path, params: RomTreeParams) -> Result<()> {
     let n = RomRomTrace::<Goldilocks>::NUM_ROWS as u64;
     let n_cols = RomRomTrace::<Goldilocks>::ROW_SIZE as u64;
-    let n_extended = hash_mode.blowup_factor() * n;
+    let n_extended = params.blowup_factor * n;
     proofman_common::custom_commit_words_per_row(
         elf_bin_path,
         n,
         n_extended,
         n_cols,
-        hash_mode.merkle_tree_arity(),
+        params.merkle_tree_arity,
     )
     .map(|_| ())
     .map_err(|e| {
@@ -33,17 +34,17 @@ fn validate_custom_commit_file_size(elf_bin_path: &Path, hash_mode: HashMode) ->
 /// [`rom_merkle_setup`] first).
 pub fn get_rom_path<F: PrimeField64>(
     pctx: &ProofCtx<F>,
+    sctx: &SetupCtx<F>,
     elf_hash: &str,
     output_dir: &Option<PathBuf>,
-    hash_mode: HashMode,
 ) -> Result<PathBuf> {
     let output_path = get_output_path(output_dir)?;
+    let params = RomTreeParams::from_key(pctx, sctx)?;
 
-    let elf_bin_path =
-        get_elf_bin_file_path_with_hash(elf_hash, &output_path, pctx.gpu, hash_mode)?;
+    let elf_bin_path = get_elf_bin_file_path_with_hash(elf_hash, &output_path, pctx.gpu, params)?;
 
     let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_hash(elf_hash, &output_path, hash_mode)?;
+        get_elf_bin_verkey_file_path_with_params(elf_hash, &output_path, params);
 
     if !elf_bin_path.exists() || !elf_verkey_bin_path.exists() {
         return Err(anyhow::anyhow!(
@@ -64,6 +65,7 @@ pub fn get_rom_path<F: PrimeField64>(
 /// already exist, the cached verkey is returned instead of regenerating.
 pub fn rom_merkle_setup<F: PrimeField64>(
     pctx: &ProofCtx<F>,
+    sctx: &SetupCtx<F>,
     elf: &[u8],
     output_dir: &Option<PathBuf>,
     force: bool,
@@ -73,18 +75,21 @@ pub fn rom_merkle_setup<F: PrimeField64>(
 
     let elf_hash = get_elf_data_hash(elf);
 
-    let elf_bin_path =
-        get_elf_bin_file_path_with_hash(&elf_hash, &output_path, pctx.gpu, hash_mode)?;
+    // The ROM tree is one of the key's trees: its files are named after what the key says of
+    // the Rom air, which is what proofman builds the tree with.
+    let params = RomTreeParams::from_key(pctx, sctx)?;
+
+    let elf_bin_path = get_elf_bin_file_path_with_hash(&elf_hash, &output_path, pctx.gpu, params)?;
 
     let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_hash(&elf_hash, &output_path, hash_mode)?;
+        get_elf_bin_verkey_file_path_with_params(&elf_hash, &output_path, params);
 
     // A cached ROM that no longer matches the current layout (one written before the packed
     // custom-commit format, say) is a cache MISS, not an error: fall through and rebuild it.
     let reuse_cached = !force
         && elf_bin_path.exists()
         && elf_verkey_bin_path.exists()
-        && match validate_custom_commit_file_size(&elf_bin_path, hash_mode) {
+        && match validate_custom_commit_file_size(&elf_bin_path, params) {
             Ok(()) => true,
             Err(err) => {
                 tracing::info!("Regenerating ROM custom commit: {err}");
@@ -98,7 +103,7 @@ pub fn rom_merkle_setup<F: PrimeField64>(
         return Ok(ProgramVK { vk, hash_mode });
     }
 
-    let root = gen_elf_hash::<F>(pctx, elf, elf_bin_path.as_path(), hash_mode)?;
+    let root = gen_elf_hash::<F>(pctx, sctx, elf, elf_bin_path.as_path())?;
 
     tracing::info!("Root hash: {:?}", root);
 
