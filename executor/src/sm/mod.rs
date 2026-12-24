@@ -1,7 +1,7 @@
 //! Bundle types — `StateMachines<F>` wrapper enum + `StaticSMBundle<F>` registry.
 //!
 //! The bundle holds every constructed state machine the executor needs at
-//! **witness time** (`build_instance`, `configure_instances`, `set_rom`,
+//! **witness time** (`build_instance`, `configure_instances`,
 //! `park_rh_handle`). Plan-time counter/planner construction lives in this
 //! module too but goes through static dispatch ([`plan_sec`], the
 //! `ComponentPlanBuilder<F>` impls) and does not touch the bundle.
@@ -28,8 +28,7 @@ use zisk_pil::ZISK_AIRGROUP_ID;
 use zisk_asm_runner::AsmRunnerRH;
 use zisk_common::{LateJoinHandle, LateValue};
 
-use zisk_core::ZiskRom;
-use zisk_sm_rom::RomSM;
+use zisk_sm_rom::{RomSM, SharedRom};
 
 pub type SMType<F> = (SMAirType, StateMachines<F>);
 
@@ -66,8 +65,13 @@ pub struct StaticSMBundle<F: PrimeField64> {
 impl<F: PrimeField64> StaticSMBundle<F> {
     /// Construct the bundle with the built-in SMs (Rom, Mem, Binary,
     /// Arith, Dma) created internally + the caller-supplied precompiles.
-    pub fn new(std: Arc<Std<F>>, precompiles: Vec<(&'static [usize], Precompiles<F>)>) -> Self {
-        let sm: Vec<SMType<F>> = BuiltinSMs::all(std.clone())
+    /// The ROM SM reads the ROM from `zisk_rom`.
+    pub fn new(
+        std: Arc<Std<F>>,
+        precompiles: Vec<(&'static [usize], Precompiles<F>)>,
+        zisk_rom: SharedRom,
+    ) -> Self {
+        let sm: Vec<SMType<F>> = BuiltinSMs::all(std.clone(), zisk_rom)
             .into_iter()
             .map(|(ids, b)| (ids, StateMachines::Builtin(b)))
             .chain(precompiles.into_iter().map(|(air_ids, p)| {
@@ -96,15 +100,6 @@ impl<F: PrimeField64> StaticSMBundle<F> {
     /// whoever publishes the column. Set it before witness computation starts.
     pub fn set_frops_multiplicity_from_asm(&self, from_asm: bool) {
         zisk_core::frops::set_frops_multiplicity_from_asm(from_asm);
-    }
-
-    /// Sets the ROM for the `RomSM` in the bundle.
-    pub fn set_rom(&self, zisk_rom: Arc<ZiskRom>) -> ExecutorResult<()> {
-        match self.rom_sm() {
-            Some(rom_sm) => rom_sm.set_rom(zisk_rom)?,
-            None => return Err(ExecutorError::BundleComponentMissing { kind: "RomSM" }),
-        }
-        Ok(())
     }
 
     /// Parks this execution's ASM ROM-histogram runner on the `RomSM` in the bundle.

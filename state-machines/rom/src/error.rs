@@ -23,11 +23,6 @@ pub enum RomError {
     #[error("failed to construct custom ROM trace: {0}")]
     TraceConstruction(String),
 
-    /// The internal mutex protecting the parsed Zisk ROM is poisoned (another thread
-    /// panicked while holding it).
-    #[error("RomSM zisk_rom mutex poisoned")]
-    ZiskRomPoisoned,
-
     /// The assembly-runner histogram could not be served: its runner failed, panicked,
     /// or was never parked for this execution.
     #[error("ROM histogram unavailable: {0}")]

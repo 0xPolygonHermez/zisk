@@ -8540,6 +8540,7 @@ dependencies = [
 name = "zisk-sm-rom"
 version = "1.6.0-alpha"
 dependencies = [
+ "arc-swap",
  "proofman-common",
  "proofman-fields",
  "rayon",

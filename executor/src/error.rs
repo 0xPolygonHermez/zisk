@@ -132,10 +132,6 @@ pub enum ExecutorError {
     #[error(transparent)]
     MainSm(#[from] zisk_sm_main::MainSmError),
 
-    /// Forwarded error from `sm-rom` (ROM state-machine setup / planning).
-    #[error(transparent)]
-    Rom(#[from] zisk_sm_rom::RomError),
-
     /// Forwarded error from `ziskemu` (Rust emulator).
     #[error(transparent)]
     Emulator(#[from] ziskemu::ZiskEmulatorErr),
