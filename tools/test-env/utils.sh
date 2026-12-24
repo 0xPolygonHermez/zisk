@@ -346,8 +346,12 @@ ensure_submodules() {
 # (default) or reth.
 ZEC_GUEST_DEFAULT="ziskethone"
 
-# resolve_zec_guest: validate ZEC_GUEST and export ZEC_GUEST_DIR, ZEC_ELF and
-# ZEC_INPUTS for it. Call it after load_env.
+# resolve_zec_guest: validate ZEC_GUEST and export ZEC_GUEST_DIR, ZEC_ELF,
+# ZEC_INPUT_FORMAT and ZEC_INPUTS for it. Call it after load_env.
+#
+# zisk-eth-client keeps its inputs by format, not by guest: ziskethone reads
+# inputs/zeg0/*_zec_zeg0.bin, reth inputs/stateless/*_zec_stateless.bin. Older
+# branches without inputs/ are still read from the guest's own folder.
 #
 # ziskethone's ELF is committed in zisk-eth-client instead of being built here,
 # and its client emits no hints (`emits_hints() == false`), so ENABLE_HINTS is
@@ -361,19 +365,27 @@ resolve_zec_guest() {
         ziskethone)
             ZEC_GUEST_DIR="${repo_dir}/bin/guests/stateless-validator-ziskethone"
             ZEC_ELF="${ZEC_GUEST_DIR}/elf/zec-ziskethone.elf"
+            ZEC_INPUT_FORMAT="zeg0"
             ;;
         reth)
             ZEC_GUEST_DIR="${repo_dir}/bin/guests/stateless-validator-reth"
             ZEC_ELF="${ZEC_GUEST_DIR}/target/elf/riscv64ima-zisk-zkvm-elf/release/zec-reth"
+            ZEC_INPUT_FORMAT="stateless"
             ;;
         *)
             err "Unsupported ZEC_GUEST '${ZEC_GUEST}' (expected 'ziskethone' or 'reth')"
             return 1
             ;;
     esac
-    ZEC_INPUTS="${ZEC_GUEST_DIR}/inputs"
+    ZEC_INPUTS="${repo_dir}/inputs/${ZEC_INPUT_FORMAT}"
+    # Branches before inputs/ (develop-0.15.0) keep them next to each guest,
+    # suffixed with the guest's name.
+    if [[ ! -d "${repo_dir}/inputs" ]]; then
+        ZEC_INPUT_FORMAT="${ZEC_GUEST}"
+        ZEC_INPUTS="${ZEC_GUEST_DIR}/inputs"
+    fi
 
-    export ZEC_GUEST ZEC_GUEST_DIR ZEC_ELF ZEC_INPUTS
+    export ZEC_GUEST ZEC_GUEST_DIR ZEC_ELF ZEC_INPUT_FORMAT ZEC_INPUTS
 
     if [[ "${ZEC_GUEST}" == "ziskethone" ]]; then
         if [[ "${ENABLE_HINTS:-}" == "1" ]]; then
@@ -386,9 +398,9 @@ resolve_zec_guest() {
 }
 
 # zec_guest_inputs: retarget a comma-separated BLOCK_INPUTS_* variable, in place,
-# at the active guest. Every client's inputs come from the same blocks and differ
-# only in the suffix (mainnet_<block>_<txs>_<mgas>_zec_<client>.bin), so one
-# BLOCK_INPUTS_* value serves any ZEC_GUEST. A block with no input committed for
+# at the active guest's input format. Every format's inputs come from the same
+# blocks and differ only in the suffix (mainnet_<block>_<txs>_<mgas>_zec_<format>.bin),
+# so one BLOCK_INPUTS_* value serves any ZEC_GUEST. A block with no input committed for
 # the chosen guest is reported later by verify_files_exist.
 # Usage: zec_guest_inputs BLOCK_INPUTS_SINGLE
 zec_guest_inputs() {
@@ -403,9 +415,9 @@ zec_guest_inputs() {
     local out="" item retargeted
     for item in "${__items[@]}"; do
         retargeted=$(printf '%s' "${item}" \
-            | sed -E "s/_zec_[A-Za-z0-9]+\.bin$/_zec_${ZEC_GUEST}.bin/")
+            | sed -E "s/_zec_[A-Za-z0-9]+\.bin$/_zec_${ZEC_INPUT_FORMAT}.bin/")
         if [[ "${retargeted}" != "${item}" ]]; then
-            info "Retargeting input '${item}' -> '${retargeted}' (ZEC_GUEST=${ZEC_GUEST})"
+            info "Retargeting input '${item}' -> '${retargeted}' (ZEC_GUEST=${ZEC_GUEST}, format ${ZEC_INPUT_FORMAT})"
         fi
         out+="${out:+,}${retargeted}"
     done

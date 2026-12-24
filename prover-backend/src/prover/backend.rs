@@ -11,7 +11,7 @@ use proofman::{
     AggProofs, AggProofsRegister, ProofMan, ProvePhase, ProvePhaseInputs, ProvePhaseResult,
     SnarkProof, SnarkProtocol, SnarkWrapper, WitnessInfo,
 };
-use proofman_common::{ProofCtx, ProofOptions, RowInfo};
+use proofman_common::{ProofCtx, ProofOptions, RowInfo, SetupCtx};
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
 use proofman_verifier::VadcopFinalProof;
@@ -196,6 +196,10 @@ impl ProverBackend {
 
     pub fn get_pctx(&self) -> Result<Arc<ProofCtx<Goldilocks>>> {
         Ok(self.proofman.get_wcm().get_pctx())
+    }
+
+    pub fn get_sctx(&self) -> Result<Arc<SetupCtx<Goldilocks>>> {
+        Ok(self.proofman.get_wcm().get_sctx())
     }
 
     /// Hash family the loaded proving key was generated with (e.g. "blake3").
