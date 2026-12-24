@@ -124,16 +124,18 @@ uint64_t * op_counts_scratch = NULL;
 // The stamps of the RAM words, 16 bits each. What a stamp holds is the Mem-row rule, at
 // op_counts_mem_thunk in core/src/zisk_rom_2_asm.rs; one of another chunk counts as none, so
 // they need no reset at a chunk boundary. Their fixed address must match OP_COUNTS_STAMPS_ADDR
-// there, which says why it depends on the size of the RAM.
+// there, which says why it depends on the size of the RAM. The low address is the start of the
+// .zisk_region of the Makefile.
 #define OC_STAMPS_SIZE ((RAM_SIZE >> 3) * sizeof(uint16_t))
-#define OC_STAMPS_LOW_ADDR 0x10000000UL
+#define OC_STAMPS_LOW_ADDR (CONTROL_INPUT_ADDR - 0x08000000UL) // 0x17FFE000
+_Static_assert(OC_STAMPS_LOW_ADDR % OC_PAGE_SIZE == 0, "the low stamps are not page aligned");
 #ifdef RAM_2GB
 #define OC_STAMPS_ADDR 0x180000000UL
-_Static_assert(OC_STAMPS_LOW_ADDR + OC_STAMPS_SIZE > INPUT_ADDR, "the stamps fit below the input");
+_Static_assert(OC_STAMPS_LOW_ADDR + OC_STAMPS_SIZE > CONTROL_INPUT_ADDR, "the stamps fit below the control pages");
 _Static_assert((OC_STAMPS_ADDR >= RAM_ADDR + RAM_WINDOW_SIZE) && (OC_STAMPS_ADDR + OC_STAMPS_SIZE <= TRACE_ADDR), "the stamps do not fit between the RAM and the trace");
 #else
 #define OC_STAMPS_ADDR OC_STAMPS_LOW_ADDR
-_Static_assert((OC_STAMPS_ADDR >= CONTROL_OUTPUT_ADDR + CONTROL_OUTPUT_SIZE) && (OC_STAMPS_ADDR + OC_STAMPS_SIZE <= INPUT_ADDR), "the stamps do not fit below the input");
+_Static_assert(OC_STAMPS_ADDR + OC_STAMPS_SIZE <= CONTROL_INPUT_ADDR, "the stamps do not fit below the control pages");
 #endif
 static uint16_t * const stamps = (uint16_t *)OC_STAMPS_ADDR;
 // MemAlign operations of each chunk, by kind

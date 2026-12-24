@@ -130,14 +130,16 @@ build/dot_bf16.o: build/dot_bf16_asm.o build/dot_bf16_c.o
 	ld -r build/dot_bf16_asm.o build/dot_bf16_c.o -o $@
 
 # Regenerated when this Makefile changes, so a stale script never keeps an old .zisk_region.
-# The region spans from the control pages (0x0FF00000) to the end of the trace window
-# (TRACE_ADDR + TRACE_MAX_SIZE = 0xA00000000, constants.hpp), covering the input, the ROM, the
-# guard, the RAM and the traces.
+# The region spans from the op-counts stamps of the default RAM (OC_STAMPS_LOW_ADDR = 0x17FFE000,
+# op_counts.c), just below the control pages (0x1FFFE000, constants.hpp), to the end of the trace
+# window (TRACE_ADDR + TRACE_MAX_SIZE = 0xA00000000, constants.hpp), covering the stamps, the
+# control pages, the input, the ROM, the guard, the RAM and the traces. This executable must end
+# below it: its start bounds the size of a program, now about 380MB of code and branch table.
 build/zisk.ld: Makefile
 	mkdir -p build
 	ld --verbose 2>/dev/null | \
 	    awk '/^=+$$/{found++; next} found==1{print}' | \
-	    sed '/\/DISCARD\//i\  .zisk_region 0x0FF00000 (NOLOAD) : { . = . + 0x9F0100000; }' \
+	    sed '/\/DISCARD\//i\  .zisk_region 0x17FFE000 (NOLOAD) : { . = . + 0x9E8002000; }' \
 	    > build/zisk.ld
 
 # Compile the final executable
