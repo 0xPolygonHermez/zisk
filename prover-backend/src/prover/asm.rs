@@ -11,7 +11,7 @@ use proofman::{
 };
 use proofman_common::{
     initialize_logger, set_global_rank, ProofCtx, ProofOptions, ProofmanOptions, RankInfo, RowInfo,
-    VerboseMode,
+    SetupCtx, VerboseMode,
 };
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
@@ -306,9 +306,10 @@ impl AsmProver {
         zisk_rom: Arc<ZiskRom>,
         with_hints: bool,
         pctx: &ProofCtx<Goldilocks>,
+        sctx: &SetupCtx<Goldilocks>,
     ) {
         timer_start_info!(REGISTERING_PROGRAM);
-        let registered = get_rom_bin_path(pctx, program_id).and_then(|rom_bin_path| {
+        let registered = get_rom_bin_path(pctx, sctx, program_id).and_then(|rom_bin_path| {
             self.core_prover.backend.register_program(zisk_rom, &rom_bin_path, with_hints)
         });
         if let Err(e) = &registered {
@@ -346,7 +347,8 @@ impl AsmProver {
         self.core_prover.backend.reset()?;
 
         let pctx = self.core_prover.backend.get_pctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, program_id)?;
+        let sctx = self.core_prover.backend.get_sctx()?;
+        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
         self.core_prover.backend.register_program(rom, &rom_bin_path, with_hints)
     }
 
@@ -413,9 +415,10 @@ impl ProverEngine for AsmProver {
 
         self.core_prover.backend.forget_registered_program();
         let pctx = self.core_prover.backend.get_pctx()?;
+        let sctx = self.core_prover.backend.get_sctx()?;
 
         // Computes the verification key (VK) for an ELF: loads it from cache if present.
-        let program_vk = ensure_program_vk(&pctx, elf)?;
+        let program_vk = ensure_program_vk(&pctx, &sctx, elf)?;
 
         // Generate Zisk ROM from ELF
         let rv2zk = ZiskTranspiler::new(elf.elf());
@@ -506,7 +509,7 @@ impl ProverEngine for AsmProver {
             return Err(anyhow::anyhow!("Setup failed on another MPI rank"));
         }
 
-        self.register_set_up_program(&elf.program_id, rom_to_register, with_hints, &pctx);
+        self.register_set_up_program(&elf.program_id, rom_to_register, with_hints, &pctx, &sctx);
 
         self.current_with_hints.store(with_hints, Ordering::SeqCst);
         Ok(program_vk)
@@ -591,7 +594,8 @@ impl ProverEngine for AsmProver {
 
         self.current_with_hints.store(with_hints, Ordering::SeqCst);
         let pctx = self.core_prover.backend.get_pctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, program_id)?;
+        let sctx = self.core_prover.backend.get_sctx()?;
+        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
         self.core_prover.backend.register_program(rom, &rom_bin_path, with_hints)?;
         Ok(ProverJob::new(program_id.clone(), emulator_only, asm_job))
     }

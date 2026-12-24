@@ -63,6 +63,11 @@ main() {
     # Patch zisk-ethproofs Cargo.toml
     patch_cargo_dep "${ZISK_ETHPROOFS_CARGO_TOML}" "zisk-sdk"    "${ZISK_REPO_DIR}/sdk"               || return 1
     patch_cargo_dep "${ZISK_ETHPROOFS_CARGO_TOML}" "input"       "${ZISK_ETH_CLIENT_REPO_DIR}/crates/input"  || return 1
+    # It exposes the types of `input`: left on git it would bring a second, incompatible copy.
+    # Branches before 0.16.0 do not have it.
+    if grep -q "^input-gen-lib" "${ZISK_ETHPROOFS_CARGO_TOML}"; then
+        patch_cargo_dep "${ZISK_ETHPROOFS_CARGO_TOML}" "input-gen-lib" "${ZISK_ETH_CLIENT_REPO_DIR}/crates/input-gen" || return 1
+    fi
 
     # Patch zisk-eth-client Cargo.toml
     patch_cargo_dep "${ZEC_CARGO_TOML}" "zisk-sdk"            "${ZISK_REPO_DIR}/sdk"               || return 1
