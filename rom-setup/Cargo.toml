@@ -14,6 +14,8 @@ categories = { workspace = true }
 zisk-sm-rom = { workspace = true }
 zisk-common = { workspace = true }
 zisk-core = { workspace = true }
+# For its features, which build.rs reads
+zisk-riscv = { workspace = true }
 zisk-pil = { workspace = true }
 zisk-transpiler-common = { workspace = true }
 
@@ -21,6 +23,9 @@ tracing = { workspace = true }
 proofman-fields = { workspace = true }
 proofman-common = { workspace = true }
 anyhow = { workspace = true }
+blake3 = { workspace = true }
+
+[build-dependencies]
 blake3 = { workspace = true }
 
 [features]

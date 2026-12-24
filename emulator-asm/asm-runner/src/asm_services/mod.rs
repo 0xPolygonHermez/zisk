@@ -45,10 +45,9 @@
 //!
 //! # Cached binaries
 //!
-//! The services' binaries are generated from a program's ELF and cached under a name made of the
-//! ELF hash and the hints mode (in `zisk-rom-setup`). Clear the cache after a change to
-//! `emulator-asm` that alters how the binaries behave, or a binary built from the old sources is
-//! reused.
+//! The services' binaries are generated from a program's ELF and cached by `zisk-rom-setup` under a
+//! name made of the ELF hash, the emulator implementation (`asm_impl_id`) and the hints mode, so a
+//! change to `emulator-asm` regenerates them.
 //!
 //! # Tests
 //!

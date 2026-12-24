@@ -3,6 +3,7 @@ use anyhow::Result;
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::OnceLock,
 };
 use zisk_common::ZiskPaths;
 use zisk_core::{
@@ -13,6 +14,7 @@ use zisk_transpiler_common::ZiskTranspiler;
 
 use crate::get_elf_data_hash;
 use crate::get_elf_data_hash_from_path;
+use crate::tree_hash::hash_tree;
 
 fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut current = Some(start);
@@ -35,7 +37,7 @@ fn find_workspace_root(start: &Path) -> Option<PathBuf> {
 }
 
 /// Where the `emulator-asm` toolchain used to build ASM binaries comes from.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EmulatorAsmSource {
     /// The `emulator-asm` sources found in the current cargo workspace (built
     /// on demand). Preferred during local development.
@@ -185,22 +187,54 @@ pub fn ensure_ziskclib(emu_dir: &Path, source: EmulatorAsmSource) -> Result<()> 
     Ok(())
 }
 
-/// Base filename for a program's ASM artifacts.
-///
-/// Content-addressed by the ELF hash and the hints mode — the same ELF always maps to the same
-/// artifacts regardless of the program name, so a given hash is generated once. The
-/// name says nothing about which `emulator-asm` sources built the binary, so a
-/// change to those sources needs the cache cleared.
-///
-/// The single definition of the base name. The `-mt`/`-rh`/`-mo` suffixes are added
-/// where the files are generated and resolved.
-pub fn asm_file_base(hash: &str, hints: bool) -> String {
-    let tag = crate::mem_config_tag();
-    if hints {
-        format!("{hash}{tag}-hints")
-    } else {
-        format!("{hash}{tag}")
+/// What the ASM binaries are built from besides the assembly: the emulator, and the libraries it
+/// links with their headers. Relative to the parent of `emulator-asm`; an installed ZisK has only
+/// some of them.
+const ASM_SOURCES: &[&str] = &[
+    "emulator-asm/Makefile",
+    "emulator-asm/src",
+    "lib-c/c/src",
+    "lib-c/c/Makefile",
+    "lib-c/build.rs",
+    "lib-c/Cargo.toml",
+    "ziskclib/src",
+    "ziskclib/Cargo.toml",
+];
+
+/// Id of what builds the ASM binaries besides the ELF: the assembly generator compiled into this
+/// binary (its sources, this file included, and features), [`ASM_SOURCES`] and, installed, the
+/// libraries themselves (in a workspace they may not be rebuilt yet). Reads files only, so a
+/// build script can call it. Computed once per process.
+pub fn asm_impl_id() -> Result<&'static str> {
+    static ID: OnceLock<String> = OnceLock::new();
+    if let Some(id) = ID.get() {
+        return Ok(id);
     }
+
+    let (emu_dir, source) = resolve_emulator_asm()?;
+    let root = emu_dir.parent().context("emulator-asm has no parent directory")?;
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(env!("ZISK_ASM_GENERATOR_HASH").as_bytes());
+    let mut hash = |dir: &Path, name: &str| {
+        hash_tree(&mut hasher, dir, &dir.join(name))
+            .with_context(|| format!("Failed to hash {name} of {}", dir.display()))
+    };
+    for name in ASM_SOURCES {
+        hash(root, name)?;
+    }
+    if source == EmulatorAsmSource::Installed {
+        for name in ["libziskclib.a", "libziskc.a"] {
+            hash(&ZiskPaths::global().bin, name)?;
+        }
+    }
+    Ok(ID.get_or_init(|| hasher.finalize().to_hex()[..16].to_string()))
+}
+
+/// Base filename of a program's ASM binaries: the ELF hash, [`asm_impl_id`] and the hints mode, so
+/// a change to any of them is a cache miss. The `-mt`/`-rh`/`-moh`/`-mol` suffixes are added where
+/// the files are generated and resolved.
+pub fn asm_file_base(elf_hash: &str, hints: bool) -> Result<String> {
+    Ok(format!("{elf_hash}_{}{}", asm_impl_id()?, if hints { "-hints" } else { "" }))
 }
 
 /// Get the paths to all assembly binary files for a given ELF and output path
@@ -210,7 +244,7 @@ pub fn get_assembly_file_paths(
     hints: bool,
 ) -> Result<Vec<PathBuf>> {
     let elf_hash = get_elf_data_hash_from_path(elf)?;
-    Ok(get_assembly_file_paths_from_id(&elf_hash, output_path, hints).to_vec())
+    Ok(get_assembly_file_paths_from_id(&elf_hash, output_path, hints)?.to_vec())
 }
 
 /// Variant of [`get_assembly_file_paths`] that takes the ELF hash directly
@@ -220,14 +254,14 @@ pub fn get_assembly_file_paths_from_id(
     elf_hash: &str,
     output_path: &Path,
     hints: bool,
-) -> [PathBuf; 4] {
-    let base = asm_file_base(elf_hash, hints);
-    [
+) -> Result<[PathBuf; 4]> {
+    let base = asm_file_base(elf_hash, hints)?;
+    Ok([
         output_path.join(format!("{base}-mt.bin")),
         output_path.join(format!("{base}-rh.bin")),
         output_path.join(format!("{base}-moh.bin")),
         output_path.join(format!("{base}-mol.bin")),
-    ]
+    ])
 }
 
 /// Check if all assembly binary files exist for a given ELF and output path
@@ -279,7 +313,7 @@ pub fn generate_assembly(
         anyhow::bail!("ROM file is not a valid ELF or WebAssembly file");
     }
 
-    let base = asm_file_base(&elf_hash, hints);
+    let base = asm_file_base(&elf_hash, hints)?;
 
     let bin_mt_file = output_path.join(format!("{base}-mt.bin"));
     let bin_rh_file = output_path.join(format!("{base}-rh.bin"));
