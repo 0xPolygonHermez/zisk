@@ -116,7 +116,8 @@ impl ProgramSetupCmd {
         rom_merkle_setup::<Goldilocks>(
             &pctx,
             &sctx,
-            guest_program.elf(),
+            guest_program.hash(),
+            &guest_program.transpile()?,
             &self.output_dir,
             true,
             hash_mode,

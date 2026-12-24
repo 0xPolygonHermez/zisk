@@ -8550,7 +8550,6 @@ dependencies = [
  "zisk-core",
  "zisk-pil",
  "zisk-sm-mem-common",
- "zisk-transpiler-common",
 ]
 
 [[package]]

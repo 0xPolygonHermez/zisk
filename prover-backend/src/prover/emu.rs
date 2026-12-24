@@ -6,7 +6,7 @@ use crate::{
     prover::{ProverBackend, ProverEngine, ProverJob, ZiskBackend, ZiskProver},
     ExecuteOutput, ProveOutput, VerifyConstraintsOutput, ZiskAggPhaseResult, ZiskPhaseResult,
 };
-use crate::{ensure_program_vk, get_rom_bin_path, BackendProverOpts};
+use crate::{ensure_program_vk, BackendProverOpts};
 use proofman::{
     AggProofs, AggProofsRegister, ProofMan, ProvePhase, ProvePhaseInputs, SnarkWrapper, WitnessInfo,
 };
@@ -25,7 +25,6 @@ use zisk_common::{
 use zisk_core::ZiskRom;
 use zisk_executor::{HostMemoryMargin, ZiskExecutor};
 use zisk_precomp_hints::HintsProcessor;
-use zisk_transpiler_common::ZiskTranspiler;
 
 use anyhow::Result;
 
@@ -59,7 +58,7 @@ impl<'a> EmuSetupBuilder<'a> {
 /// ELF parsing.
 pub struct EmuProver {
     pub(crate) core_prover: EmuCoreProver,
-    program_cache: Arc<RwLock<HashMap<ProgramId, Arc<ZiskRom>>>>,
+    program_cache: RwLock<HashMap<ProgramId, (Arc<ZiskRom>, PathBuf)>>,
 }
 
 impl EmuProver {
@@ -87,7 +86,7 @@ impl EmuProver {
             memory_margin,
         )?;
 
-        let program_cache = Arc::new(RwLock::new(HashMap::new()));
+        let program_cache = RwLock::new(HashMap::new());
 
         Ok(Self { core_prover, program_cache })
     }
@@ -110,14 +109,11 @@ impl ProverEngine for EmuProver {
         let pctx = self.core_prover.backend.get_pctx()?;
         let sctx = self.core_prover.backend.get_sctx()?;
 
-        let program_vk = ensure_program_vk(&pctx, &sctx, elf)?;
+        let zisk_rom = Arc::new(elf.transpile()?);
+        let (program_vk, rom_bin_path) = ensure_program_vk(&pctx, &sctx, elf, &zisk_rom)?;
 
-        let rv2zk = ZiskTranspiler::new(elf.elf());
-
-        let zisk_rom = rv2zk.run().unwrap_or_else(|e| panic!("Application error: {e}"));
-        let zisk_rom = Arc::new(zisk_rom);
-
-        self.program_cache.write().unwrap().insert(elf.program_id.clone(), zisk_rom);
+        let entry = (zisk_rom, rom_bin_path);
+        self.program_cache.write().unwrap().insert(elf.program_id.clone(), entry);
         Ok(program_vk)
     }
 
@@ -138,17 +134,17 @@ impl ProverEngine for EmuProver {
     }
 
     fn begin_job_for(&self, program_id: &ProgramId, _with_hints: bool) -> Result<ProverJob> {
-        let rom = self
+        let (rom, rom_bin_path) = self
             .program_cache
             .read()
             .ok()
             .and_then(|cache| cache.get(program_id).cloned())
             .ok_or_else(|| {
-            anyhow::anyhow!("Program '{}' not found in cache. Call setup() first.", program_id.name)
-        })?;
-        let pctx = self.core_prover.backend.get_pctx()?;
-        let sctx = self.core_prover.backend.get_sctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
+                anyhow::anyhow!(
+                    "Program '{}' not found in cache. Call setup() first.",
+                    program_id.name
+                )
+            })?;
         self.core_prover.backend.register_program(rom, &rom_bin_path, false)?;
         Ok(ProverJob::new(program_id.clone(), false, None))
     }

@@ -198,8 +198,8 @@ pub struct Coordinator {
     /// timestamp the worker was parked, used by the stuck-recovery sweep
     /// to evict workers that never confirm.
     pending_recovery: RwLock<HashMap<WorkerId, DateTime<Utc>>>,
-    /// When each program's setup was last sent to each worker, until the worker acks it: for
-    /// the setup's duration.
+    /// When each setup job was sent to each worker, until the worker acks it: for the setup's
+    /// duration, and to keep the worker `SettingUp` until it has acked them all.
     setups_sent: RwLock<HashMap<(WorkerId, String), Instant>>,
     /// The last telemetry each worker reported, bounded, and when it arrived.
     worker_telemetry: RwLock<HashMap<WorkerId, (Instant, zisk_cluster_common::WorkerTelemetryDto)>>,
@@ -607,7 +607,7 @@ impl Coordinator {
                 with_hints,
                 emulator_only,
             });
-            self.note_setup_sent(worker_id, hash_id).await;
+            self.note_setup_sent(worker_id, job_id.as_str()).await;
             if let Err(e) = self.workers_pool.send_message(worker_id, msg).await {
                 warn!("[Setup] Failed to send SetupProgram to worker {}: {}", worker_id, e);
                 self.setup_pending.write().await.entry(job_id.clone()).and_modify(|s| {
@@ -920,7 +920,7 @@ impl Coordinator {
                 with_hints: key.with_hints,
                 emulator_only: key.emulator_only,
             });
-            self.note_setup_sent(&worker_id, &key.hash_id).await;
+            self.note_setup_sent(&worker_id, job_id.as_str()).await;
             if let Err(e) = self.workers_pool.send_message(&worker_id, msg).await {
                 // Unreachable: drop from pending + disconnect so it can't hang the
                 // entry (same failed-send handling as `setup_program`).
@@ -3472,6 +3472,120 @@ mod tests {
         let pending = coordinator.setup_pending.read().await;
         let tracked = pending.values().any(|s| s.pending.contains(&late_id));
         assert!(tracked, "back-filled worker must be tracked in setup_pending");
+    }
+
+    /// Records `elf` as set up on the cluster under VK `[1]`.
+    async fn record_setup(coordinator: &Coordinator, elf: &[u8]) -> SetupKey {
+        let hash_id = coordinator.register_guest_program(elf.to_vec()).unwrap();
+        let key = SetupKey::new(hash_id, false, false);
+        let setup =
+            ActiveSetup { program_name: "p".into(), vk: vec![1], hash_mode: "blake3".into() };
+        coordinator.active_setups.write().await.insert(key.clone(), setup);
+        key
+    }
+
+    async fn ack_setup(
+        coordinator: &Coordinator,
+        worker_id: &WorkerId,
+        (job_id, hash_id): &(String, String),
+        vk: u8,
+    ) -> Option<WorkerState> {
+        let ack = zisk_cluster_common::SetupProgramAckDto {
+            job_id: job_id.clone(),
+            worker_id: worker_id.clone(),
+            hash_id: hash_id.clone(),
+            success: true,
+            error_message: None,
+            vk: vec![vk],
+            hash_mode: "blake3".into(),
+        };
+        coordinator.handle_stream_setup_program_ack(ack).await.unwrap();
+        coordinator.workers_pool.worker_state(worker_id).await
+    }
+
+    /// Registers `worker_id` as a new process; returns the (job id, hash id) of the setups it
+    /// is sent.
+    async fn register_afresh(
+        coordinator: &Coordinator,
+        worker_id: &WorkerId,
+    ) -> Vec<(String, String)> {
+        let (sender, messages) = MockMessageSender::new();
+        let req = zisk_cluster_common::WorkerRegisterRequestDto {
+            worker_id: worker_id.clone(),
+            aggregation_arity: 2,
+            snark_protocol: None,
+            compute_capacity: 1u32.into(),
+            previous_exit: None,
+        };
+        let (accepted, msg, first, _) =
+            coordinator.handle_stream_registration(req, Box::new(sender)).await;
+        assert!(accepted, "{msg}");
+        let rest =
+            std::mem::take(&mut *messages.lock().unwrap()).into_iter().filter_map(|m| match m {
+                CoordinatorMessageDto::SetupProgram(setup) => Some(setup),
+                _ => None,
+            });
+        first.into_iter().chain(rest).map(|s| (s.job_id, s.hash_id)).collect()
+    }
+
+    /// A late worker whose setup differs from the cluster's record is parked, not made `Ready`,
+    /// and does not replace the record.
+    #[tokio::test]
+    async fn test_backfill_rejects_mismatched_setup() {
+        use crate::test_utils::register_test_worker;
+
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let key = record_setup(&coordinator, b"backfill-mismatch-elf").await;
+        let (peer, _msgs) = register_test_worker(&coordinator.workers_pool, "peer").await;
+        coordinator.workers_pool.mark_worker_with_state(&peer, WorkerState::Ready).await.unwrap();
+        let (late, _msgs) = register_test_worker(&coordinator.workers_pool, "late").await;
+        coordinator.backfill_setup_to_idle(&key, "p").await;
+        let job_id = coordinator.setup_pending.read().await.keys().next().unwrap().as_string();
+
+        let state = ack_setup(&coordinator, &late, &(job_id, key.hash_id.clone()), 2).await;
+        assert_eq!(state, Some(WorkerState::Idle));
+        assert_eq!(coordinator.active_setups.read().await[&key].vk, [1]);
+    }
+
+    /// A registering worker is sent every program: it is `Ready` only once it has set them all
+    /// up, and parked if any differs from the cluster's, also the last.
+    #[tokio::test]
+    async fn test_replayed_setups_are_all_checked_before_ready() {
+        use crate::test_utils::register_test_worker;
+
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        record_setup(&coordinator, b"replay-elf-a").await;
+        record_setup(&coordinator, b"replay-elf-b").await;
+        let (peer, _msgs) = register_test_worker(&coordinator.workers_pool, "peer").await;
+        coordinator.workers_pool.mark_worker_with_state(&peer, WorkerState::Ready).await.unwrap();
+
+        let w = WorkerId::from("w".to_string());
+        for (vk, state) in [(1, WorkerState::Ready), (2, WorkerState::Idle)] {
+            let sent = register_afresh(&coordinator, &w).await;
+            assert_eq!(sent.len(), 2);
+            let after_first = ack_setup(&coordinator, &w, &sent[0], 1).await;
+            assert_eq!(after_first, Some(WorkerState::SettingUp));
+            assert_eq!(ack_setup(&coordinator, &w, &sent[1], vk).await, Some(state));
+        }
+        assert_eq!(coordinator.active_setups.read().await.len(), 2);
+    }
+
+    /// Once the whole fleet is upgraded, a record of the old one is not held against it:
+    /// setting the program up again reaches the workers.
+    #[tokio::test]
+    async fn test_setup_of_an_upgraded_fleet_is_done_again() {
+        let coordinator = Coordinator::new(test_config_with(|_| {}));
+        let key = record_setup(&coordinator, b"upgraded-fleet-elf").await;
+        let w = WorkerId::from("w".to_string());
+        let sent = register_afresh(&coordinator, &w).await;
+        assert_eq!(ack_setup(&coordinator, &w, &sent[0], 2).await, Some(WorkerState::Ready));
+
+        let job_id =
+            coordinator.setup_program(&key.hash_id, "p".into(), false, false).await.unwrap();
+        let state = coordinator.workers_pool.worker_state(&w).await;
+        assert_eq!(state, Some(WorkerState::SettingUp));
+        ack_setup(&coordinator, &w, &(job_id.as_string(), key.hash_id.clone()), 2).await;
+        assert_eq!(coordinator.active_setups.read().await[&key].vk, [2]);
     }
 
     /// Back-fill must refuse while a worker is `Computing`: flipping an Idle

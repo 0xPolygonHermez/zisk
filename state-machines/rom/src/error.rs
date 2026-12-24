@@ -6,10 +6,6 @@ use zisk_common::LateValueError;
 /// Errors produced by this crate.
 #[derive(Debug, Error)]
 pub enum RomError {
-    /// The ELF could not be transpiled into a `ZiskRom`.
-    #[error("failed to transpile ELF to ZiskRom: {0}")]
-    ElfTranspile(String),
-
     /// The transpiled ROM has more instructions than the custom ROM trace can hold.
     #[error("the generated ROM has {len} instructions, which exceeds the maximum supported by the custom ROM trace ({max_len} instructions); please review zisk.pil and increase the ROM trace size accordingly")]
     RomTooLarge {

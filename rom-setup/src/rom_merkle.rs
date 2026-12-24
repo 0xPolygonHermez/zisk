@@ -1,14 +1,15 @@
 use anyhow::{Context, Result};
-use proofman_common::{ProofCtx, SetupCtx};
+use proofman_common::{write_custom_commit_trace, ProofCtx, SetupCtx};
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::path::{Path, PathBuf};
 use zisk_common::ProgramVK;
+use zisk_core::ZiskRom;
 use zisk_pil::RomRomTrace;
+use zisk_sm_rom::CustomRom;
 
 use crate::{
-    gen_elf_hash, get_elf_bin_file_path_with_hash, get_elf_bin_verkey_file_path_with_hash,
-    get_elf_bin_verkey_file_path_with_params, get_elf_data_hash, get_elf_vk, get_output_path,
-    HashMode, RomTreeParams,
+    get_elf_bin_verkey_file_path_with_hash, get_elf_data_hash, get_elf_vk, get_output_path,
+    rom_key, HashMode, RomTreeParams,
 };
 
 fn validate_custom_commit_file_size(elf_bin_path: &Path, params: RomTreeParams) -> Result<()> {
@@ -28,67 +29,36 @@ fn validate_custom_commit_file_size(elf_bin_path: &Path, params: RomTreeParams) 
     })
 }
 
-/// Resolve the path of the cached ROM custom-commit binary for `elf_hash`.
+/// Perform the ROM Merkle setup for `rom`, transpiled from the ELF with hash `elf_hash`, and
+/// return its program verification key and the path of its custom commit.
 ///
-/// Errors if the ROM binary or its verkey file has not been generated yet (run
-/// [`rom_merkle_setup`] first).
-pub fn get_rom_path<F: PrimeField64>(
-    pctx: &ProofCtx<F>,
-    sctx: &SetupCtx<F>,
-    elf_hash: &str,
-    output_dir: &Option<PathBuf>,
-) -> Result<PathBuf> {
-    let output_path = get_output_path(output_dir)?;
-    let params = RomTreeParams::from_key(pctx, sctx)?;
-
-    let elf_bin_path = get_elf_bin_file_path_with_hash(elf_hash, &output_path, pctx.gpu, params)?;
-
-    let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_params(elf_hash, &output_path, params);
-
-    if !elf_bin_path.exists() || !elf_verkey_bin_path.exists() {
-        return Err(anyhow::anyhow!(
-            "ROM files not found for ELF hash {}. Expected paths: {:?} and {:?}",
-            elf_hash,
-            elf_bin_path,
-            elf_verkey_bin_path
-        ));
-    }
-
-    Ok(elf_bin_path)
-}
-/// Perform the ROM Merkle setup for `elf` and return its program verification
-/// key.
-///
-/// Builds the ROM custom commit and derives the verkey from its Merkle root,
-/// writing both to the cache. When `force` is false and valid cached artifacts
-/// already exist, the cached verkey is returned instead of regenerating.
+/// Builds the ROM custom commit, whose Merkle root is the verkey, and writes both to the
+/// cache. When `force` is false and a valid custom commit of the same ROM is already there, it
+/// is used instead of regenerating it.
 pub fn rom_merkle_setup<F: PrimeField64>(
     pctx: &ProofCtx<F>,
     sctx: &SetupCtx<F>,
-    elf: &[u8],
+    elf_hash: &str,
+    rom: &ZiskRom,
     output_dir: &Option<PathBuf>,
     force: bool,
     hash_mode: HashMode,
-) -> Result<ProgramVK, anyhow::Error> {
+) -> Result<(ProgramVK, PathBuf)> {
     let output_path = get_output_path(output_dir)?;
 
-    let elf_hash = get_elf_data_hash(elf);
-
-    // The ROM tree is one of the key's trees: its files are named after what the key says of
+    // The ROM tree is one of the key's trees: its file is named after what the key says of
     // the Rom air, which is what proofman builds the tree with.
     let params = RomTreeParams::from_key(pctx, sctx)?;
 
-    let elf_bin_path = get_elf_bin_file_path_with_hash(&elf_hash, &output_path, pctx.gpu, params)?;
-
-    let elf_verkey_bin_path =
-        get_elf_bin_verkey_file_path_with_params(&elf_hash, &output_path, params);
+    let trace: Vec<F> = CustomRom::build_trace::<F>(rom)?.get_buffer();
+    let gpu_suffix = if pctx.gpu { "_gpu" } else { "" };
+    let elf_bin_path =
+        output_path.join(format!("{elf_hash}_{}{gpu_suffix}.bin", rom_key(&trace, params)));
 
     // A cached ROM that no longer matches the current layout (one written before the packed
     // custom-commit format, say) is a cache MISS, not an error: fall through and rebuild it.
     let reuse_cached = !force
         && elf_bin_path.exists()
-        && elf_verkey_bin_path.exists()
         && match validate_custom_commit_file_size(&elf_bin_path, params) {
             Ok(()) => true,
             Err(err) => {
@@ -97,25 +67,29 @@ pub fn rom_merkle_setup<F: PrimeField64>(
             }
         };
 
-    if reuse_cached {
-        let vk = get_elf_vk(elf_verkey_bin_path.as_path())?
-            .ok_or_else(|| anyhow::anyhow!("Failed to read existing verkey file"))?;
-        return Ok(ProgramVK { vk, hash_mode });
+    if !reuse_cached {
+        let mut trace = RomRomTrace::<F>::new_from_vec(trace)?;
+        // Renamed once complete, so that what an interrupted setup leaves is not reused.
+        let partial_path = elf_bin_path.with_extension(format!("{}.tmp", std::process::id()));
+        let root = write_custom_commit_trace(pctx, sctx, &mut trace, &partial_path)?;
+        std::fs::rename(&partial_path, &elf_bin_path)?;
+        tracing::info!("Root hash: {:?}", root);
     }
 
-    let root = gen_elf_hash::<F>(pctx, sctx, elf, elf_bin_path.as_path())?;
+    // The file starts with the root, whose words may not be canonical.
+    let root = get_elf_vk(&elf_bin_path)?.context("The ROM custom commit is gone")?;
+    let vk: Vec<u64> = root.iter().map(|&w| F::from_u64(w).as_canonical_u64()).collect();
 
-    tracing::info!("Root hash: {:?}", root);
+    // For `rom_merkle_setup_verkey`, which has no ROM to name the commit after.
+    let verkey_path = get_elf_bin_verkey_file_path_with_hash(elf_hash, &output_path, hash_mode)?;
+    if get_elf_vk(&verkey_path).ok().flatten().as_ref() != Some(&vk) {
+        std::fs::write(&verkey_path, vk.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>())?;
+    }
 
-    let vk: Vec<u64> = root.iter().map(|x| x.as_canonical_u64()).collect();
-
-    let vk_bytes: Vec<u8> = vk.iter().flat_map(|w| w.to_le_bytes()).collect();
-    std::fs::write(&elf_verkey_bin_path, &vk_bytes)?;
-
-    Ok(ProgramVK { vk, hash_mode })
+    Ok((ProgramVK { vk, hash_mode }, elf_bin_path))
 }
 
-/// Read the program verification key for `elf` from the cache.
+/// Read the program verification key for `elf` from the cache: that of its last setup.
 ///
 /// Unlike [`rom_merkle_setup`], this never regenerates: it errors if the verkey
 /// file does not already exist.
