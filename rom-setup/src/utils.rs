@@ -1,8 +1,6 @@
 use anyhow::{Context, Result};
 use proofman_common::hash_family::CommitmentHash;
-use proofman_common::{
-    write_custom_commit_trace, ProofCtx, ProofmanError, ProofmanResult, SetupCtx,
-};
+use proofman_common::{ProofCtx, ProofmanError, ProofmanResult, SetupCtx};
 use proofman_fields::{Goldilocks, PrimeField64};
 use std::fs;
 use std::fs::File;
@@ -11,7 +9,6 @@ use std::path::{Path, PathBuf};
 use zisk_common::{ZiskPaths, PROGRAM_VK_LEN};
 use zisk_core::{MAX_INPUT_SIZE, RAM_SIZE};
 use zisk_pil::{RomRomTrace, PILOUT_HASH};
-use zisk_sm_rom::CustomRom;
 
 pub use zisk_common::HashMode;
 
@@ -69,30 +66,19 @@ impl RomTreeParams {
             merkle_tree_arity: stark_struct.merkle_tree_arity,
         })
     }
-
-    fn file_tag(&self) -> String {
-        format!(
-            "{}_{}_{}",
-            self.commitment_hash.as_str(),
-            self.blowup_factor,
-            self.merkle_tree_arity
-        )
-    }
 }
 
-/// Build the ROM custom-commit trace for `elf`, write it to `rom_buffer_path`,
-/// and return its Merkle root (the raw material for the verkey). proofman
-/// shapes the tree from the Rom air in the key.
-pub fn gen_elf_hash<F: PrimeField64>(
-    pctx: &ProofCtx<F>,
-    sctx: &SetupCtx<F>,
-    elf: &[u8],
-    rom_buffer_path: &Path,
-) -> ProofmanResult<Vec<F>> {
-    let mut custom_rom_trace =
-        CustomRom::build::<F>(elf).map_err(|e| ProofmanError::InvalidParameters(e.to_string()))?;
-
-    write_custom_commit_trace(pctx, sctx, &mut custom_rom_trace, rom_buffer_path)
+/// Key of the cached tree of a ROM: a hash of all that determines it, which is its trace, the PIL
+/// and the shape of the tree. A change to the transpiler or to the trace layout is then a cache
+/// miss.
+pub(crate) fn rom_key<F: PrimeField64>(trace: &[F], params: RomTreeParams) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(format!("{PILOUT_HASH}_{params:?}").as_bytes());
+    for chunk in trace.chunks(1 << 13) {
+        let words = chunk.iter().flat_map(|x| x.as_canonical_u64().to_le_bytes());
+        hasher.update(&words.collect::<Vec<u8>>());
+    }
+    hasher.finalize().to_hex()[..32].to_string()
 }
 
 /// Read a verification key (a `PROGRAM_VK_LEN` array of little-endian `u64`s)
@@ -138,30 +124,8 @@ pub fn mem_config_tag() -> String {
     format!("_in{}m_ram{}m", MAX_INPUT_SIZE >> 20, RAM_SIZE >> 20)
 }
 
-/// Build the cache path of the ROM custom-commit binary for `hash`.
-///
-/// The filename encodes the ELF hash, PILOUT hash, row count, and the tree's
-/// parameters (plus a `_gpu` suffix when `gpu` is set), so incompatible setups
-/// never collide.
-pub fn get_elf_bin_file_path_with_hash(
-    hash: &str,
-    default_cache_path: &Path,
-    gpu: bool,
-    params: RomTreeParams,
-) -> Result<PathBuf> {
-    let pilout_hash = PILOUT_HASH;
-
-    let n = RomRomTrace::<Goldilocks>::NUM_ROWS;
-
-    let gpu_suffix = if gpu { "_gpu" } else { "" };
-    let rom_cache_file_name =
-        format!("{}_{}_{}_{}{}.bin", hash, pilout_hash, n, params.file_tag(), gpu_suffix);
-
-    Ok(default_cache_path.join(rom_cache_file_name))
-}
-
-/// Build the cache path of the verkey (`.verkey.bin`) file for `hash`,
-/// mirroring the naming scheme of [`get_elf_bin_file_path_with_hash`].
+/// Build the cache path of the verkey (`.verkey.bin`) file for `hash`: that of its last setup,
+/// here or on a cluster.
 pub fn get_elf_bin_verkey_file_path_with_hash(
     hash: &str,
     default_cache_path: &Path,
@@ -184,23 +148,6 @@ pub fn get_elf_bin_verkey_file_path_with_hash(
     Ok(default_cache_path.join(rom_cache_file_name))
 }
 
-/// [`get_elf_bin_verkey_file_path_with_hash`] where a key is loaded: named after its ROM tree.
-pub(crate) fn get_elf_bin_verkey_file_path_with_params(
-    hash: &str,
-    default_cache_path: &Path,
-    params: RomTreeParams,
-) -> PathBuf {
-    let n = RomRomTrace::<Goldilocks>::NUM_ROWS;
-
-    default_cache_path.join(format!(
-        "{}_{}_{}_{}.verkey.bin",
-        hash,
-        PILOUT_HASH,
-        n,
-        params.file_tag()
-    ))
-}
-
 /// Create `path` (and any missing parents) if it does not already exist.
 ///
 /// # Panics
@@ -211,5 +158,25 @@ pub fn ensure_dir_exists(path: &Path) {
         if e.kind() != std::io::ErrorKind::AlreadyExists {
             panic!("Failed to create cache directory {path:?}: {e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rom_key_tracks_the_trace_and_the_tree() {
+        let params = RomTreeParams {
+            commitment_hash: CommitmentHash::Blake3,
+            blowup_factor: 2,
+            merkle_tree_arity: 2,
+        };
+        let trace = [1u64, 2, 3].map(Goldilocks::from_u64);
+        let key = rom_key(&trace, params);
+        assert_eq!(key, rom_key(&trace, params));
+        assert_ne!(key, rom_key(&trace[..2], params));
+        assert_ne!(key, rom_key(&[1u64, 2, 4].map(Goldilocks::from_u64), params));
+        assert_ne!(key, rom_key(&trace, RomTreeParams { merkle_tree_arity: 4, ..params }));
     }
 }

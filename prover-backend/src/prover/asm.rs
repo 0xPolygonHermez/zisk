@@ -1,6 +1,6 @@
 use crate::execute_client::ExecuteClient;
 use crate::{
-    check_paths_exist, ensure_program_vk, get_rom_bin_path,
+    check_paths_exist, ensure_program_vk,
     guest::ProgramId,
     prover::{ProverBackend, ProverEngine, ProverJob, ZiskBackend, ZiskProver},
     BackendProverOpts, ExecuteOutput, GuestProgram, ProveOutput, VerifyConstraintsOutput,
@@ -11,7 +11,7 @@ use proofman::{
 };
 use proofman_common::{
     initialize_logger, set_global_rank, ProofCtx, ProofOptions, ProofmanOptions, RankInfo, RowInfo,
-    SetupCtx, VerboseMode,
+    VerboseMode,
 };
 use proofman_fields::Goldilocks;
 use proofman_util::{timer_start_info, timer_stop_and_log_info};
@@ -35,7 +35,6 @@ use zisk_executor::{
 };
 use zisk_precomp_hints::HintsProcessor;
 use zisk_rom_setup::{generate_assembly, get_output_path};
-use zisk_transpiler_common::ZiskTranspiler;
 
 use anyhow::Result;
 
@@ -81,8 +80,11 @@ impl<'a> AsmSetupBuilder<'a> {
     }
 }
 
+#[derive(Clone)]
 struct ProgramEntry {
     zisk_rom: Arc<ZiskRom>,
+    /// The ROM's custom commit.
+    rom_bin_path: PathBuf,
     program_vk: ProgramVK,
     /// Keeps ASM resources (C processes + shmem) alive for the full worker lifetime.
     resources: Option<Arc<AsmResources>>,
@@ -168,8 +170,7 @@ impl AsmProver {
     fn start_asm_service(
         &self,
         elf: &GuestProgram,
-        zisk_rom: Arc<ZiskRom>,
-        program_vk: &ProgramVK,
+        entry: ProgramEntry,
         asm_mt_path: PathBuf,
         with_hints: bool,
         pctx: &Arc<ProofCtx<Goldilocks>>,
@@ -284,10 +285,10 @@ impl AsmProver {
 
         self.shared_resources.write().unwrap().insert(with_hints, shared);
         self.core_prover.asm_info.n_setups.fetch_add(1, Ordering::SeqCst);
-        self.program_cache.write().unwrap().insert(
-            setup_key,
-            ProgramEntry { zisk_rom, resources: Some(resources), program_vk: program_vk.clone() },
-        );
+        self.program_cache
+            .write()
+            .unwrap()
+            .insert(setup_key, ProgramEntry { resources: Some(resources), ..entry });
 
         Ok(())
     }
@@ -302,16 +303,16 @@ impl AsmProver {
     /// barrier alone, when a commit file is still to be generated.
     fn register_set_up_program(
         &self,
-        program_id: &ProgramId,
-        zisk_rom: Arc<ZiskRom>,
+        entry: ProgramEntry,
         with_hints: bool,
         pctx: &ProofCtx<Goldilocks>,
-        sctx: &SetupCtx<Goldilocks>,
     ) {
         timer_start_info!(REGISTERING_PROGRAM);
-        let registered = get_rom_bin_path(pctx, sctx, program_id).and_then(|rom_bin_path| {
-            self.core_prover.backend.register_program(zisk_rom, &rom_bin_path, with_hints)
-        });
+        let registered = self.core_prover.backend.register_program(
+            entry.zisk_rom,
+            &entry.rom_bin_path,
+            with_hints,
+        );
         if let Err(e) = &registered {
             tracing::warn!("Program not registered at setup, its first job will: {e:#}");
         }
@@ -321,24 +322,28 @@ impl AsmProver {
         timer_stop_and_log_info!(REGISTERING_PROGRAM);
     }
 
+    /// The cached setup of `program_id` with `with_hints`. A full-ASM entry is preferred to an
+    /// emulator-only one, which has no ASM resources.
+    fn program_entry(&self, program_id: &ProgramId, with_hints: bool) -> Result<ProgramEntry> {
+        let cache = self.program_cache.read().unwrap();
+        [false, true]
+            .iter()
+            .find_map(|&emulator_only| {
+                cache.get(&SetupKey::new(&*program_id.hash_id, with_hints, emulator_only))
+            })
+            .cloned()
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Program '{}' (with_hints={}) not found in cache. Call setup() first.",
+                    program_id.name,
+                    with_hints
+                )
+            })
+    }
+
     fn register_program_for_emulator(&self, program_id: &ProgramId) -> Result<()> {
         let with_hints = self.current_with_hints.load(Ordering::SeqCst);
-        let rom = {
-            let guard = self.program_cache.read().unwrap();
-            let full_key = SetupKey::new(&*program_id.hash_id, with_hints, false);
-            let emu_key = SetupKey::new(&*program_id.hash_id, with_hints, true);
-            guard
-                .get(&full_key)
-                .or_else(|| guard.get(&emu_key))
-                .map(|e| e.zisk_rom.clone())
-                .ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "Program '{}' (with_hints={}) not found in cache. Call setup() first.",
-                        program_id.name,
-                        with_hints
-                    )
-                })?
-        };
+        let entry = self.program_entry(program_id, with_hints)?;
 
         self.core_prover.backend.clear_asm_resources()?;
         // Each emulator run is a job of its own: retire what the previous one left, a
@@ -346,10 +351,7 @@ impl AsmProver {
         // the assembly's histogram.
         self.core_prover.backend.reset()?;
 
-        let pctx = self.core_prover.backend.get_pctx()?;
-        let sctx = self.core_prover.backend.get_sctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
-        self.core_prover.backend.register_program(rom, &rom_bin_path, with_hints)
+        self.core_prover.backend.register_program(entry.zisk_rom, &entry.rom_bin_path, with_hints)
     }
 
     /// Execute via the Rust emulator path, regardless of how the program was set up.
@@ -417,25 +419,26 @@ impl ProverEngine for AsmProver {
         let pctx = self.core_prover.backend.get_pctx()?;
         let sctx = self.core_prover.backend.get_sctx()?;
 
-        // Computes the verification key (VK) for an ELF: loads it from cache if present.
-        let program_vk = ensure_program_vk(&pctx, &sctx, elf)?;
-
         // Generate Zisk ROM from ELF
-        let rv2zk = ZiskTranspiler::new(elf.elf());
-        let zisk_rom = rv2zk.run().map_err(|e| anyhow::anyhow!(e.to_string()))?;
-        let zisk_rom = Arc::new(zisk_rom);
+        let zisk_rom = Arc::new(elf.transpile()?);
+
+        // Computes the verification key (VK) for an ELF: loads it from cache if present.
+        let (program_vk, rom_bin_path) = ensure_program_vk(&pctx, &sctx, elf, &zisk_rom)?;
+        let entry = ProgramEntry {
+            zisk_rom,
+            rom_bin_path,
+            program_vk: program_vk.clone(),
+            resources: None,
+        };
 
         if emulator_only {
-            self.program_cache.write().unwrap().insert(
-                SetupKey::new(&*elf.program_id.hash_id, with_hints, true),
-                ProgramEntry { zisk_rom, resources: None, program_vk: program_vk.clone() },
-            );
+            self.program_cache
+                .write()
+                .unwrap()
+                .insert(SetupKey::new(&*elf.program_id.hash_id, with_hints, true), entry);
             self.current_with_hints.store(with_hints, Ordering::SeqCst);
             return Ok(program_vk);
         }
-
-        // Registered once every rank has set it up; see `register_set_up_program`.
-        let rom_to_register = Arc::clone(&zisk_rom);
 
         // Assembly file generation
         let (asm_mt_path, asm_rh_path) = Self::get_asm_cache_paths(elf, with_hints)?;
@@ -496,7 +499,7 @@ impl ProverEngine for AsmProver {
 
         // ASM Services startup + pool registration
         let setup_result =
-            self.start_asm_service(elf, zisk_rom, &program_vk, asm_mt_path, with_hints, &pctx);
+            self.start_asm_service(elf, entry.clone(), asm_mt_path, with_hints, &pctx);
 
         // Synchronize all MPI ranks and check if all succeeded.
         let all_ok = pctx.mpi_ctx.all_finished_ok(setup_result.is_ok());
@@ -509,7 +512,7 @@ impl ProverEngine for AsmProver {
             return Err(anyhow::anyhow!("Setup failed on another MPI rank"));
         }
 
-        self.register_set_up_program(&elf.program_id, rom_to_register, with_hints, &pctx, &sctx);
+        self.register_set_up_program(entry, with_hints, &pctx);
 
         self.current_with_hints.store(with_hints, Ordering::SeqCst);
         Ok(program_vk)
@@ -565,25 +568,10 @@ impl ProverEngine for AsmProver {
     /// program set up installed. A full-ASM entry is preferred to an emulator-only
     /// one for the same key; the latter's job holds no shared segments.
     fn begin_job_for(&self, program_id: &ProgramId, with_hints: bool) -> Result<ProverJob> {
-        let guard = self.program_cache.read().unwrap();
-        let (resources, rom, emulator_only) = {
-            let full_key = SetupKey::new(&*program_id.hash_id, with_hints, false);
-            let emu_key = SetupKey::new(&*program_id.hash_id, with_hints, true);
-            if let Some(entry) = guard.get(&full_key) {
-                (entry.resources.clone(), entry.zisk_rom.clone(), false)
-            } else if let Some(entry) = guard.get(&emu_key) {
-                (entry.resources.clone(), entry.zisk_rom.clone(), true)
-            } else {
-                return Err(anyhow::anyhow!(
-                    "Program '{}' (with_hints={}) not found in cache. Call setup() first.",
-                    program_id.name,
-                    with_hints
-                ));
-            }
-        };
-        drop(guard);
+        let entry = self.program_entry(program_id, with_hints)?;
+        let emulator_only = entry.resources.is_none();
 
-        let asm_job = match resources {
+        let asm_job = match entry.resources {
             Some(resources) => Some(self.core_prover.backend.begin_asm_job(resources)?),
             None => {
                 self.core_prover.backend.clear_asm_resources()?;
@@ -593,10 +581,11 @@ impl ProverEngine for AsmProver {
         };
 
         self.current_with_hints.store(with_hints, Ordering::SeqCst);
-        let pctx = self.core_prover.backend.get_pctx()?;
-        let sctx = self.core_prover.backend.get_sctx()?;
-        let rom_bin_path = get_rom_bin_path(&pctx, &sctx, program_id)?;
-        self.core_prover.backend.register_program(rom, &rom_bin_path, with_hints)?;
+        self.core_prover.backend.register_program(
+            entry.zisk_rom,
+            &entry.rom_bin_path,
+            with_hints,
+        )?;
         Ok(ProverJob::new(program_id.clone(), emulator_only, asm_job))
     }
 

@@ -26,4 +26,4 @@ blake3 = { workspace = true }
 [features]
 default = []
 # RISC-V C (compressed) extension decoding (see zisk-riscv's `compressed`). OFF by default.
-compressed = ["zisk-transpiler-common/compressed", "zisk-sm-rom/compressed"]
+compressed = ["zisk-transpiler-common/compressed"]

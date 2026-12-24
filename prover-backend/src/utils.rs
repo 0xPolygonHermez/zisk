@@ -5,12 +5,13 @@ use std::str::FromStr;
 use anyhow::{Context, Result};
 use zisk_common::ProgramVK;
 
-use crate::{GuestProgram, ProgramId};
+use crate::GuestProgram;
 use proofman_common::{
     initialize_logger, json_to_debug_instances_map, DebugInfo, ProofCtx, ProofmanResult, SetupCtx,
     VerboseMode,
 };
-use zisk_rom_setup::{get_elf_data_hash, get_rom_path, rom_merkle_setup, HashMode};
+use zisk_core::ZiskRom;
+use zisk_rom_setup::{get_elf_data_hash, rom_merkle_setup, HashMode};
 
 fn hash_mode_from_pctx<F: PrimeField64>(pctx: &ProofCtx<F>) -> Result<HashMode> {
     HashMode::from_str(pctx.global_info.hash.as_str()).with_context(|| {
@@ -21,26 +22,17 @@ fn hash_mode_from_pctx<F: PrimeField64>(pctx: &ProofCtx<F>) -> Result<HashMode> 
     })
 }
 
-/// Build the ROM Merkle setup for `elf` and return its program verification
-/// key, using the hash mode declared in the proving key's global info.
+/// Build the ROM Merkle setup for `elf`, transpiled into `rom`, and return its program verification
+/// key and the path of its custom commit, using the hash mode declared in the proving key's
+/// global info.
 pub fn ensure_program_vk<F: PrimeField64>(
     pctx: &ProofCtx<F>,
     sctx: &SetupCtx<F>,
     elf: &GuestProgram,
-) -> Result<ProgramVK> {
+    rom: &ZiskRom,
+) -> Result<(ProgramVK, PathBuf)> {
     let hash_mode = hash_mode_from_pctx(pctx)?;
-    rom_merkle_setup(pctx, sctx, elf.elf(), &None, false, hash_mode)
-}
-
-/// Resolve the on-disk path of the compiled ROM binary for `program_id`,
-/// named after the Rom air of the loaded proving key.
-pub fn get_rom_bin_path<F: PrimeField64>(
-    pctx: &ProofCtx<F>,
-    sctx: &SetupCtx<F>,
-    program_id: &ProgramId,
-) -> Result<PathBuf> {
-    let rom_bin_path = get_rom_path(pctx, sctx, program_id.get_hash(), &None)?;
-    Ok(rom_bin_path)
+    rom_merkle_setup(pctx, sctx, elf.hash(), rom, &None, false, hash_mode)
 }
 
 /// Return the `(minimal-trace, rom-histogram)` ASM binary filenames for `elf`.

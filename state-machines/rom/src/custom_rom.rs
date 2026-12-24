@@ -1,57 +1,31 @@
 //! Static custom ROM trace construction.
 //!
 //! [`CustomRom`] builds the `RomRomTrace<F>` commit that holds the program code as field
-//! elements. Pure transformation: ELF bytes → `ZiskRom` → trace rows.
+//! elements. Pure transformation: `ZiskRom` → trace rows.
 
 use proofman_fields::PrimeField64;
 use zisk_core::{zisk_ops::ZiskOp, ZiskRom, ROM_ADDR, ROM_ADDR_MAX, SRC_IMM, SRC_MEM, STORE_MEM};
 use zisk_pil::{RomRomTrace, RomRomTraceRow, RomTrace};
 use zisk_sm_mem_common::{MEMORY_ROM_INIT_OP, MEMORY_STORE_OP};
-use zisk_transpiler_common::ZiskTranspiler;
 
 use crate::error::{RomError, RomResult};
 
-/// Custom ROM trace construction from ELF bytes.
+/// Custom ROM trace construction.
 pub struct CustomRom;
 
 impl CustomRom {
-    /// Computes the custom ROM trace from the given ELF bytes.
-    ///
-    /// # Arguments
-    /// * `elf` - The ELF bytes.
+    /// Builds a trace with one row per ROM instruction followed by the data rows, padding the
+    /// tail with copies of the first row.
     ///
     /// # Errors
-    /// Returns [`RomError::ElfTranspile`] if the ELF cannot be transpiled into a `ZiskRom`,
-    /// [`RomError::RomTooLarge`] if the resulting program exceeds the maximum number of
-    /// rows the custom ROM trace can hold, or [`RomError::TraceConstruction`] if the trace
-    /// cannot be constructed.
-    pub fn build<F: PrimeField64>(elf: &[u8]) -> RomResult<RomRomTrace<F>> {
-        tracing::info!("Computing custom trace ROM");
-        let rom = Self::parse_rom::<F>(elf)?;
-        Self::build_trace(&rom)
-    }
-
-    /// Transpiles `elf` into a `ZiskRom` and validates that its instruction count fits the
-    /// PIL ROM trace.
-    fn parse_rom<F: PrimeField64>(elf: &[u8]) -> RomResult<ZiskRom> {
-        // Load and parse the ELF file, and transpile it into a ZisK ROM using ZiskTranspiler
-
-        // Create an instance of the RISCV -> ZisK program converter and convert the ELF bytes into a ZisK ROM.
-        let rom =
-            ZiskTranspiler::new(elf).run().map_err(|e| RomError::ElfTranspile(e.to_string()))?;
-
-        let len = rom.insts.len();
-        let max_len = RomTrace::<F>::NUM_ROWS;
+    /// Returns [`RomError::RomTooLarge`] if the program exceeds the rows of the trace, or
+    /// [`RomError::TraceConstruction`] if the trace cannot be constructed.
+    pub fn build_trace<F: PrimeField64>(rom: &ZiskRom) -> RomResult<RomRomTrace<F>> {
+        let (len, max_len) = (rom.insts.len(), RomTrace::<F>::NUM_ROWS);
         if len > max_len {
             return Err(RomError::RomTooLarge { len, max_len });
         }
 
-        Ok(rom)
-    }
-
-    /// Builds a trace with one row per ROM instruction followed by the data rows, padding the
-    /// tail with copies of the first row.
-    fn build_trace<F: PrimeField64>(rom: &ZiskRom) -> RomResult<RomRomTrace<F>> {
         let buffer = vec![F::ZERO; RomRomTrace::<F>::NUM_ROWS * RomRomTrace::<F>::ROW_SIZE];
         let mut trace = RomRomTrace::new_from_vec(buffer)
             .map_err(|e| RomError::TraceConstruction(e.to_string()))?;
@@ -210,16 +184,6 @@ mod tests {
         let v = 123_456_789_i64;
         let sum = CustomRom::signed_to_field::<F>(v) + CustomRom::signed_to_field::<F>(-v);
         assert_eq!(sum, F::from_u64(0));
-    }
-
-    #[test]
-    fn parse_rom_rejects_malformed_elf() {
-        let err = CustomRom::parse_rom::<F>(b"not a valid elf file")
-            .expect_err("malformed ELF must fail");
-        assert!(
-            matches!(err, RomError::ElfTranspile(_)),
-            "expected RomError::ElfTranspile, got {err:?}"
-        );
     }
 
     /// Builds a small `ZiskRom` with 3 instructions having known field values.

@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 use zisk_common::io::ZiskStdin;
 use zisk_common::{ProgramVK, RandomSeed};
+use zisk_core::ZiskRom;
 use zisk_rom_setup::{rom_merkle_setup_verkey, rom_merkle_setup_verkey_opt, HashMode};
 use zisk_transpiler_common::ZiskTranspiler;
 use ziskemu::ZiskEmulator;
@@ -190,6 +191,13 @@ impl GuestProgram {
         rom_merkle_setup_verkey(self.elf(), &None, hash_mode)
     }
 
+    /// Transpile the ELF into a ZisK ROM.
+    pub fn transpile(&self) -> Result<ZiskRom> {
+        ZiskTranspiler::new(self.elf()).run().map_err(|e| {
+            anyhow::anyhow!("Failed to transpile the guest program into a ZisK ROM: {e:?}")
+        })
+    }
+
     /// Run the ZisK emulator with the given stdin.
     ///
     /// Pass `Some(ProfilingMode)` to enable profiling output, or `None` for a plain run.
@@ -206,11 +214,7 @@ impl GuestProgram {
         seed: Option<RandomSeed>,
     ) -> Result<RandomSeed> {
         let seed = seed.map_or_else(RandomSeed::random, Ok)?;
-        let transpiler = ZiskTranspiler::new(self.elf());
-
-        let zisk_rom = transpiler.run().map_err(|e| {
-            anyhow::anyhow!("Failed to transpile the guest program into a ZisK ROM: {e:?}")
-        })?;
+        let zisk_rom = self.transpile()?;
 
         let callback = None::<Box<dyn Fn(zisk_common::EmuTrace)>>;
 

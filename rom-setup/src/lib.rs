@@ -15,10 +15,12 @@
 //!   key (verkey) derived from it. See [`rom_merkle_setup`] and
 //!   [`rom_merkle_setup_verkey`].
 //!
-//! All artifacts are content-addressed by the blake3 hash of the ELF (see
-//! [`get_elf_data_hash`]) and cached under the ZisK cache directory, so a given
-//! program is set up only once. The [`HashMode`] selects the Merkle hash family
-//! and must match the one the proving key was generated with.
+//! All artifacts are named by the blake3 hash of the ELF (see [`get_elf_data_hash`])
+//! and cached under the ZisK cache directory, so a given program is set up only
+//! once. The ROM's custom commit is also named by a hash of the ROM, so a change
+//! to the transpiler or to the trace layout is a cache miss. The [`HashMode`]
+//! selects the Merkle hash family and must match the one the proving key was
+//! generated with.
 
 mod asm_setup;
 mod rom_merkle;
