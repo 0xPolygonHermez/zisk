@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
 
-use zisk_common::{OperationAdd256Data, B, OPERATION_PRECOMPILED_BUS_DATA_SIZE, STEP};
+use zisk_common::{B, OPERATION_BUS_ADD_256_DATA_SIZE, OPERATION_PRECOMPILED_BUS_DATA_SIZE, STEP};
 use zisk_pil::{Add256Trace, Add256TraceRowOps, ZISK_AIRGROUP_ID};
 
 use super::add256_constants::{PARAM_CHUNKS, START_READ_PARAMS};
@@ -26,7 +26,7 @@ pub struct Add256Input {
 }
 
 impl Add256Input {
-    pub fn from(values: &OperationAdd256Data<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_ADD_256_DATA_SIZE]) -> Self {
         Self {
             step_main: values[STEP],
             addr_main: values[B],

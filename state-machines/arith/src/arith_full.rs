@@ -11,7 +11,7 @@ use rayon::prelude::*;
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::sync::Arc;
-use zisk_common::{BusId, ExtOperationData, OperationBusData, OperationData};
+use zisk_common::{BusId, OperationBusData, OperationData, A, B, OP};
 use zisk_core::{zisk_ops::ZiskOp, ZiskOperationType};
 use zisk_pil::{ArithAirValues, ArithTrace, ArithTraceRowOps};
 use zisk_sm_binary::{GT_OP, LTU_DIV_OP, LT_ABS_NP_OP, LT_ABS_PN_OP};
@@ -49,7 +49,7 @@ impl<F: PrimeField64> ArithFullSM<F> {
     /// An `AirInstance` containing the computed arithmetic trace.
     pub fn compute_witness<R: ArithTraceRowOps<F>>(
         &self,
-        inputs: &[Vec<OperationData<u64>>],
+        inputs: &[Vec<OperationData>],
         trace_buffer: Vec<F>,
     ) -> ProofmanResult<AirInstance<F>> {
         let mut arith_trace = ArithTrace::<R>::new_from_vec(trace_buffer)?;
@@ -68,7 +68,7 @@ impl<F: PrimeField64> ArithFullSM<F> {
 
         // Split the arith_trace.buffer into slices matching each inner vector's length.
         if total_inputs > 0 {
-            let flat_inputs: Vec<_> = inputs.iter().flatten().collect(); // Vec<&OperationData<u64>>
+            let flat_inputs: Vec<_> = inputs.iter().flatten().collect(); // Vec<&OperationData>
             let flat_buffer = arith_trace.buffer.as_mut_slice();
             let chunk_size = total_inputs.div_ceil(rayon::current_num_threads());
 
@@ -130,16 +130,14 @@ impl<F: PrimeField64> ArithFullSM<F> {
     /// Generates binary inputs for operations requiring additional validation (e.g., division).
     #[inline(always)]
     pub fn generate_inputs(
-        input: &OperationData<u64>,
+        input: &OperationData,
         pending: &mut VecDeque<(BusId, Vec<u64>, Vec<u64>)>,
     ) {
         let mut aop = ArithOperation::new();
 
-        let input_data = ExtOperationData::OperationData(*input);
-
-        let opcode = OperationBusData::get_op(&input_data);
-        let a = OperationBusData::get_a(&input_data);
-        let b = OperationBusData::get_b(&input_data);
+        let opcode = input[OP] as u8;
+        let a = input[A];
+        let b = input[B];
 
         aop.calculate(opcode, a, b);
 
@@ -182,11 +180,9 @@ impl<F: PrimeField64> ArithFullSM<F> {
     }
 
     fn process_slice<R: ArithTraceRowOps<F>>(aop: &mut ArithOperation, input: &[u64; 4]) -> R {
-        let input_data = ExtOperationData::OperationData(*input);
-
-        let opcode = OperationBusData::get_op(&input_data);
-        let a = OperationBusData::get_a(&input_data);
-        let b = OperationBusData::get_b(&input_data);
+        let opcode = input[OP] as u8;
+        let a = input[A];
+        let b = input[B];
 
         aop.calculate(opcode, a, b);
         let mut row = R::default();

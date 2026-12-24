@@ -11,8 +11,8 @@ use proofman_fields::PrimeField64;
 use std::{collections::HashMap, sync::Arc};
 use zisk_common::StatsType;
 use zisk_common::{
-    BusDevice, BusId, CheckPoint, ChunkId, CollectSkipper, ExtOperationData, Instance, InstanceCtx,
-    InstanceType, OperationData, PayloadType, A, B, OP, OPERATION_BUS_ID, OP_TYPE,
+    BusDevice, BusId, CheckPoint, ChunkId, CollectSkipper, Instance, InstanceCtx, InstanceType,
+    OperationData, PayloadType, A, B, OP, OPERATION_BUS_ID, OP_TYPE,
 };
 use zisk_core::frops::frops_multiplicity_from_asm;
 #[cfg(feature = "debug_frops")]
@@ -84,7 +84,7 @@ impl<F: PrimeField64> Instance<F> for ArithFullInstance<F> {
     /// Its collectors reserve their chunk's operations ([`ArithInstanceCollector::new`]).
     fn collector_capacity_bytes(&self) -> u64 {
         let operations: u64 = self.collect_info.values().map(|(operations, _, _)| operations).sum();
-        operations * std::mem::size_of::<OperationData<u64>>() as u64
+        operations * std::mem::size_of::<OperationData>() as u64
     }
 
     /// Computes the witness for the arithmetic execution plan.
@@ -170,7 +170,7 @@ impl<F: PrimeField64> Instance<F> for ArithFullInstance<F> {
 /// The `ArithInstanceCollector` struct represents an input collector for arithmetic state machines.
 pub struct ArithInstanceCollector<F: PrimeField64> {
     /// Collected inputs for witness computation.
-    inputs: Vec<OperationData<u64>>,
+    inputs: Vec<OperationData>,
 
     /// The number of operations to collect.
     num_operations: u64,
@@ -308,11 +308,8 @@ impl<F: PrimeField64> ArithInstanceCollector<F> {
             return true;
         }
 
-        let data: ExtOperationData<u64> = data.try_into().expect("Failed to convert data");
-
-        if let ExtOperationData::OperationData(data) = data {
-            self.inputs.push(data);
-        }
+        let data: &OperationData = data.try_into().expect("Failed to convert data");
+        self.inputs.push(*data);
 
         self.inputs.len() < self.num_operations as usize || self.force_execute_to_end
     }

@@ -15,8 +15,8 @@
 //! - Air: `Poseidon2NonNative(...)` alias in `pil/zisk.pil`, `OP_*` in `pil/operations.pil`, cost
 //!   in `pil/src/air_costs.rs`, compressor in `setup/starkstructs.blake3.json`, then regenerate
 //!   `pil/src/pil_helpers/traces.rs`.
-//! - State machine: a `poseidon2_non_native_sm!(Name, PARAMS)` invocation below, a `zisk_precompile!` in
-//!   `lib.rs` and a line in `executor/src/sm/precompiles.rs`.
+//! - State machine: a `poseidon2_non_native_sm!(Name, PARAMS)` invocation below with its payload
+//!   size assert, a `zisk_precompile!` in `lib.rs` and a line in `executor/src/sm/precompiles.rs`.
 //! - Operation: `ZiskOperationType` (`core/src/zisk_inst.rs`); `OpType`, its three conversions,
 //!   the opcode entry and a one-line `opc_` over `opc_poseidon2_non_native` (`core/src/zisk_ops.rs`);
 //!   cost (`core/src/zisk_ops_costs.rs`); the Poseidon arm of `core/src/zisk_rom_2_asm.rs`; bus
@@ -42,7 +42,10 @@ macro_rules! poseidon2_non_native_sm {
             }
 
             impl [<$name Input>] {
-                pub fn from(values: &zisk_common::[<Operation $name Data>]<u64>) -> Self {
+                pub fn from(
+                    values: &[u64; zisk_common::OPERATION_PRECOMPILED_BUS_DATA_SIZE
+                        + [<$name:snake:upper _WORDS>]],
+                ) -> Self {
                     // op,op_type,a,b,step,state
                     Self {
                         step_main: values[4],
@@ -193,3 +196,9 @@ macro_rules! poseidon2_non_native_sm {
 }
 
 poseidon2_non_native_sm!(Poseidon2KoalaBear, zisk_precomp_helpers::POSEIDON2_KOALABEAR);
+
+// The input reads the payload the operation bus sends for this instance.
+const _: () = assert!(
+    zisk_common::OPERATION_PRECOMPILED_BUS_DATA_SIZE + POSEIDON2_KOALA_BEAR_WORDS
+        == zisk_common::OPERATION_BUS_POSEIDON2_KOALABEAR_DATA_SIZE
+);

@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
 use std::marker::PhantomData;
-use zisk_common::OperationBlake3Data;
+use zisk_common::OPERATION_BUS_BLAKE3_DATA_SIZE;
 use zisk_pil::{Blake3fTraceRowOps, ZISK_AIRGROUP_ID};
 
 use super::blake3_constants::{CLOCKS, LANES, NUM_G_PER_ROUND, R1_G, R2_G, R3_G, R4_G, SIGMA};
@@ -61,7 +61,7 @@ pub struct Blake3Input {
 }
 
 impl Blake3Input {
-    pub fn from(values: &OperationBlake3Data<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLAKE3_DATA_SIZE]) -> Self {
         // op,op_type,a,b,step,state[8],input[8]
         Self {
             step_main: values[4],

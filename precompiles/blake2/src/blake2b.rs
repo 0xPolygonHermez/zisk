@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use proofman_common::{AirInstance, FromTrace, GenericTrace, ProofmanResult, SetupCtx};
 use proofman_util::{timer_start_trace, timer_stop_and_log_trace};
-use zisk_common::OperationBlake2bData;
+use zisk_common::OPERATION_BUS_BLAKE2B_DATA_SIZE;
 use zisk_core::{BLAKE2B_GAP_SHIFT, BLAKE2B_RD_CHAIN, BLAKE2B_ROUND_MASK, BLAKE2B_WR_CHAIN};
 use zisk_pil::{Blake2brTraceRowOps, ZISK_AIRGROUP_ID};
 
@@ -40,7 +40,7 @@ pub struct Blake2bInput {
 }
 
 impl Blake2bInput {
-    pub fn from(values: &OperationBlake2bData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BLAKE2B_DATA_SIZE]) -> Self {
         // op,op_type,a,b,step,index,state[16],input[16]
         Self {
             step_main: values[4],

@@ -82,7 +82,7 @@ zisk_precompile! {
     },
     cost = ::zisk_pil::TWISTED_EDWARDS_INSTANCE_COST,
     ops = [
-        (OperationBabyJubJubAddData => BabyJubJubAdd, TwistedEdwardsAddInput),
-        (OperationEd25519AddData => Ed25519Add, TwistedEdwardsAddInput),
+        (BABYJUBJUB_ADD => BabyJubJubAdd, TwistedEdwardsAddInput),
+        (ED25519_ADD => Ed25519Add, TwistedEdwardsAddInput),
     ],
 }

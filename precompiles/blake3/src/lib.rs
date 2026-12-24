@@ -15,7 +15,7 @@ zisk_common::zisk_precompile! {
     },
     cost = ::zisk_pil::BLAKE_3_F_INSTANCE_COST,
     ops = [
-        (OperationBlake3Data, Blake3Input),
+        (BLAKE3, Blake3Input),
     ],
 }
 

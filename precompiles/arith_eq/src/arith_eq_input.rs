@@ -1,8 +1,10 @@
 use zisk_common::{
-    OperationArith256Data, OperationArith256ModData, OperationBn254ComplexAddData,
-    OperationBn254ComplexMulData, OperationBn254ComplexSubData, OperationBn254CurveAddData,
-    OperationBn254CurveDblData, OperationSecp256k1AddData, OperationSecp256k1DblData,
-    OperationSecp256r1AddData, OperationSecp256r1DblData,
+    OPERATION_BUS_ARITH_256_DATA_SIZE, OPERATION_BUS_ARITH_256_MOD_DATA_SIZE,
+    OPERATION_BUS_BN254_COMPLEX_ADD_DATA_SIZE, OPERATION_BUS_BN254_COMPLEX_MUL_DATA_SIZE,
+    OPERATION_BUS_BN254_COMPLEX_SUB_DATA_SIZE, OPERATION_BUS_BN254_CURVE_ADD_DATA_SIZE,
+    OPERATION_BUS_BN254_CURVE_DBL_DATA_SIZE, OPERATION_BUS_SECP256K1_ADD_DATA_SIZE,
+    OPERATION_BUS_SECP256K1_DBL_DATA_SIZE, OPERATION_BUS_SECP256R1_ADD_DATA_SIZE,
+    OPERATION_BUS_SECP256R1_DBL_DATA_SIZE,
 };
 
 #[derive(Debug)]
@@ -35,7 +37,7 @@ pub struct Arith256Input {
 }
 
 impl Arith256Input {
-    pub fn from(values: &OperationArith256Data<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_ARITH_256_DATA_SIZE]) -> Self {
         Self {
             addr: values[3],
             a_addr: values[5],
@@ -67,7 +69,7 @@ pub struct Arith256ModInput {
 }
 
 impl Arith256ModInput {
-    pub fn from(values: &OperationArith256ModData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_ARITH_256_MOD_DATA_SIZE]) -> Self {
         Self {
             addr: values[3],
             a_addr: values[5],
@@ -94,7 +96,7 @@ pub struct Secp256k1AddInput {
 }
 
 impl Secp256k1AddInput {
-    pub fn from(values: &OperationSecp256k1AddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_SECP256K1_ADD_DATA_SIZE]) -> Self {
         Self {
             p1_addr: values[2],
             p2_addr: values[3],
@@ -113,7 +115,7 @@ pub struct Secp256k1DblInput {
 }
 
 impl Secp256k1DblInput {
-    pub fn from(values: &OperationSecp256k1DblData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_SECP256K1_DBL_DATA_SIZE]) -> Self {
         Self { addr: values[3], step: values[4], p1: values[5..13].try_into().unwrap() }
     }
 }
@@ -128,7 +130,7 @@ pub struct Bn254CurveAddInput {
 }
 
 impl Bn254CurveAddInput {
-    pub fn from(values: &OperationBn254CurveAddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BN254_CURVE_ADD_DATA_SIZE]) -> Self {
         Self {
             p1_addr: values[2],
             p2_addr: values[3],
@@ -147,7 +149,7 @@ pub struct Bn254CurveDblInput {
 }
 
 impl Bn254CurveDblInput {
-    pub fn from(values: &OperationBn254CurveDblData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BN254_CURVE_DBL_DATA_SIZE]) -> Self {
         Self { addr: values[3], step: values[4], p1: values[5..13].try_into().unwrap() }
     }
 }
@@ -162,7 +164,7 @@ pub struct Bn254ComplexAddInput {
 }
 
 impl Bn254ComplexAddInput {
-    pub fn from(values: &OperationBn254ComplexAddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BN254_COMPLEX_ADD_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],
@@ -183,7 +185,7 @@ pub struct Bn254ComplexSubInput {
 }
 
 impl Bn254ComplexSubInput {
-    pub fn from(values: &OperationBn254ComplexSubData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BN254_COMPLEX_SUB_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],
@@ -204,7 +206,7 @@ pub struct Bn254ComplexMulInput {
 }
 
 impl Bn254ComplexMulInput {
-    pub fn from(values: &OperationBn254ComplexMulData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_BN254_COMPLEX_MUL_DATA_SIZE]) -> Self {
         Self {
             f1_addr: values[2],
             f2_addr: values[3],
@@ -225,7 +227,7 @@ pub struct Secp256r1AddInput {
 }
 
 impl Secp256r1AddInput {
-    pub fn from(values: &OperationSecp256r1AddData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_SECP256R1_ADD_DATA_SIZE]) -> Self {
         Self {
             p1_addr: values[2],
             p2_addr: values[3],
@@ -244,7 +246,7 @@ pub struct Secp256r1DblInput {
 }
 
 impl Secp256r1DblInput {
-    pub fn from(values: &OperationSecp256r1DblData<u64>) -> Self {
+    pub fn from(values: &[u64; OPERATION_BUS_SECP256R1_DBL_DATA_SIZE]) -> Self {
         Self { addr: values[3], step: values[4], p1: values[5..13].try_into().unwrap() }
     }
 }
