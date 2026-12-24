@@ -13,6 +13,7 @@ use zisk_core::rom_layout::{
     add_end_and_lib, add_entry_exit_jmp, normalize_rw_data_sections, InlineBody,
 };
 use zisk_core::zisk_rom::{DataSection64, ZiskRom};
+#[cfg(feature = "float")]
 use zisk_core::{FLOAT_LIB_RAM_ADDR, FLOAT_LIB_RAM_ADDR_MAX, FLOAT_LIB_ROM_ADDR};
 
 /// Executes the ROM transpilation process: from a RISC-V ELF to Zisk.
@@ -20,7 +21,7 @@ use zisk_core::{FLOAT_LIB_RAM_ADDR, FLOAT_LIB_RAM_ADDR_MAX, FLOAT_LIB_ROM_ADDR};
 /// A ziskbin ELF (`e_machine == EM_ZISK`, a prebuilt ROM) is not RISC-V; the guest-format
 /// dispatcher (`zisk_transpiler_common::program2rom`) decodes those before calling this.
 pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
-    // Load the embedded float library (enabled with the `float` feature).
+    // Load the embedded float library
     #[cfg(feature = "float")]
     const FLOAT_LIB_DATA: &[u8] = include_bytes!("../../../lib-float/c/lib/ziskfloat.elf");
 
@@ -37,21 +38,8 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
     #[cfg(not(feature = "float"))]
     let elf_index = 0;
 
-    // Without `ziskos::entrypoint!(main);` the linker can't resolve `_start`
-    // to the ziskos boot thunk and emits `e_entry = 0`, which would crash the
-    // emulator at PC=0 with a confusing out-of-rom error. Looking up a `main`
-    // symbol is not a reliable signal: release-mode LTO inlines `main` into
-    // `_zisk_main` and strips it from the symbol table.
-    if payloads[elf_index].entry_point == 0 {
-        return Err("Guest ELF has no entry point (e_entry=0x0). \
-                    Declare `#![no_main]` and `ziskos::entrypoint!(main);` \
-                    at the guest program root."
-            .into());
-    }
-
-    // Validate the guest entry point: instruction-aligned (2 bytes, ZisK decodes
-    // compressed instructions) and inside a loaded executable segment (ZisK reads
-    // e_entry rather than booting from a fixed address).
+    // Validate the guest entry point: set, instruction-aligned and inside a loaded
+    // executable segment (ZisK reads e_entry rather than booting from a fixed address).
     validate_entry_point(&payloads[elf_index])?;
 
     // zkvmcalls (`csrs <id>, x0`, see zisk_definitions::ZKVMCALLS) used by the guest:
@@ -123,69 +111,22 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
     // Store RO and RW data sections separately, as they will be treated differently when generating the ROM instructions
     let mut ro_data: Vec<DataSection> = Vec::new();
     let mut rw_data: Vec<DataSection> = Vec::new();
-
     for (i, payload) in payloads.into_iter().enumerate() {
         let ElfPayload { entry_point, exec, ro, rw } = payload;
 
-        // Add executable code sections (zkvmcalls become jumps into the library).
+        // Add executable code sections
         for section in &exec {
             add_zisk_code(&mut rom, section.addr, &section.data, &zkvmcalls, &inline_zkvmcalls);
         }
 
-        // Add read-only data sections.  They will be stored in ROM, but there can be some RAM
-        // regions marked as read-only as well, e.g. the output region
+        // Add read-only data sections
+        // In general, these data sections are stored in ROM, but some may reside in RAM as
+        // well, e.g., the output region
         for section in ro {
-            if section.addr >= ROM_ADDR
-                && (section.addr + section.data.len() as u64) <= (ROM_ADDR + ROM_SIZE)
-            {
-                // If this is a program section, it should not overlap with the float library region
-                // If this is a float library section, it should not overlap with the program region
-                if i == elf_index {
-                    if section.addr + section.data.len() as u64 >= FLOAT_LIB_ROM_ADDR {
-                        return Err(format!(
-                            "ROM program data section at address 0x{:x} with size {} overlaps with the ZisK float library region",
-                            section.addr,
-                            section.data.len()
-                        )
-                        .into());
-                    }
-                } else if section.addr < FLOAT_LIB_ROM_ADDR {
-                    return Err(format!(
-                        "ROM float library data section at address 0x{:x} with size {} overlaps with the ZisK program region",
-                        section.addr,
-                        section.data.len()
-                    )
-                    .into());
-                }
-                ro_data.push(section);
-            } else if section.addr >= RAM_ADDR
-                && (section.addr + section.data.len() as u64) <= (RAM_ADDR + RAM_SIZE)
-            {
-                // A program section must not overlap the float library RAM region, and a float
-                // library section must stay inside it (the region sits between the output data
-                // and the program data, see core/src/mem.rs)
-                let end = section.addr + section.data.len() as u64;
-                let overlaps_float_ram =
-                    section.addr <= FLOAT_LIB_RAM_ADDR_MAX && end > FLOAT_LIB_RAM_ADDR;
-                if i == elf_index {
-                    if overlaps_float_ram {
-                        return Err(format!(
-                            "RAM program data section at address 0x{:x} with size {} overlaps with the ZisK float library region",
-                            section.addr,
-                            section.data.len()
-                        )
-                        .into());
-                    }
-                } else if section.addr < FLOAT_LIB_RAM_ADDR || end > FLOAT_LIB_RAM_ADDR_MAX + 1 {
-                    return Err(format!(
-                        "RAM float library data section at address 0x{:x} with size {} is outside the ZisK float library region",
-                        section.addr,
-                        section.data.len()
-                    )
-                    .into());
-                }
-                rw_data.push(section);
-            } else {
+            let end = section.addr + section.data.len() as u64;
+            let in_rom = section.addr >= ROM_ADDR && end <= ROM_ADDR + ROM_SIZE;
+            let in_ram = section.addr >= RAM_ADDR && end <= RAM_ADDR + RAM_SIZE;
+            if !in_rom && !in_ram {
                 return Err(format!(
                     "Data section at address 0x{:x} with size {} is out of ROM and RAM bounds",
                     section.addr,
@@ -193,13 +134,24 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
                 )
                 .into());
             }
+
+            // With the float library loaded, the program and the library keep to their own
+            // regions
+            #[cfg(feature = "float")]
+            check_float_regions(&section, i == elf_index, in_rom)?;
+
+            if in_rom {
+                ro_data.push(section);
+            } else {
+                rw_data.push(section);
+            }
         }
 
-        // Add read-write data sections (will be stored in RAM)
+        // Add read-write data sections
+        // These data sections are stored in RAM
         rw_data.extend(rw);
 
-        // Add entry and exit jump instructions, only for the guest ELF payload
-        // (i.e. `payloads[elf_index]`)
+        // Add entry and exit jump instructions to the guest ELF payload
         if i == elf_index {
             add_entry_exit_jmp(&mut rom, entry_point);
         }
@@ -221,6 +173,15 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
         if section.data.len() % 8 != 0 {
             return Err(format!(
                 "RO data section at address 0x{:x} has size {} which is not a multiple of 8 bytes",
+                section.addr,
+                section.data.len()
+            )
+            .into());
+        }
+        // Its padding to 32 bytes must stay in the ROM
+        if section.addr + section.data.len() as u64 > ROM_ADDR + ROM_SIZE {
+            return Err(format!(
+                "RO data section at address 0x{:x}, padded to {} bytes, ends past the ROM",
                 section.addr,
                 section.data.len()
             )
@@ -292,6 +253,59 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
     rom.optimize_instruction_lookup()?;
 
     Ok(rom)
+}
+
+/// Checks that a read-only section keeps to its region when the float library is loaded: a
+/// section of the program (`is_program`) must not reach the float library's ROM or overlap its
+/// RAM, and a section of the float library must stay inside them.
+#[cfg(feature = "float")]
+fn check_float_regions(
+    section: &DataSection,
+    is_program: bool,
+    in_rom: bool,
+) -> Result<(), Box<dyn Error>> {
+    let end = section.addr + section.data.len() as u64;
+    if in_rom {
+        if is_program {
+            if end >= FLOAT_LIB_ROM_ADDR {
+                return Err(format!(
+                    "ROM program data section at address 0x{:x} with size {} overlaps with the ZisK float library region",
+                    section.addr,
+                    section.data.len()
+                )
+                .into());
+            }
+        } else if section.addr < FLOAT_LIB_ROM_ADDR {
+            return Err(format!(
+                "ROM float library data section at address 0x{:x} with size {} overlaps with the ZisK program region",
+                section.addr,
+                section.data.len()
+            )
+            .into());
+        }
+    } else {
+        // The float library's RAM sits between the output data and the program data (see
+        // core/src/mem.rs)
+        let overlaps_float_ram = section.addr <= FLOAT_LIB_RAM_ADDR_MAX && end > FLOAT_LIB_RAM_ADDR;
+        if is_program {
+            if overlaps_float_ram {
+                return Err(format!(
+                    "RAM program data section at address 0x{:x} with size {} overlaps with the ZisK float library region",
+                    section.addr,
+                    section.data.len()
+                )
+                .into());
+            }
+        } else if section.addr < FLOAT_LIB_RAM_ADDR || end > FLOAT_LIB_RAM_ADDR_MAX + 1 {
+            return Err(format!(
+                "RAM float library data section at address 0x{:x} with size {} is outside the ZisK float library region",
+                section.addr,
+                section.data.len()
+            )
+            .into());
+        }
+    }
+    Ok(())
 }
 
 /// Merges the assembled ZisK library into the guest ROM: its instructions and data
