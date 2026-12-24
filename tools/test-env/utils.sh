@@ -350,7 +350,8 @@ ZEC_GUEST_DEFAULT="ziskethone"
 # ZEC_INPUT_FORMAT and ZEC_INPUTS for it. Call it after load_env.
 #
 # zisk-eth-client keeps its inputs by format, not by guest: ziskethone reads
-# inputs/zeg0/*_zec_zeg0.bin, reth inputs/stateless/*_zec_stateless.bin.
+# inputs/zeg0/*_zec_zeg0.bin, reth inputs/stateless/*_zec_stateless.bin. Older
+# branches without inputs/ are still read from the guest's own folder.
 #
 # ziskethone's ELF is committed in zisk-eth-client instead of being built here,
 # and its client emits no hints (`emits_hints() == false`), so ENABLE_HINTS is
@@ -377,6 +378,12 @@ resolve_zec_guest() {
             ;;
     esac
     ZEC_INPUTS="${repo_dir}/inputs/${ZEC_INPUT_FORMAT}"
+    # Branches before inputs/ (develop-0.15.0) keep them next to each guest,
+    # suffixed with the guest's name.
+    if [[ ! -d "${repo_dir}/inputs" ]]; then
+        ZEC_INPUT_FORMAT="${ZEC_GUEST}"
+        ZEC_INPUTS="${ZEC_GUEST_DIR}/inputs"
+    fi
 
     export ZEC_GUEST ZEC_GUEST_DIR ZEC_ELF ZEC_INPUT_FORMAT ZEC_INPUTS
 
