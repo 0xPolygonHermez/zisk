@@ -438,3 +438,129 @@ mod zkvmcall_tests {
         assert_eq!(rom.build_counter, guest + lib);
     }
 }
+
+#[cfg(test)]
+mod separate_pt_load_tests {
+    use super::{elf2rom, RAM_ADDR, ROM_ADDR};
+    use elf::abi::{
+        EI_CLASS, EI_DATA, EI_VERSION, ELFCLASS64, ELFDATA2LSB, EM_RISCV, ET_EXEC, EV_CURRENT,
+        PF_R, PF_W, PF_X, PT_LOAD,
+    };
+    use zisk_core::zisk_ops::ZiskOp;
+
+    /// Builds a minimal static RV64 ELF with two separate `PT_LOAD` segments:
+    /// - Segment 0 (`PF_R | PF_X`): starts at file offset 0 (as GNU `ld -Ttext-segment=...`
+    ///   does), mapping the ELF header, both program headers, optional inline non-code words, and
+    ///   the entry `nop` at `ROM_ADDR`.
+    /// - Segment 1 (`PF_R | PF_W`): separate `.data` segment at `data_vaddr` inside RAM.
+    fn build_two_segment_elf(data_vaddr: u64, inline_non_code_words: &[u32]) -> (Vec<u8>, u64) {
+        const EHDR_SIZE: usize = 64;
+        const PHDR_SIZE: usize = 56;
+        const PHNUM: usize = 2;
+        const HEADERS_END: usize = EHDR_SIZE + PHNUM * PHDR_SIZE; // 0xb0
+        const DATA_OFFSET: usize = 0x1000;
+
+        let inline_bytes = inline_non_code_words.len() * 4;
+        let entry_offset = HEADERS_END + inline_bytes;
+        let entry_vaddr = ROM_ADDR + entry_offset as u64;
+        let text_filesz = entry_offset + 4; // + 4-byte `nop`
+
+        let mut buf = vec![0u8; DATA_OFFSET + 1];
+
+        // ELF64 header
+        buf[0..4].copy_from_slice(&[0x7f, b'E', b'L', b'F']);
+        buf[EI_CLASS] = ELFCLASS64;
+        buf[EI_DATA] = ELFDATA2LSB;
+        buf[EI_VERSION] = EV_CURRENT;
+        buf[16..18].copy_from_slice(&ET_EXEC.to_le_bytes());
+        buf[18..20].copy_from_slice(&EM_RISCV.to_le_bytes());
+        buf[20..24].copy_from_slice(&(EV_CURRENT as u32).to_le_bytes());
+        buf[24..32].copy_from_slice(&entry_vaddr.to_le_bytes());
+        buf[32..40].copy_from_slice(&(EHDR_SIZE as u64).to_le_bytes()); // e_phoff
+        buf[52..54].copy_from_slice(&(EHDR_SIZE as u16).to_le_bytes()); // e_ehsize
+        buf[54..56].copy_from_slice(&(PHDR_SIZE as u16).to_le_bytes()); // e_phentsize
+        buf[56..58].copy_from_slice(&(PHNUM as u16).to_le_bytes()); // e_phnum
+
+        let write_phdr = |buf: &mut [u8],
+                          idx: usize,
+                          flags: u32,
+                          offset: u64,
+                          vaddr: u64,
+                          filesz: u64,
+                          memsz: u64| {
+            let base = EHDR_SIZE + idx * PHDR_SIZE;
+            buf[base..base + 4].copy_from_slice(&PT_LOAD.to_le_bytes());
+            buf[base + 4..base + 8].copy_from_slice(&flags.to_le_bytes());
+            buf[base + 8..base + 16].copy_from_slice(&offset.to_le_bytes());
+            buf[base + 16..base + 24].copy_from_slice(&vaddr.to_le_bytes());
+            buf[base + 24..base + 32].copy_from_slice(&vaddr.to_le_bytes());
+            buf[base + 32..base + 40].copy_from_slice(&filesz.to_le_bytes());
+            buf[base + 40..base + 48].copy_from_slice(&memsz.to_le_bytes());
+            buf[base + 48..base + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+        };
+
+        // PT_LOAD #0: .text (PF_R | PF_X) starting at file offset 0
+        write_phdr(&mut buf, 0, PF_R | PF_X, 0, ROM_ADDR, text_filesz as u64, text_filesz as u64);
+        // PT_LOAD #1: .data (PF_R | PF_W) at data_vaddr
+        write_phdr(&mut buf, 1, PF_R | PF_W, DATA_OFFSET as u64, data_vaddr, 1, 1);
+
+        // Optional non-code 32-bit words placed inside the R E segment before _start
+        for (i, word) in inline_non_code_words.iter().enumerate() {
+            let off = HEADERS_END + i * 4;
+            buf[off..off + 4].copy_from_slice(&word.to_le_bytes());
+        }
+
+        // _start: nop (addi x0, x0, 0 = 0x0000_0013)
+        buf[entry_offset..entry_offset + 4].copy_from_slice(&0x0000_0013u32.to_le_bytes());
+        // .data: non-zero byte so it is retained in rw_data_64
+        buf[DATA_OFFSET] = 0x42;
+
+        (buf, entry_vaddr)
+    }
+
+    /// Regression test for issue #1336: an ELF with separate `.text` (`ROM_ADDR`, `R E`,
+    /// `p_offset = 0`) and `.data` (`RAM_ADDR + 0x2_0000`, `R W`) `PT_LOAD` segments embeds
+    /// the program headers inside the `R E` segment (e.g. `0xa800` -> `c.fsd` when `compressed`
+    /// is enabled without `float`). Transpiling must emit runtime halts for disabled-extension
+    /// encodings instead of panicking.
+    #[test]
+    fn elf_with_separate_text_and_data_pt_load_segments_does_not_panic() {
+        let data_vaddr = RAM_ADDR + 0x0002_0000;
+        let (elf, entry_vaddr) = build_two_segment_elf(data_vaddr, &[]);
+        let rom = elf2rom(&elf).expect("two-segment ELF with .text + .data must transpile");
+        assert!(
+            rom.insts.contains_key(&entry_vaddr),
+            "entry point 0x{entry_vaddr:x} must be present in ZiskRom"
+        );
+        assert!(
+            rom.rw_data_64.iter().any(|s| s.addr == data_vaddr),
+            ".data PT_LOAD segment at 0x{data_vaddr:x} must be loaded into rw_data_64"
+        );
+    }
+
+    /// Non-code words inside a `PF_R | PF_X` segment that happen to match disabled optional
+    /// RISC-V extensions (`float`, `zbc`/`zbkc`, `zbkx`, `zicond`) must emit a runtime
+    /// halt-with-error instruction instead of panicking during transpilation.
+    #[test]
+    fn disabled_extension_encodings_in_rx_segment_emit_halt_instead_of_panicking() {
+        let data_vaddr = RAM_ADDR + 0x0002_0000;
+        let disabled_words: &[u32] = &[
+            0x0000_2007, // flw f0, 0(x0)         (float)
+            0x0200_1033, // clmul x0, x0, x0      (zbc / zbkc)
+            0x2800_2033, // xperm4 x0, x0, x0     (zbkx)
+            0x0e00_5033, // czero.eqz x0, x0, x0  (zicond_native)
+        ];
+        let (elf, entry_vaddr) = build_two_segment_elf(data_vaddr, disabled_words);
+        let rom = elf2rom(&elf).expect("disabled extension bytes in R E segment must not panic");
+        assert!(rom.insts.contains_key(&entry_vaddr));
+
+        #[cfg(not(feature = "float"))]
+        {
+            let halt_op = ZiskOp::try_from_name("halt").unwrap().code();
+            let flw_addr = ROM_ADDR + (64 + 2 * 56) as u64;
+            let zi = &rom.insts[&flw_addr].i;
+            assert_eq!(zi.op, halt_op, "disabled flw must transpile to halt");
+            assert!(zi.end, "disabled flw halt must terminate execution");
+        }
+    }
+}

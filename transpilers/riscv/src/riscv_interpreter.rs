@@ -75,8 +75,14 @@ pub fn riscv_interpreter(rom_address: u64, code: &[u16]) -> Vec<RiscvInst> {
             // Build a 32-bit instruction from two consecutive 16-bit instructions
             // Make sure the second part of the 32-bits instruction exists
             if code_index >= code_len {
-                // TODO: Should we panic or return a halt_with_error 16 bits instruction?
-                panic!("riscv_interpreter() found incomplete 32-bits instruction at the end of the code buffer at index={code_index}");
+                // A trailing 2-byte parcel with low bits 0b11 has no second halfword (for
+                // example, a non-code tail in a PF_R | PF_X segment); emit a 16-bit
+                // halt-with-error rather than panicking during transpilation.
+                insts.push(RiscvInst::c_halt(
+                    inst as u32,
+                    rom_address + (instruction_code_index * 2) as u64,
+                ));
+                continue;
             }
             // Read the next chunk of 16 bits, i.e. the second half of the 32-bits instruction
             // It is also a potential 16 or 32 bits interleaved instruction, therefore its name
@@ -689,5 +695,15 @@ mod tests {
         assert_reserved(&[0x1013, 0x0400], "op-imm slli reserved funct6");
         // SYSTEM (opcode 0b1110011) funct3=0 that is neither ECALL nor EBREAK.
         assert_reserved(&[0x0073, 0x0020], "system funct3=0 non-ecall/ebreak");
+    }
+
+    #[test]
+    fn trailing_incomplete_32bit_parcel_emits_chalt() {
+        // A valid 32-bit `nop` followed by a lone 16-bit parcel with low bits 0b11.
+        let insts = riscv_interpreter(0x8000_0000, &[0x0013, 0x0000, 0x0003]);
+        assert_eq!(insts.len(), 2);
+        assert_eq!(insts[0].inst_name, RiscvInstName::Addi);
+        assert_eq!(insts[1].inst_name, RiscvInstName::CHalt);
+        assert_eq!(insts[1].rom_address, 0x8000_0004);
     }
 }
