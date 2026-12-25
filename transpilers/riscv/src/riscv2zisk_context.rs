@@ -734,10 +734,13 @@ impl<'a> Riscv2ZiskContext<'a> {
                 feature = "compressed"
             )))]
             _ => {
-                panic!(
-                    "Riscv2ZiskContext::convert() found invalid riscv_instruction.inst_name={}",
-                    riscv_instruction.inst_name
-                )
+                // Instructions from optional RISC-V extensions disabled at compile time are
+                // illegal on this target. Emit a runtime halt-with-error instead of panicking
+                // during transpilation: executable `PT_LOAD` segments (notably `PF_R | PF_X`
+                // segments starting at file offset 0 with ELF/program headers or inline data)
+                // can contain non-code bytes that decode as a disabled-extension instruction.
+                let inst_size = if (riscv_instruction.rvinst & 0x3) == 0x3 { 4 } else { 2 };
+                self.halt_with_error(riscv_instruction, inst_size);
             }
         }
     }
