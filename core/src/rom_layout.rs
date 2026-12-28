@@ -6,7 +6,7 @@
 
 use crate::{
     DataSection, ZiskInst, ZiskInstBuilder, ZiskRom, ARCH_ID_CSR_ADDR, ARCH_ID_ZISK, INPUT_ADDR,
-    MAX_ZISK_OS_ROM_ADDR, MTVEC, OUTPUT_ADDR, RAM_ADDR, ROM_ENTRY, ROM_EXIT,
+    MAX_ZISK_OS_ROM_ADDR, MEPC, MTVEC, OUTPUT_ADDR, RAM_ADDR, ROM_ENTRY, ROM_EXIT,
 };
 
 #[cfg(feature = "float")]
@@ -252,7 +252,7 @@ pub fn add_entry_exit_jmp(rom: &mut ZiskRom, addr: u64) {
     // ECALL_HANDLER_ADDR: trap_handle -> This is the address we store in MTVEC at the beginning of
     // the function. This code is executed when the program makes an ecall (system call).
     // The pc is set to this address, and after the system call, it returns to the pc next to the
-    // one that made the ecall
+    // one that made the ecall, which the ecall stored in MEPC
     // If register a7==CAUSE_EXIT, jump to the exit code check (+8); otherwise
     // return to the caller (+4)
     assert!(rom.next_init_inst_addr == ECALL_HANDLER_ADDR);
@@ -266,14 +266,14 @@ pub fn add_entry_exit_jmp(rom: &mut ZiskRom, addr: u64) {
     rom.next_init_inst_addr += 4;
 
     // ECALL_HANDLER_ADDR + 4
-    // Return to the instruction next to the one that made this ecall
+    // Return to the instruction next to the one that made this ecall, as mret returns to mepc
     let mut zib = ZiskInstBuilder::new(rom.next_init_inst_addr);
     zib.src_a("imm", 0, false);
-    zib.src_b("reg", 1, false);
+    zib.src_b("mem", MEPC, false);
     zib.op("copyb").unwrap();
     zib.set_pc();
     zib.j(0, 4);
-    zib.verbose("ret");
+    zib.verbose("mret # return to MEPC");
     zib.build(rom);
     rom.next_init_inst_addr += 4;
 
