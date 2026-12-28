@@ -26,6 +26,7 @@ use zisk_core::zisk_inst::{SRC_IMM, SRC_REG};
 use zisk_core::zisk_rom::ZiskRom;
 use zisk_core::{
     convert_vector, ZiskInstBuilder, CSR_ADDR, EXTRA_PARAMS_ADDR, INPUT_ADDR, MAX_ZISK_OS_ROM_ADDR,
+    MEPC,
 };
 
 #[cfg(not(feature = "float"))]
@@ -1683,9 +1684,12 @@ impl<'a> Riscv2ZiskContext<'a> {
         #[cfg(not(feature = "float"))]
         zib.src_b("imm", ECALL_HANDLER_ADDR, false);
         zib.op("copyb").unwrap();
-        zib.store_pc("reg", 1, false);
+        // The ecall's own address goes to MEPC (pc + jmp_offset2, with jmp_offset2 = 0), as a
+        // RISC-V trap stores it, and the handler returns to MEPC + 4: no general register is
+        // overwritten, so ra survives the ecall
+        zib.store_pc("mem", MEPC as i64, false);
         zib.set_pc();
-        zib.j(0, 4);
+        zib.j(0, 0);
         zib.verbose("ecall");
         zib.build(self.rom);
     }
