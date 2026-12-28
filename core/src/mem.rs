@@ -330,8 +330,9 @@ pub const FREG_FIRST: u64 = SYS_ADDR + 0x1000;
 pub const CSR_ADDR: u64 = SYS_ADDR + 0x8000;
 /// Machine trap-vector base-address register
 pub const MTVEC: u64 = CSR_ADDR + 0x305 * 8;
-/// Machine exception program counter: where `ecall` keeps the address of the instruction after it,
-/// which the BIOS's ecall handler returns to, so that no general register is overwritten
+/// Machine exception program counter: where `ecall` keeps its own address, as a RISC-V trap does;
+/// the BIOS's ecall handler returns to the instruction after it, so that no general register is
+/// overwritten
 pub const MEPC: u64 = CSR_ADDR + 0x341 * 8;
 /// Floating-point Control and Status Register
 pub const FCSR: u64 = CSR_ADDR + 0x003 * 8;

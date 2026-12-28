@@ -1684,11 +1684,12 @@ impl<'a> Riscv2ZiskContext<'a> {
         #[cfg(not(feature = "float"))]
         zib.src_b("imm", ECALL_HANDLER_ADDR, false);
         zib.op("copyb").unwrap();
-        // The address of the next instruction goes to MEPC, as a RISC-V trap stores it, and the
-        // handler returns there: no general register is overwritten, so ra survives the ecall
+        // The ecall's own address goes to MEPC (pc + jmp_offset2, with jmp_offset2 = 0), as a
+        // RISC-V trap stores it, and the handler returns to MEPC + 4: no general register is
+        // overwritten, so ra survives the ecall
         zib.store_pc("mem", MEPC as i64, false);
         zib.set_pc();
-        zib.j(0, 4);
+        zib.j(0, 0);
         zib.verbose("ecall");
         zib.build(self.rom);
     }
